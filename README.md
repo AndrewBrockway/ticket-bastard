@@ -1,36 +1,136 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Ticket Bastard
 
-## Getting Started
+Every gig you've booked, who's going, and who still owes. A prototype for testing the group-ticket idea with a handful of real users.
 
-First, run the development server:
+It reads ticket emails from Gmail, turns them into bookings, lets you assign tickets to friends, keeps a running ledger of who owes whom, sends calendar invites with reminders at two weeks and one week out, and helps you sell spares, starting with your own circle.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## What it does
+
+| Stage | What happens |
+|---|---|
+| Capture | Scans Gmail for ticket emails (on demand and daily). A cheap filter drops obvious marketing; Claude classifies the rest as a purchase, transfer, resale listing, resale sale, event change or noise, and extracts the details. |
+| Allocate | The buyer gets the first ticket. Assign the others to anyone in your people list. Each person can say Going, Maybe or Can't go. |
+| Ledger | Anyone holding your ticket owes you an equal share of the order total, fees included. Balances net across all gigs and both directions. Couples can be grouped into a household and settled together. |
+| Circle | Invite friends by link. Circle members see each other's shared bookings, appear as linked contacts, and see what they owe without being told. |
+| Plan | One button puts the gig in Google Calendar, invites everyone going, and sets email reminders at T-14 (still going?) and T-7 (get ready). Directions, parking and an Open-Meteo forecast appear on the gig page in the last ten days. |
+| Resell | Can't go turns a ticket spare. Your circle sees it first and can claim it at your price. Otherwise you get the right resale route for the provider (Ticketmaster resale, See fan-to-fan, Tixel, DICE waiting list, Twickets) plus face-value proof from the receipt. Twickets "sold" and "listed" emails update the tickets automatically. |
+
+Changes such as postponements move the booking to the new date. Emails it can't place (usually a resale for a booking from before your first scan) are listed on the dashboard with a link to the original.
+
+## How it's built
+
+- Next.js 16 (App Router, server actions), TypeScript, Tailwind 4
+- Postgres via Drizzle ORM. Supabase in production; an embedded PGlite database in `./.data` locally, so you can run it with no database at all
+- Google OAuth with `gmail.readonly` and `calendar.events`. Tokens are encrypted at rest with AES-GCM
+- Claude (Haiku by default) for classification and extraction, using a forced tool call with a strict schema, a confidence score and a list of guessed fields. Low confidence or missing dates flag the booking for a human check
+- Ticket files stay in the buyer's Gmail. The app stores a pointer and streams the file only to the buyer and people holding a ticket on that booking
+
+```
+src/
+  app/            pages, API routes, server actions (actions.ts)
+  components/     ticket stub, forms, scan button
+  db/             schema.ts (Artist, Venue, Event, Booking, Ticket, Allocation, Person, Circle, Ledger), connection
+  lib/
+    gmail.ts      search, fetch, HTML to text, attachments
+    extract.ts    Claude classification and extraction
+    persist.ts    bookings, duplicates, transfers, resale and change matching
+    ledger.ts     who owes whom, balances
+    capture.ts    the scan loop
+    calendar.ts   Google Calendar events and reminders
+    place.ts      geocoding, maps links, weather, resale routes
+scripts/          migrations, demo seed, end-to-end tests
+drizzle/          SQL migrations
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Run it locally in two minutes (no Google needed)
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+npm install
+npm run seed                      # demo gigs for Andy and John in ./.data
+DEV_LOGIN=true APP_SECRET=dev npm run dev
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Open http://localhost:3000 and use **Local test sign-in**. To see John's side, open a private window and go to http://localhost:3000/api/auth/dev?email=john@example.com.
 
-## Learn More
+Run the tests (24 checks covering capture, duplicates, circle linking, ledger, visibility, dropouts, resale, postponements and a full scan with Gmail and Claude stubbed):
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+npm test
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Deploy for real users
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Allow about 30 minutes. You need a Google account, a Supabase account, an Anthropic API key and a Vercel account.
 
-## Deploy on Vercel
+### 1. Google Cloud
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+1. Create a project at https://console.cloud.google.com.
+2. Under **APIs and services > Library**, enable **Gmail API** and **Google Calendar API**.
+3. Open **Google Auth Platform** (formerly the OAuth consent screen):
+   - **Branding**: app name "Ticket Bastard", your email as support and developer contact.
+   - **Audience**: User type **External**, publishing status **Testing**. Add every tester as a **test user** (your Gmail and John's). Only test users can sign in.
+   - **Data access**: add the scopes `.../auth/gmail.readonly` and `.../auth/calendar.events`.
+4. **Clients > Create client**: type **Web application**. Authorised redirect URIs:
+   - `http://localhost:3000/api/auth/callback`
+   - `https://YOUR-APP.vercel.app/api/auth/callback` (add once you know the Vercel URL)
+5. Copy the client ID and secret.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Testing mode is fine for a few users and avoids Google's security assessment for Gmail access. Two things to know: Google shows an "unverified app" warning (click Continue), and refresh tokens expire after seven days, so each tester signs in again roughly weekly. The app tells you when that has happened.
+
+### 2. Supabase
+
+1. Create a project in the London region.
+2. **Connect > Transaction pooler**: copy the connection string (port 6543) and put your database password in it.
+3. Create the tables:
+
+```bash
+DATABASE_URL="postgres://..." npm run db:migrate
+```
+
+### 3. Vercel
+
+1. Push this folder to a private GitHub repo and import it in Vercel.
+2. Add environment variables (see `.env.example`):
+
+| Variable | Value |
+|---|---|
+| `APP_URL` | `https://YOUR-APP.vercel.app` |
+| `APP_SECRET` | output of `openssl rand -base64 32` |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | from step 1 |
+| `ANTHROPIC_API_KEY` | from console.anthropic.com |
+| `DATABASE_URL` | from step 2 |
+| `CRON_SECRET` | another random string |
+
+3. Deploy, then add the production redirect URI to the Google client if you haven't.
+4. `vercel.json` schedules a daily scan of every connected inbox at 07:00 UTC. Hobby plans allow daily crons; for more frequent checks, upgrade or use the "Check Gmail" button.
+
+Each scan reads up to 60 candidate emails (`SCAN_MAX_MESSAGES`), oldest first, from the past year (`SCAN_LOOKBACK_DAYS`). A busy inbox takes a few presses of the button; the app says when there is more to go. Later scans only look at mail since the last one. If a scan times out, press the button again and it carries on where it stopped.
+
+### 4. Invite John
+
+Sign in, go to **Circle**, make an invite link and send it. He signs in with Google (he must be a test user), joins, and presses **Find my tickets in Gmail**.
+
+## Testing it with John: what to watch
+
+The point of the prototype is to learn whether the problem is worth solving, so measure rather than admire:
+
+- **Capture accuracy**: of the real bookings in each inbox, how many arrive correct without editing? Count "Check details" flags and manual fixes.
+- **Unplaced emails**: what lands in "Emails we couldn't place", and why.
+- **Return use**: do you both open it between gigs without prompting, after the third gig?
+- **Money**: does the ledger match what you actually think you owe each other?
+- **Spares**: does a dropout get claimed or sold faster than before?
+
+## Privacy and trust
+
+- Gmail access is read-only. The app never sends email. Calendar access creates and updates events you ask for.
+- Only emails matching ticket-like senders or subjects are fetched. Their text is sent to the Anthropic API for extraction; nothing else from the inbox leaves Google.
+- The database holds booking details and encrypted Google tokens, not email bodies or ticket files.
+- Make sure every tester knows this before they connect their inbox.
+
+## Known limits
+
+- Tickets locked inside provider apps (Ticketmaster SafeTix, DICE, AXS) can't be downloaded; the app links to the provider instead.
+- One circle per person.
+- Resale elsewhere is a hand-off with deep links, not automated listing.
+- Weather and geocoding use free public services (Open-Meteo, OpenStreetMap Nominatim) and may be slow or rate limited.
+- When a resale sale arrives and every ticket is in use, the app takes the highest-numbered ticket and asks the buyer to check.

@@ -1,0 +1,168 @@
+import "server-only";
+import { and, eq, inArray, or } from "drizzle-orm";
+import { getDb, schema } from "@/db";
+import { daysUntil, stageFor, type Stage } from "./text";
+
+const { bookings, events, venues, tickets, allocations, people, users, ledgerEntries, ticketFiles, resales } = schema;
+
+export async function circleMateIds(userId: string): Promise<string[]> {
+  const db = await getDb();
+  const mine = await db.select().from(schema.circleMembers).where(eq(schema.circleMembers.userId, userId));
+  if (!mine.length) return [];
+  const all = await db
+    .select()
+    .from(schema.circleMembers)
+    .where(inArray(schema.circleMembers.circleId, mine.map((m) => m.circleId)));
+  return [...new Set(all.map((m) => m.userId))].filter((id) => id !== userId);
+}
+
+export type TicketView = {
+  id: string;
+  idx: number;
+  label: string | null;
+  status: string;
+  allocation: { personId: string; personName: string; status: string; isMe: boolean; linkedUserId: string | null } | null;
+  ledger: { id: string; amountPence: number; paidAt: Date | null } | null;
+};
+
+export type BookingView = {
+  booking: typeof bookings.$inferSelect;
+  event: typeof events.$inferSelect;
+  venue: typeof venues.$inferSelect | null;
+  ownerName: string;
+  isOwner: boolean;
+  tickets: TicketView[];
+  files: (typeof ticketFiles.$inferSelect)[];
+  resales: (typeof resales.$inferSelect)[];
+  days: number;
+  stage: Stage;
+  myTicketIds: string[];
+};
+
+/** Bookings this user may see: their own, circle-mates' shared bookings, and any where they hold a ticket. */
+export async function visibleBookings(userId: string, opts: { bookingId?: string } = {}): Promise<BookingView[]> {
+  const db = await getDb();
+  const mates = await circleMateIds(userId);
+  const meAsPeople = (await db.select({ id: people.id }).from(people).where(eq(people.linkedUserId, userId))).map((p) => p.id);
+
+  const allocatedToMe = meAsPeople.length
+    ? (
+        await db
+          .select({ bookingId: tickets.bookingId })
+          .from(allocations)
+          .innerJoin(tickets, eq(tickets.id, allocations.ticketId))
+          .where(inArray(allocations.personId, meAsPeople))
+      ).map((r) => r.bookingId)
+    : [];
+
+  const conds = [eq(bookings.ownerId, userId)];
+  if (mates.length) conds.push(and(inArray(bookings.ownerId, mates), eq(bookings.shared, true))!);
+  if (allocatedToMe.length) conds.push(inArray(bookings.id, allocatedToMe));
+
+  const where = opts.bookingId ? and(eq(bookings.id, opts.bookingId), or(...conds)) : or(...conds);
+  const rows = await db
+    .select({ booking: bookings, event: events, venue: venues, owner: users })
+    .from(bookings)
+    .innerJoin(events, eq(events.id, bookings.eventId))
+    .leftJoin(venues, eq(venues.id, events.venueId))
+    .innerJoin(users, eq(users.id, bookings.ownerId))
+    .where(where);
+  if (!rows.length) return [];
+
+  const bookingIds = rows.map((r) => r.booking.id);
+  const ts = await db.select().from(tickets).where(inArray(tickets.bookingId, bookingIds)).orderBy(tickets.idx);
+  const ticketIds = ts.map((t) => t.id);
+  const allocs = ticketIds.length
+    ? await db
+        .select({ a: allocations, p: people })
+        .from(allocations)
+        .innerJoin(people, eq(people.id, allocations.personId))
+        .where(inArray(allocations.ticketId, ticketIds))
+    : [];
+  const ledger = ticketIds.length ? await db.select().from(ledgerEntries).where(inArray(ledgerEntries.ticketId, ticketIds)) : [];
+  const files = await db.select().from(ticketFiles).where(inArray(ticketFiles.bookingId, bookingIds));
+  const rs = await db.select().from(resales).where(inArray(resales.bookingId, bookingIds));
+
+  return rows
+    .map(({ booking, event, venue, owner }) => {
+      const tv: TicketView[] = ts
+        .filter((t) => t.bookingId === booking.id)
+        .map((t) => {
+          const a = allocs.find((x) => x.a.ticketId === t.id);
+          const l = ledger.find((x) => x.ticketId === t.id);
+          return {
+            id: t.id,
+            idx: t.idx,
+            label: t.label,
+            status: t.status,
+            allocation: a
+              ? {
+                  personId: a.p.id,
+                  personName: a.p.name,
+                  status: a.a.status,
+                  isMe: a.p.linkedUserId === userId,
+                  linkedUserId: a.p.linkedUserId,
+                }
+              : null,
+            ledger: l ? { id: l.id, amountPence: l.amountPence, paidAt: l.paidAt } : null,
+          };
+        });
+      const days = daysUntil(event.eventDate);
+      return {
+        booking,
+        event,
+        venue,
+        ownerName: owner.name ?? owner.email,
+        isOwner: booking.ownerId === userId,
+        tickets: tv,
+        files: files.filter((f) => f.bookingId === booking.id),
+        resales: rs.filter((r) => r.bookingId === booking.id),
+        days,
+        stage: stageFor(days),
+        myTicketIds: tv.filter((t) => t.allocation?.isMe).map((t) => t.id),
+      };
+    })
+    .sort((a, b) => a.event.eventDate.localeCompare(b.event.eventDate));
+}
+
+export async function bookingFor(userId: string, bookingId: string) {
+  const [b] = await visibleBookings(userId, { bookingId });
+  return b ?? null;
+}
+
+export async function myPeople(userId: string) {
+  const db = await getDb();
+  return db
+    .select({ person: people, household: schema.households })
+    .from(people)
+    .leftJoin(schema.households, eq(schema.households.id, people.householdId))
+    .where(eq(people.ownerId, userId))
+    .orderBy(people.name);
+}
+
+/** Things that need doing, in lifecycle order. */
+export type Todo = { bookingId: string; title: string; text: string; tone: "act" | "info" };
+
+export function todosFor(views: BookingView[]): Todo[] {
+  const out: Todo[] = [];
+  for (const v of views) {
+    if (v.stage === "done" || v.booking.status === "cancelled") continue;
+    const t = v.event.title;
+    if (v.isOwner && v.booking.needsReview) out.push({ bookingId: v.booking.id, title: t, text: "Check the details we read from the email", tone: "act" });
+    const unallocated = v.tickets.filter((x) => !x.allocation && x.status === "held").length;
+    if (v.isOwner && unallocated) out.push({ bookingId: v.booking.id, title: t, text: `${unallocated} ticket${unallocated > 1 ? "s" : ""} not assigned to anyone`, tone: "act" });
+    if (v.stage === "decide") {
+      const undecided = v.tickets.filter((x) => x.allocation?.status === "undecided").length;
+      if (undecided) out.push({ bookingId: v.booking.id, title: t, text: `${undecided} still to confirm they're going`, tone: "act" });
+      const spare = v.tickets.filter((x) => x.status === "spare").length;
+      if (spare) out.push({ bookingId: v.booking.id, title: t, text: `${spare} spare, two weeks to sell`, tone: "act" });
+    }
+    if (v.stage === "prepare" || v.stage === "today") {
+      const owing = v.tickets.filter((x) => x.ledger && !x.ledger.paidAt);
+      if (v.isOwner && owing.length) out.push({ bookingId: v.booking.id, title: t, text: `${owing.length} unpaid before the night`, tone: "act" });
+      out.push({ bookingId: v.booking.id, title: t, text: v.stage === "today" ? "Tonight: tickets and directions" : "Plan the journey and check the weather", tone: "info" });
+    }
+    if (v.isOwner && v.booking.status === "postponed") out.push({ bookingId: v.booking.id, title: t, text: `Postponed: ${v.booking.statusNote ?? "check for a new date"}`, tone: "act" });
+  }
+  return out;
+}

@@ -1,0 +1,248 @@
+import {
+  pgTable,
+  uuid,
+  text,
+  integer,
+  boolean,
+  timestamp,
+  real,
+  date,
+  primaryKey,
+  uniqueIndex,
+  index,
+} from "drizzle-orm/pg-core";
+
+const id = () => uuid("id").primaryKey().defaultRandom();
+const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
+
+/* ---------- Identity ---------- */
+
+export const users = pgTable("users", {
+  id: id(),
+  email: text("email").notNull().unique(),
+  name: text("name"),
+  image: text("image"),
+  googleRefreshTokenEnc: text("google_refresh_token_enc"),
+  googleAccessTokenEnc: text("google_access_token_enc"),
+  googleTokenExpiresAt: timestamp("google_token_expires_at", { withTimezone: true }),
+  lastScanAt: timestamp("last_scan_at", { withTimezone: true }),
+  createdAt: createdAt(),
+});
+
+export const households = pgTable("households", {
+  id: id(),
+  ownerId: uuid("owner_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  createdAt: createdAt(),
+});
+
+/** A person in a user's address book. Members link to a user; guests are name and contact only. */
+export const people = pgTable(
+  "people",
+  {
+    id: id(),
+    ownerId: uuid("owner_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    email: text("email"),
+    phone: text("phone"),
+    isSelf: boolean("is_self").notNull().default(false),
+    linkedUserId: uuid("linked_user_id").references(() => users.id, { onDelete: "set null" }),
+    householdId: uuid("household_id").references(() => households.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("people_owner_idx").on(t.ownerId), index("people_linked_idx").on(t.linkedUserId)],
+);
+
+export const circles = pgTable("circles", {
+  id: id(),
+  name: text("name").notNull(),
+  ownerId: uuid("owner_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  createdAt: createdAt(),
+});
+
+export const circleMembers = pgTable(
+  "circle_members",
+  {
+    circleId: uuid("circle_id").notNull().references(() => circles.id, { onDelete: "cascade" }),
+    userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    joinedAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.circleId, t.userId] })],
+);
+
+export const circleInvites = pgTable("circle_invites", {
+  token: text("token").primaryKey(),
+  circleId: uuid("circle_id").notNull().references(() => circles.id, { onDelete: "cascade" }),
+  createdBy: uuid("created_by").notNull().references(() => users.id, { onDelete: "cascade" }),
+  acceptedBy: uuid("accepted_by").references(() => users.id, { onDelete: "set null" }),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: createdAt(),
+});
+
+/* ---------- Reference data: first-class Artist and Venue ---------- */
+
+export const artists = pgTable("artists", {
+  id: id(),
+  name: text("name").notNull(),
+  nameKey: text("name_key").notNull().unique(),
+  /** External identity for later enrichment (MusicBrainz, setlist.fm). */
+  mbid: text("mbid"),
+  createdAt: createdAt(),
+});
+
+export const venues = pgTable("venues", {
+  id: id(),
+  name: text("name").notNull(),
+  city: text("city"),
+  address: text("address"),
+  postcode: text("postcode"),
+  lat: real("lat"),
+  lng: real("lng"),
+  geocodedAt: timestamp("geocoded_at", { withTimezone: true }),
+  nameKey: text("name_key").notNull().unique(),
+  createdAt: createdAt(),
+});
+
+export const events = pgTable(
+  "events",
+  {
+    id: id(),
+    title: text("title").notNull(),
+    venueId: uuid("venue_id").references(() => venues.id, { onDelete: "set null" }),
+    eventDate: date("event_date").notNull(),
+    doorsTime: text("doors_time"),
+    startTime: text("start_time"),
+    eventKey: text("event_key").notNull().unique(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("events_date_idx").on(t.eventDate)],
+);
+
+export const eventArtists = pgTable(
+  "event_artists",
+  {
+    eventId: uuid("event_id").notNull().references(() => events.id, { onDelete: "cascade" }),
+    artistId: uuid("artist_id").notNull().references(() => artists.id, { onDelete: "cascade" }),
+    billing: integer("billing").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.eventId, t.artistId] })],
+);
+
+/* ---------- Transactions ---------- */
+
+/** kind: purchase | transfer_in. status: confirmed | postponed | cancelled | refunded */
+export const bookings = pgTable(
+  "bookings",
+  {
+    id: id(),
+    ownerId: uuid("owner_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    eventId: uuid("event_id").notNull().references(() => events.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull().default("purchase"),
+    provider: text("provider").notNull(),
+    orderRef: text("order_ref"),
+    dedupeKey: text("dedupe_key").notNull(),
+    sourceMessageId: text("source_message_id"),
+    quantity: integer("quantity").notNull(),
+    ticketType: text("ticket_type"),
+    pricePerTicketPence: integer("price_per_ticket_pence"),
+    faceValuePerTicketPence: integer("face_value_per_ticket_pence"),
+    orderFeesPence: integer("order_fees_pence"),
+    totalPence: integer("total_pence"),
+    currency: text("currency").notNull().default("GBP"),
+    status: text("status").notNull().default("confirmed"),
+    statusNote: text("status_note"),
+    transferFromName: text("transfer_from_name"),
+    manageUrl: text("manage_url"),
+    confidence: real("confidence"),
+    uncertainFields: text("uncertain_fields"),
+    needsReview: boolean("needs_review").notNull().default(false),
+    shared: boolean("shared").notNull().default(true),
+    calendarEventId: text("calendar_event_id"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("bookings_owner_dedupe_idx").on(t.ownerId, t.dedupeKey),
+    index("bookings_event_idx").on(t.eventId),
+  ],
+);
+
+/** status: held | spare | listed | sold */
+export const tickets = pgTable(
+  "tickets",
+  {
+    id: id(),
+    bookingId: uuid("booking_id").notNull().references(() => bookings.id, { onDelete: "cascade" }),
+    idx: integer("idx").notNull(),
+    label: text("label"),
+    status: text("status").notNull().default("held"),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("tickets_booking_idx").on(t.bookingId, t.idx)],
+);
+
+/** Ticket files live in the owner's Gmail; we keep a pointer, never a copy. */
+export const ticketFiles = pgTable("ticket_files", {
+  id: id(),
+  bookingId: uuid("booking_id").notNull().references(() => bookings.id, { onDelete: "cascade" }),
+  messageId: text("message_id").notNull(),
+  attachmentId: text("attachment_id").notNull(),
+  fileName: text("file_name").notNull(),
+  mimeType: text("mime_type"),
+  createdAt: createdAt(),
+});
+
+/** status: undecided | going | not_going */
+export const allocations = pgTable("allocations", {
+  id: id(),
+  ticketId: uuid("ticket_id").notNull().unique().references(() => tickets.id, { onDelete: "cascade" }),
+  personId: uuid("person_id").notNull().references(() => people.id, { onDelete: "cascade" }),
+  status: text("status").notNull().default("going"),
+  createdAt: createdAt(),
+});
+
+/** Money owed by debtor to creditor. One entry per allocated ticket, plus manual entries. */
+export const ledgerEntries = pgTable(
+  "ledger_entries",
+  {
+    id: id(),
+    bookingId: uuid("booking_id").notNull().references(() => bookings.id, { onDelete: "cascade" }),
+    ticketId: uuid("ticket_id").references(() => tickets.id, { onDelete: "set null" }),
+    creditorPersonId: uuid("creditor_person_id").notNull().references(() => people.id, { onDelete: "cascade" }),
+    debtorPersonId: uuid("debtor_person_id").notNull().references(() => people.id, { onDelete: "cascade" }),
+    amountPence: integer("amount_pence").notNull(),
+    note: text("note"),
+    paidAt: timestamp("paid_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("ledger_ticket_idx").on(t.ticketId), index("ledger_booking_idx").on(t.bookingId)],
+);
+
+/** channel: circle | twickets | provider | other. status: listed | sold */
+export const resales = pgTable("resales", {
+  id: id(),
+  bookingId: uuid("booking_id").notNull().references(() => bookings.id, { onDelete: "cascade" }),
+  ticketId: uuid("ticket_id").references(() => tickets.id, { onDelete: "set null" }),
+  channel: text("channel").notNull(),
+  status: text("status").notNull(),
+  pricePence: integer("price_pence"),
+  proceedsPence: integer("proceeds_pence"),
+  externalRef: text("external_ref"),
+  sourceMessageId: text("source_message_id"),
+  createdAt: createdAt(),
+});
+
+/* ---------- Capture bookkeeping ---------- */
+
+/** outcome: booking | transfer | resale | change | ignored | unmatched | error */
+export const processedMessages = pgTable(
+  "processed_messages",
+  {
+    userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    messageId: text("message_id").notNull(),
+    outcome: text("outcome").notNull(),
+    subject: text("subject"),
+    detail: text("detail"),
+    processedAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.messageId] })],
+);

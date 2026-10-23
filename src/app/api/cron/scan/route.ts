@@ -1,0 +1,29 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { isNotNull } from "drizzle-orm";
+import { getDb, schema } from "@/db";
+import { scanUser } from "@/lib/capture";
+import { env } from "@/lib/env";
+
+export const maxDuration = 300;
+
+/** Called by Vercel Cron. Scans every connected inbox for new ticket emails. */
+export async function GET(req: NextRequest) {
+  const secret = env.cronSecret();
+  if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) {
+    return new NextResponse("Unauthorised", { status: 401 });
+  }
+  const db = await getDb();
+  const users = await db
+    .select({ id: schema.users.id })
+    .from(schema.users)
+    .where(isNotNull(schema.users.googleRefreshTokenEnc));
+  const results: Record<string, unknown> = {};
+  for (const u of users) {
+    try {
+      results[u.id] = await scanUser(u.id);
+    } catch (e) {
+      results[u.id] = { error: e instanceof Error ? e.message : "failed" };
+    }
+  }
+  return NextResponse.json(results);
+}

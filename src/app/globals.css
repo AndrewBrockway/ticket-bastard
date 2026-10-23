@@ -1,26 +1,174 @@
+@import url("https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&display=swap");
 @import "tailwindcss";
 
+@theme {
+  --color-concrete: #e9ecef;
+  --color-paper: #f9fafb;
+  --color-ink: #191c22;
+  --color-muted: #5b6270;
+  --color-line: #cbd1d8;
+  --color-pink: #d6246e;
+  --color-pink-soft: #fbe3ee;
+  --color-cobalt: #2b4acb;
+  --color-cobalt-soft: #e3e8fb;
+  --color-ok: #1e7a47;
+  --color-ok-soft: #dff2e7;
+  --color-warn: #a65c08;
+  --color-warn-soft: #fbeedb;
+
+  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Figtree", ui-sans-serif, system-ui, sans-serif;
+}
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+html,
+body {
+  background: var(--color-concrete);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-cobalt);
+  outline-offset: 2px;
+}
+
+/* ---------- The ticket stub: the one memorable element ---------- */
+
+.stub {
+  --notch: 11px;
+  --stub-w: 7.5rem;
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr var(--stub-w);
+  background: var(--color-paper);
+  border-radius: 14px;
+  /* Two semicircle notches where the perforation meets the edges. */
+  -webkit-mask:
+    radial-gradient(circle at calc(100% - var(--stub-w)) 0, transparent var(--notch), #000 calc(var(--notch) + 0.5px)) top / 100% 51% no-repeat,
+    radial-gradient(circle at calc(100% - var(--stub-w)) 100%, transparent var(--notch), #000 calc(var(--notch) + 0.5px)) bottom / 100% 51% no-repeat;
+  mask:
+    radial-gradient(circle at calc(100% - var(--stub-w)) 0, transparent var(--notch), #000 calc(var(--notch) + 0.5px)) top / 100% 51% no-repeat,
+    radial-gradient(circle at calc(100% - var(--stub-w)) 100%, transparent var(--notch), #000 calc(var(--notch) + 0.5px)) bottom / 100% 51% no-repeat;
+}
+
+.stub-tear {
+  border-left: 2px dashed var(--color-line);
+  margin: 14px 0;
+}
+
+.stub-hover {
+  transition: transform 160ms ease;
+}
+.stub-hover:hover {
+  transform: translateY(-2px);
+}
+
+@media (max-width: 520px) {
+  .stub {
+    --stub-w: 5.5rem;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@media (prefers-reduced-motion: reduce) {
+  .stub-hover,
+  .stub-hover:hover {
+    transition: none;
+    transform: none;
+  }
+}
+
+/* Stage stamp: reads like an inked rubber stamp on the stub. */
+.stamp {
+  display: inline-block;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.78rem;
+  padding: 0.15rem 0.45rem;
+  border: 2px solid currentColor;
+  border-radius: 6px;
+  transform: rotate(-4deg);
+  white-space: nowrap;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  border-radius: 999px;
+  padding: 0.5rem 1rem;
+  font-weight: 600;
+  font-size: 0.9rem;
+  line-height: 1.2;
+  transition: background-color 120ms ease;
+  cursor: pointer;
+}
+.btn:disabled {
+  opacity: 0.55;
+  cursor: progress;
+}
+.btn-primary {
+  background: var(--color-ink);
+  color: white;
+}
+.btn-primary:hover {
+  background: #2c313b;
+}
+.btn-pink {
+  background: var(--color-pink);
+  color: white;
+}
+.btn-pink:hover {
+  background: #b81d5e;
+}
+.btn-ghost {
+  background: transparent;
+  color: var(--color-ink);
+  box-shadow: inset 0 0 0 1.5px var(--color-line);
+}
+.btn-ghost:hover {
+  background: white;
+}
+.btn-small {
+  padding: 0.3rem 0.7rem;
+  font-size: 0.8rem;
+}
+
+.field {
+  width: 100%;
+  border-radius: 10px;
+  border: 1.5px solid var(--color-line);
+  background: white;
+  padding: 0.5rem 0.7rem;
+  font-size: 0.95rem;
+}
+.field:focus {
+  border-color: var(--color-cobalt);
+  outline: none;
+}
+
+.panel {
+  background: var(--color-paper);
+  border-radius: 14px;
+  padding: 1.25rem;
+}
+
+.link {
+  color: var(--color-cobalt);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1.5px;
 }
