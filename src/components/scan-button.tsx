@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 
 type Summary = {
   scanned: number;
@@ -17,24 +18,51 @@ type Summary = {
   error?: string;
 };
 
+const ZERO: Summary = { scanned: 0, newBookings: 0, transfers: 0, resales: 0, changes: 0, ignored: 0, needsAttention: 0, errors: 0 };
+const MAX_ROUNDS = 15;
+
 export function ScanButton({ lastScan, firstRun }: { lastScan: string | null; firstRun: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [, startTransition] = useTransition();
   const [result, setResult] = useState<Summary | null>(null);
+  const [progress, setProgress] = useState(0);
 
+  /** Runs scan batches back to back until Gmail has nothing left, refreshing the page as bookings arrive. */
   async function scan(full = false) {
     setBusy(true);
     setResult(null);
+    setProgress(0);
+    let total = { ...ZERO };
     try {
-      const res = await fetch(`/api/scan${full ? "?full=1" : ""}`, { method: "POST" });
-      const json = (await res.json()) as Summary;
-      setResult(json);
-      startTransition(() => router.refresh());
+      for (let round = 0; round < MAX_ROUNDS; round++) {
+        const res = await fetch(`/api/scan${full && round === 0 ? "?full=1" : ""}`, { method: "POST" });
+        const json = (await res.json()) as Summary;
+        if (json.error || json.reauth) {
+          total = { ...total, error: json.error, reauth: json.reauth };
+          break;
+        }
+        total = {
+          scanned: total.scanned + json.scanned,
+          newBookings: total.newBookings + json.newBookings,
+          transfers: total.transfers + json.transfers,
+          resales: total.resales + json.resales,
+          changes: total.changes + json.changes,
+          ignored: total.ignored + json.ignored,
+          needsAttention: total.needsAttention + json.needsAttention,
+          errors: total.errors + json.errors,
+          more: json.more,
+        };
+        setProgress(total.scanned);
+        startTransition(() => router.refresh());
+        if (!json.more) break;
+      }
+      setResult(total);
     } catch {
-      setResult({ error: "Couldn't reach the server. Try again." } as Summary);
+      setResult({ ...total, error: "Lost contact with the server. Press the button again to carry on." });
     } finally {
       setBusy(false);
+      startTransition(() => router.refresh());
     }
   }
 
@@ -50,21 +78,26 @@ export function ScanButton({ lastScan, firstRun }: { lastScan: string | null; fi
       )}
       <p className="text-sm text-muted" role="status">
         {busy
-          ? "Each ticket email takes a few seconds to read. The first scan can take a couple of minutes."
+          ? progress
+            ? `Read ${progress} emails so far. Bookings appear below as they're found.`
+            : "Each ticket email takes a few seconds to read. A first scan of a busy inbox takes a few minutes."
           : result
             ? describe(result)
             : lastScan
-              ? `Last checked ${lastScan}`
-              : "We only read emails that look like ticket orders, and never send anything."}
+              ? `Last checked ${lastScan}.`
+              : "We only read emails that look like ticket orders, and never send anything."}{" "}
+        {!busy && (
+          <Link href="/scan-log" className="link">
+            Scan log
+          </Link>
+        )}
       </p>
     </div>
   );
 }
 
 function describe(r: Summary) {
-  if (r.error) return r.error;
   if (r.reauth) return "Google access has expired. Sign out and back in to reconnect Gmail.";
-  if (!r.scanned) return "Nothing new since the last check.";
   const parts = [
     r.newBookings && `${r.newBookings} new booking${r.newBookings > 1 ? "s" : ""}`,
     r.transfers && `${r.transfers} ticket transfer${r.transfers > 1 ? "s" : ""}`,
@@ -73,6 +106,9 @@ function describe(r: Summary) {
     r.needsAttention && `${r.needsAttention} we couldn't place`,
     r.errors && `${r.errors} failed`,
   ].filter(Boolean);
-  const done = `Read ${r.scanned} email${r.scanned > 1 ? "s" : ""}: ${parts.length ? parts.join(", ") : "no tickets among them"}.`;
-  return r.more ? `${done} More to go: press the button again to carry on.` : done;
+  const done = r.scanned
+    ? `Read ${r.scanned} email${r.scanned > 1 ? "s" : ""}: ${parts.length ? parts.join(", ") : "no tickets among them"}.`
+    : "Nothing new since the last check.";
+  if (r.error) return `${done} ${r.error}`;
+  return r.more ? `${done} Still more to read: press the button again to carry on.` : done;
 }

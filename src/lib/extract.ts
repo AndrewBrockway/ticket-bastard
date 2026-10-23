@@ -143,11 +143,15 @@ Rules:
 let client: Anthropic | null = null;
 const anthropic = () => (client ??= new Anthropic({ apiKey: env.anthropicKey() }));
 
-/** Cheap pre-filter: obvious marketing never reaches the model. */
-export function looksLikeMarketing(subject: string): boolean {
-  return /(\d+\s*% off|\bsale\b|pre-?order|save \d|newsletter|last chance|don'?t miss|coming soon|on sale (now|this|friday|monday)|pre-?sale|presale|early bird|just announced|new dates|win tickets|set up your)/i.test(
-    subject,
-  );
+/** Cheap pre-filter: obvious marketing never reaches the model. Checks the subject and the sending address. */
+export function looksLikeMarketing(subject: string, from = ""): boolean {
+  const subjectHit =
+    /(\d+\s*% off|\bsale\b|pre-?order|save \d|newsletter|last chance|don'?t miss|coming soon|pre-?sale|presale|early bird|just announced|new dates|win tickets|set up your|how was (it|the|your)|rate your|leave a review|tell us about|what'?s on)/i.test(
+      subject,
+    );
+  // Bulk-mail subdomains and addresses used only for newsletters, e.g. email@newsletter.eventim.co.uk.
+  const fromHit = /(@|\.)(newsletter|news|promo|promotional|marketing|mailer|e?news)\.|(^|[<\s"])(news|newsletter|marketing|promo)@/i.test(from);
+  return subjectHit || fromHit;
 }
 
 export async function extract(msg: ParsedMessage, today: Date): Promise<Extraction> {

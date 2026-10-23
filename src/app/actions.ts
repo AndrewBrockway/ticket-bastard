@@ -298,6 +298,33 @@ export async function addHousehold(form: FormData): Promise<ActionResult> {
   return { ok: true };
 }
 
+/* ---------- Scan log ---------- */
+
+const OUTCOME_TEXT: Record<string, string> = {
+  booking: "Added as a new booking.",
+  transfer: "Added as tickets sent to you.",
+  resale: "Applied as a resale update.",
+  change: "Applied as an event change.",
+  duplicate: "Matched to a booking you already have.",
+  ignored: "Still not a ticket email.",
+  unmatched: "A resale or change, but no matching booking yet.",
+  unreadable: "Couldn't find an event date in it.",
+  error: "Failed again.",
+};
+
+/** Re-reads one email with Claude, skipping the marketing filter. Useful after fixing a booking or when something was missed. */
+export async function reReadEmail(form: FormData): Promise<ActionResult> {
+  const user = await requireUser();
+  const id = s(form, "messageId");
+  if (!/^[0-9a-f]{8,32}$/i.test(id)) return { ok: false, message: "That email reference isn't valid." };
+  const { processMessage } = await import("@/lib/capture");
+  const r = await processMessage(user.id, id, new Date(), true);
+  if (r.outcome === "reauth") return { ok: false, message: "Reconnect Google to read Gmail." };
+  refresh(r.bookingId);
+  revalidatePath("/scan-log");
+  return { ok: r.outcome !== "error", message: `${OUTCOME_TEXT[r.outcome] ?? r.outcome}${r.detail ? ` ${r.detail}` : ""}` };
+}
+
 /* ---------- Circle ---------- */
 
 export async function makeInvite(): Promise<ActionResult> {

@@ -325,6 +325,98 @@ await test("the buyer's self person exists exactly once", async () => {
   assert.equal(selves.length, 1);
 });
 
+console.log("Fixes from real inbox misses");
+
+await test("newsletter senders are filtered; real confirmations are not", () => {
+  assert.equal(looksLikeMarketing("Sam Fender, The Wiggles, Hot Chip", "email@newsletter.eventim.co.uk"), true);
+  assert.equal(looksLikeMarketing("So, how was it?", "gigs@mailer.dice.fm"), true);
+  assert.equal(looksLikeMarketing("Tickets are about to go on sale for Kraftwerk", "no-reply@email.ticketmaster.co.uk"), true);
+  assert.equal(looksLikeMarketing("You’re in! Your KRAFTWERK ticket confirmation", "no-reply@email.ticketmaster.co.uk"), false);
+  assert.equal(looksLikeMarketing("Your order with order ID 656882103 is confirmed", "viagogo <automated@orders.viagogo.com>"), false);
+  assert.equal(looksLikeMarketing("✅ Listed: your We're Gonna Do It Anyway! tickets.", "noreply@notify.tixel.com"), false);
+});
+
+await test("a viagogo order delivered later by DICE transfer stays one booking", async () => {
+  const d = futureDate(15);
+  const bought = await applyExtraction(
+    andy.id,
+    msg("v1", "viagogo <automated@orders.viagogo.com>", "Your order with order ID 656882103 is confirmed"),
+    normalise({
+      kind: "purchase",
+      provider: "viagogo",
+      order_ref: "656882103",
+      event: { title: "Angine de Poitrine", artists: ["Angine de Poitrine"], venue_name: "The Prospect Building - Complex", date: d, doors_time: "19:00" },
+      quantity: 2,
+      total_pence: 11366,
+      confidence: 0.9,
+      uncertain_fields: [],
+    }),
+  );
+  assert.equal(bought.outcome, "booking");
+  const delivered = await applyExtraction(
+    andy.id,
+    msg("v2", "DICE <noreply@dice.fm>", "A seller sent you tickets"),
+    normalise({
+      kind: "transfer_received",
+      provider: "DICE",
+      event: { title: "Angine de Poitrine", artists: [], venue_name: "Complex", date: d },
+      quantity: 2,
+      transfer_from_name: "Tacor",
+      confidence: 0.9,
+      uncertain_fields: [],
+    }),
+  );
+  assert.equal(delivered.outcome, "duplicate");
+  assert.equal(delivered.bookingId, bought.bookingId);
+});
+
+await test("a friend's transfer for a gig bought at face value is still its own booking", async () => {
+  const d = futureDate(16);
+  await applyExtraction(
+    andy.id,
+    msg("f1", "customerservices@gigantic.com", "Your tickets"),
+    normalise({ kind: "purchase", provider: "Gigantic", order_ref: "G-1", event: { title: "Shared Gig", artists: [], venue_name: "Tramshed", date: d }, quantity: 2, total_pence: 5000, confidence: 0.9, uncertain_fields: [] }),
+  );
+  const r = await applyExtraction(
+    andy.id,
+    msg("f2", "noreply@dice.fm", "John sent you a ticket"),
+    normalise({ kind: "transfer_received", provider: "DICE", event: { title: "Shared Gig", artists: [], venue_name: "Tramshed", date: d }, quantity: 1, transfer_from_name: "John", confidence: 0.9, uncertain_fields: [] }),
+  );
+  assert.equal(r.outcome, "transfer");
+});
+
+await test("a Tixel listing billed by tour name matches the booking by date and venue", async () => {
+  const d = futureDate(18);
+  const b = await applyExtraction(
+    andy.id,
+    msg("t1", "customerservices@gigantic.com", "Your Panic Shack tickets"),
+    normalise({
+      kind: "purchase",
+      provider: "Gigantic",
+      order_ref: "8999-0000-0001",
+      event: { title: "Panic Shack (Matinee 14+)", artists: ["Panic Shack"], venue_name: "Clwb Ifor Bach", venue_city: "Cardiff", date: d },
+      quantity: 4,
+      total_pence: 9550,
+      confidence: 0.95,
+      uncertain_fields: [],
+    }),
+  );
+  const r = await applyExtraction(
+    andy.id,
+    msg("t2", "noreply@notify.tixel.com", "✅ Listed: your We're Gonna Do It Anyway! tickets."),
+    normalise({
+      kind: "resale_listed",
+      provider: "Tixel",
+      event: { title: "We're Gonna Do It Anyway!", artists: [], venue_name: "Clwb Ifor Bach", date: d },
+      resale: { platform: "Tixel", quantity: 4 },
+      confidence: 0.9,
+      uncertain_fields: [],
+    }),
+  );
+  assert.equal(r.outcome, "resale");
+  assert.equal(r.bookingId, b.bookingId);
+});
+
 console.log("Full scan with Gmail and Claude stubbed");
 
 await test("a scan reads Gmail, skips marketing, asks Claude, and stores the booking with its PDF", async () => {

@@ -106,6 +106,17 @@ async function upsertBooking(db: DB, userId: string, msg: MessageMeta, x: Extrac
     return { outcome: "unreadable", detail: "No event date found in this email" };
   }
   const provider = canonicalProvider(x.provider, msg.from);
+
+  // Resale purchases (viagogo, StubHub, Twickets) are often delivered as a DICE or Ticketmaster transfer.
+  // That transfer email is the same tickets arriving, not a second booking.
+  if (x.kind === "transfer_received") {
+    const bought = await findBooking(db, userId, x, { kinds: ["purchase"] });
+    if (bought && RESELLERS.has(bought.booking.provider)) {
+      await attachFiles(db, bought.booking.id, msg);
+      return { outcome: "duplicate", bookingId: bought.booking.id, detail: "Tickets delivered for an existing purchase" };
+    }
+  }
+
   const event = await upsertEvent(db, x.event, x.event.date);
   const quantity = x.quantity ?? 1;
   const dedupeKey = x.order_ref
@@ -121,7 +132,7 @@ async function upsertBooking(db: DB, userId: string, msg: MessageMeta, x: Extrac
     );
   if (dup) {
     await attachFiles(db, dup.id, msg);
-    return { outcome: "duplicate", bookingId: dup.id };
+    return { outcome: "duplicate", bookingId: dup.id, detail: "Another email about a booking already recorded" };
   }
 
   const [booking] = await db
@@ -164,8 +175,15 @@ async function upsertBooking(db: DB, userId: string, msg: MessageMeta, x: Extrac
     await findOrCreatePerson(db, userId, x.transfer_from_name);
   }
   await attachFiles(db, booking.id, msg);
-  return { outcome: x.kind === "purchase" ? "booking" : "transfer", bookingId: booking.id };
+  return {
+    outcome: x.kind === "purchase" ? "booking" : "transfer",
+    bookingId: booking.id,
+    detail: `${x.event.title}, ${x.event.date}, ${quantity} from ${provider}`,
+  };
 }
+
+/** Marketplaces whose tickets usually arrive later as a transfer from the original seller. */
+const RESELLERS = new Set(["viagogo", "StubHub", "Twickets", "Tixel", "TicketSwap"]);
 
 const kindOf = (x: Extraction) => (x.kind === "transfer_received" ? "transfer_in" : "purchase");
 
@@ -199,23 +217,42 @@ export async function findOrCreatePerson(db: DB, ownerId: string, name: string, 
 
 /* ---------- Matching emails to an existing booking ---------- */
 
-async function findBooking(db: DB, userId: string, x: Extraction) {
-  const rows = await db
-    .select({ booking: bookings, event: events })
-    .from(bookings)
-    .innerJoin(events, eq(events.id, bookings.eventId))
-    .where(and(eq(bookings.ownerId, userId), ne(bookings.status, "refunded")));
+/**
+ * Finds the booking an email refers to. In order of trust:
+ * 1. the same order reference;
+ * 2. the same date and a similar title (artist names, tour names);
+ * 3. the same date and a similar venue (resellers often bill by tour name, e.g. Tixel);
+ * 4. the only booking on that date.
+ */
+export async function findBooking(db: DB, userId: string, x: Extraction, opts: { kinds?: string[] } = {}) {
+  const rows = (
+    await db
+      .select({ booking: bookings, event: events, venue: venues })
+      .from(bookings)
+      .innerJoin(events, eq(events.id, bookings.eventId))
+      .leftJoin(venues, eq(venues.id, events.venueId))
+      .where(and(eq(bookings.ownerId, userId), ne(bookings.status, "refunded")))
+  ).filter((r) => !opts.kinds || opts.kinds.includes(r.booking.kind));
   if (x.order_ref) {
     const ref = x.order_ref.replace(/\s+/g, "").toLowerCase();
     const byRef = rows.find((r) => r.booking.orderRef?.replace(/\s+/g, "").toLowerCase() === ref);
     if (byRef) return byRef;
   }
   if (!x.event?.title) return null;
-  const scored = rows
-    .map((r) => ({ r, score: titleSimilarity(r.event.title, x.event!.title) }))
-    .filter(({ r, score }) => score >= 0.5 && (!x.event!.date || r.event.eventDate === x.event!.date))
+  const date = x.event.date;
+  const sameDay = date ? rows.filter((r) => r.event.eventDate === date) : rows;
+  const scored = sameDay
+    .map((r) => {
+      const t = titleSimilarity(r.event.title, x.event!.title);
+      const v = r.venue && x.event!.venue_name ? titleSimilarity(r.venue.name, x.event!.venue_name) : 0;
+      return { r, score: Math.max(t, date && v >= 0.5 ? 0.6 : 0) };
+    })
+    .filter(({ score }) => score >= 0.5)
     .sort((a, b) => b.score - a.score);
-  return scored[0]?.r ?? null;
+  if (scored[0]) return scored[0].r;
+  // A single gig on that exact date is almost certainly the one.
+  if (date && sameDay.length === 1) return sameDay[0];
+  return null;
 }
 
 async function applyChange(db: DB, userId: string, x: Extraction): Promise<Outcome> {

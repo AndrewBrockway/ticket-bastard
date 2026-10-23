@@ -29,6 +29,7 @@ const PROVIDERS: [RegExp, string][] = [
   [/tixel/i, "Tixel"],
   [/viagogo/i, "viagogo"],
   [/stubhub/i, "StubHub"],
+  [/ticket ?swap/i, "TicketSwap"],
   [/trafalgar/i, "Trafalgar Tickets"],
   [/\batg\b|atgtickets/i, "ATG Tickets"],
   [/eventbrite/i, "Eventbrite"],

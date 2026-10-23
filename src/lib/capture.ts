@@ -66,29 +66,12 @@ export async function scanUser(userId: string, opts: { full?: boolean } = {}): P
 
   for (const id of ids) {
     summary.scanned++;
-    let result: Outcome;
-    let subject = "";
-    try {
-      const msg = await getMessage(userId, id);
-      subject = msg.subject;
-      if (looksLikeMarketing(msg.subject)) {
-        result = { outcome: "ignored", detail: "Looks like marketing" };
-      } else {
-        const x = await extract(msg, today);
-        result = await applyExtraction(userId, msg, x);
-      }
-    } catch (e) {
-      if (e instanceof ReauthRequired) {
-        summary.reauth = true;
-        break;
-      }
-      result = { outcome: "error", detail: e instanceof Error ? e.message.slice(0, 300) : "Unknown error" };
+    const result = await processMessage(userId, id, today);
+    if (result.outcome === "reauth") {
+      summary.reauth = true;
+      break;
     }
     tally(summary, result.outcome);
-    await db
-      .insert(schema.processedMessages)
-      .values({ userId, messageId: id, outcome: result.outcome, subject: subject.slice(0, 200), detail: result.detail ?? null })
-      .onConflictDoNothing();
   }
 
   // Only move the watermark once the backlog is cleared, so the next run picks up where this one stopped.
@@ -96,6 +79,35 @@ export async function scanUser(userId: string, opts: { full?: boolean } = {}): P
     await db.update(schema.users).set({ lastScanAt: new Date() }).where(eq(schema.users.id, userId));
   }
   return { ...summary, more };
+}
+
+/**
+ * Reads one email, decides what it is, applies it, and records the outcome in the scan log.
+ * `force` re-reads an email already in the log (used by "Read again").
+ */
+export async function processMessage(userId: string, id: string, today = new Date(), force = false): Promise<Outcome> {
+  const db = await getDb();
+  let result: Outcome;
+  let subject = "";
+  try {
+    const msg = await getMessage(userId, id);
+    subject = msg.subject;
+    if (!force && looksLikeMarketing(msg.subject, msg.from)) {
+      result = { outcome: "ignored", detail: "Looks like marketing" };
+    } else {
+      const x = await extract(msg, today);
+      result = await applyExtraction(userId, msg, x);
+    }
+  } catch (e) {
+    if (e instanceof ReauthRequired) return { outcome: "reauth" };
+    result = { outcome: "error", detail: e instanceof Error ? e.message.slice(0, 300) : "Unknown error" };
+  }
+  const row = { outcome: result.outcome, subject: subject.slice(0, 200), detail: result.detail ?? null, processedAt: new Date() };
+  await db
+    .insert(schema.processedMessages)
+    .values({ userId, messageId: id, ...row })
+    .onConflictDoUpdate({ target: [schema.processedMessages.userId, schema.processedMessages.messageId], set: row });
+  return result;
 }
 
 function tally(s: ScanSummary, outcome: string) {
