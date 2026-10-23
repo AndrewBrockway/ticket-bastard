@@ -81,11 +81,15 @@ Testing mode is fine for a few users and avoids Google's security assessment for
 
 1. Create a project in the London region.
 2. **Connect > Transaction pooler**: copy the connection string (port 6543) and put your database password in it.
-3. Create the tables:
+3. Create the tables, either from your machine:
 
 ```bash
 DATABASE_URL="postgres://..." npm run db:migrate
 ```
+
+   or by pasting each file in `drizzle/` into the Supabase **SQL Editor** and running them in order (`0000_init.sql`, then `0001_enable_rls.sql`, and so on).
+
+**Row Level Security is on for every table, by design.** Supabase publishes a public Data API for the `public` schema; with RLS on and no policies, that API returns nothing. The app connects as the table owner, which bypasses RLS, so it is unaffected. Every table in `src/db/schema.ts` ends `.enableRLS()`, and `npm test` fails if a table is added without it. Supabase's **Security Advisor** should show no RLS warnings.
 
 ### 3. Vercel
 

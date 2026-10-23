@@ -96,6 +96,18 @@ await test("tokens round-trip through encryption", async () => {
 console.log("Lifecycle on a database");
 
 const db = await getDb();
+
+await test("every table has Row Level Security switched on", async () => {
+  const { sql } = await import("drizzle-orm");
+  const res = await db.execute(
+    sql`select c.relname as name, c.relrowsecurity as rls from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r'`,
+  );
+  const rows = ((res as unknown as { rows?: { name: string; rls: boolean }[] }).rows ?? (res as unknown as { name: string; rls: boolean }[]));
+  assert.ok(rows.length >= 17, "expected the app's tables");
+  const open = rows.filter((r) => !r.rls).map((r) => r.name);
+  assert.deepEqual(open, [], `RLS missing on: ${open.join(", ")}. Add .enableRLS() to the table in src/db/schema.ts and run npm run db:generate.`);
+});
+
 const andy = await upsertUser({ email: "andy@example.com", name: "Andy Brockway" });
 const john = await upsertUser({ email: "john@example.com", name: "John" });
 let bookingId = "";

@@ -12,6 +12,11 @@ import {
   index,
 } from "drizzle-orm/pg-core";
 
+/**
+ * Every table enables Row Level Security. The app connects as the table owner, which bypasses RLS,
+ * so this only closes Supabase's public Data API. scripts/test-flow.mts fails if a table is added without it.
+ */
+
 const id = () => uuid("id").primaryKey().defaultRandom();
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 
@@ -27,14 +32,14 @@ export const users = pgTable("users", {
   googleTokenExpiresAt: timestamp("google_token_expires_at", { withTimezone: true }),
   lastScanAt: timestamp("last_scan_at", { withTimezone: true }),
   createdAt: createdAt(),
-});
+}).enableRLS();
 
 export const households = pgTable("households", {
   id: id(),
   ownerId: uuid("owner_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   name: text("name").notNull(),
   createdAt: createdAt(),
-});
+}).enableRLS();
 
 /** A person in a user's address book. Members link to a user; guests are name and contact only. */
 export const people = pgTable(
@@ -51,14 +56,14 @@ export const people = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index("people_owner_idx").on(t.ownerId), index("people_linked_idx").on(t.linkedUserId)],
-);
+).enableRLS();
 
 export const circles = pgTable("circles", {
   id: id(),
   name: text("name").notNull(),
   ownerId: uuid("owner_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   createdAt: createdAt(),
-});
+}).enableRLS();
 
 export const circleMembers = pgTable(
   "circle_members",
@@ -68,7 +73,7 @@ export const circleMembers = pgTable(
     joinedAt: createdAt(),
   },
   (t) => [primaryKey({ columns: [t.circleId, t.userId] })],
-);
+).enableRLS();
 
 export const circleInvites = pgTable("circle_invites", {
   token: text("token").primaryKey(),
@@ -77,7 +82,7 @@ export const circleInvites = pgTable("circle_invites", {
   acceptedBy: uuid("accepted_by").references(() => users.id, { onDelete: "set null" }),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   createdAt: createdAt(),
-});
+}).enableRLS();
 
 /* ---------- Reference data: first-class Artist and Venue ---------- */
 
@@ -88,7 +93,7 @@ export const artists = pgTable("artists", {
   /** External identity for later enrichment (MusicBrainz, setlist.fm). */
   mbid: text("mbid"),
   createdAt: createdAt(),
-});
+}).enableRLS();
 
 export const venues = pgTable("venues", {
   id: id(),
@@ -101,7 +106,7 @@ export const venues = pgTable("venues", {
   geocodedAt: timestamp("geocoded_at", { withTimezone: true }),
   nameKey: text("name_key").notNull().unique(),
   createdAt: createdAt(),
-});
+}).enableRLS();
 
 export const events = pgTable(
   "events",
@@ -116,7 +121,7 @@ export const events = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index("events_date_idx").on(t.eventDate)],
-);
+).enableRLS();
 
 export const eventArtists = pgTable(
   "event_artists",
@@ -126,7 +131,7 @@ export const eventArtists = pgTable(
     billing: integer("billing").notNull().default(0),
   },
   (t) => [primaryKey({ columns: [t.eventId, t.artistId] })],
-);
+).enableRLS();
 
 /* ---------- Transactions ---------- */
 
@@ -164,7 +169,7 @@ export const bookings = pgTable(
     uniqueIndex("bookings_owner_dedupe_idx").on(t.ownerId, t.dedupeKey),
     index("bookings_event_idx").on(t.eventId),
   ],
-);
+).enableRLS();
 
 /** status: held | spare | listed | sold */
 export const tickets = pgTable(
@@ -178,7 +183,7 @@ export const tickets = pgTable(
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("tickets_booking_idx").on(t.bookingId, t.idx)],
-);
+).enableRLS();
 
 /** Ticket files live in the owner's Gmail; we keep a pointer, never a copy. */
 export const ticketFiles = pgTable("ticket_files", {
@@ -189,7 +194,7 @@ export const ticketFiles = pgTable("ticket_files", {
   fileName: text("file_name").notNull(),
   mimeType: text("mime_type"),
   createdAt: createdAt(),
-});
+}).enableRLS();
 
 /** status: undecided | going | not_going */
 export const allocations = pgTable("allocations", {
@@ -198,7 +203,7 @@ export const allocations = pgTable("allocations", {
   personId: uuid("person_id").notNull().references(() => people.id, { onDelete: "cascade" }),
   status: text("status").notNull().default("going"),
   createdAt: createdAt(),
-});
+}).enableRLS();
 
 /** Money owed by debtor to creditor. One entry per allocated ticket, plus manual entries. */
 export const ledgerEntries = pgTable(
@@ -215,7 +220,7 @@ export const ledgerEntries = pgTable(
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("ledger_ticket_idx").on(t.ticketId), index("ledger_booking_idx").on(t.bookingId)],
-);
+).enableRLS();
 
 /** channel: circle | twickets | provider | other. status: listed | sold */
 export const resales = pgTable("resales", {
@@ -229,7 +234,7 @@ export const resales = pgTable("resales", {
   externalRef: text("external_ref"),
   sourceMessageId: text("source_message_id"),
   createdAt: createdAt(),
-});
+}).enableRLS();
 
 /* ---------- Capture bookkeeping ---------- */
 
@@ -245,4 +250,4 @@ export const processedMessages = pgTable(
     processedAt: createdAt(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.messageId] })],
-);
+).enableRLS();
