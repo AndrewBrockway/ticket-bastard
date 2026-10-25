@@ -310,6 +310,7 @@ const OUTCOME_TEXT: Record<string, string> = {
   unmatched: "A resale or change, but no matching booking yet.",
   unreadable: "Couldn't find an event date in it.",
   error: "Failed again.",
+  attached: "",
 };
 
 /** Re-reads one email with Claude, skipping the marketing filter. Useful after fixing a booking or when something was missed. */
@@ -323,6 +324,88 @@ export async function reReadEmail(form: FormData): Promise<ActionResult> {
   refresh(r.bookingId);
   revalidatePath("/scan-log");
   return { ok: r.outcome !== "error", message: `${OUTCOME_TEXT[r.outcome] ?? r.outcome}${r.detail ? ` ${r.detail}` : ""}` };
+}
+
+/* ---------- Fixing emails the app couldn't place ---------- */
+
+async function ownLoggedEmail(userId: string, messageId: string) {
+  if (!/^[0-9a-f]{8,32}$/i.test(messageId)) return null;
+  const db = await getDb();
+  const [row] = await db
+    .select()
+    .from(schema.processedMessages)
+    .where(and(eq(schema.processedMessages.userId, userId), eq(schema.processedMessages.messageId, messageId)));
+  return row ?? null;
+}
+
+export async function attachEmail(form: FormData): Promise<ActionResult> {
+  const user = await requireUser();
+  const messageId = s(form, "messageId");
+  const bookingId = s(form, "bookingId");
+  if (!bookingId) return { ok: false, message: "Pick the gig this email belongs to." };
+  if (!(await ownLoggedEmail(user.id, messageId))) return { ok: false, message: "That email isn't in your scan log." };
+  const { attachEmailToBooking } = await import("@/lib/capture");
+  const r = await attachEmailToBooking(user.id, messageId, bookingId);
+  if (r.outcome === "reauth") return { ok: false, message: "Reconnect Google to read Gmail." };
+  refresh(bookingId);
+  revalidatePath("/scan-log");
+  return { ok: r.outcome !== "error", message: r.outcome === "error" ? r.detail : `Done. ${OUTCOME_TEXT[r.outcome] ?? ""} ${r.detail ?? ""}`.trim() };
+}
+
+export async function dismissEmail(form: FormData): Promise<ActionResult> {
+  const user = await requireUser();
+  const messageId = s(form, "messageId");
+  if (!(await ownLoggedEmail(user.id, messageId))) return { ok: false };
+  const { recordOutcome } = await import("@/lib/capture");
+  await recordOutcome(user.id, messageId, { outcome: "dismissed", detail: "Dismissed by you" });
+  revalidatePath("/dashboard");
+  revalidatePath("/scan-log");
+  return { ok: true, message: "Dismissed." };
+}
+
+export async function addManualBooking(form: FormData): Promise<ActionResult> {
+  const user = await requireUser();
+  const title = s(form, "title");
+  const date = s(form, "date");
+  if (!title) return { ok: false, message: "Add the gig's name." };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false, message: "Add the date." };
+  const quantity = Number(s(form, "quantity")) || 1;
+  const messageId = s(form, "messageId");
+
+  let source: import("@/lib/persist").MessageMeta | undefined;
+  if (messageId) {
+    if (!(await ownLoggedEmail(user.id, messageId))) return { ok: false, message: "That email isn't in your scan log." };
+    const { getMessage } = await import("@/lib/gmail");
+    try {
+      source = await getMessage(user.id, messageId);
+    } catch {
+      return { ok: false, message: "Couldn't fetch the email from Gmail. Reconnect Google and try again." };
+    }
+  }
+
+  const { createManualBooking } = await import("@/lib/manual");
+  const { booking, existed } = await createManualBooking(
+    user.id,
+    {
+      title,
+      date,
+      doors: s(form, "doors") || null,
+      venue: s(form, "venue") || null,
+      city: s(form, "city") || null,
+      quantity,
+      totalPence: poundsToPence(s(form, "total")),
+      provider: s(form, "provider") || null,
+      orderRef: s(form, "orderRef") || null,
+    },
+    source,
+  );
+  if (messageId) {
+    const { recordOutcome } = await import("@/lib/capture");
+    await recordOutcome(user.id, messageId, { outcome: "manual", bookingId: booking.id, detail: `Added by you as ${title}, ${date}` });
+  }
+  refresh(booking.id);
+  revalidatePath("/scan-log");
+  redirect(`/bookings/${booking.id}?${existed ? "existed" : "added"}=1`);
 }
 
 /* ---------- Circle ---------- */

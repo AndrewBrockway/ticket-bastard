@@ -4,11 +4,13 @@ import { getDb, schema } from "@/db";
 import { requireUser } from "@/lib/session";
 import { ActionForm, Submit } from "@/components/action-form";
 import { reReadEmail } from "@/app/actions";
+import { myBookingOptions } from "@/lib/queries";
+import { UnplacedActions } from "@/components/unplaced-actions";
 
 const GROUPS = {
   all: { label: "All", outcomes: null },
-  found: { label: "Bookings and updates", outcomes: ["booking", "transfer", "resale", "change", "duplicate"] },
-  ignored: { label: "Ignored", outcomes: ["ignored"] },
+  found: { label: "Bookings and updates", outcomes: ["booking", "transfer", "resale", "change", "duplicate", "attached", "manual"] },
+  ignored: { label: "Ignored", outcomes: ["ignored", "dismissed"] },
   problems: { label: "Couldn't place", outcomes: ["unmatched", "unreadable", "error"] },
 } as const;
 
@@ -22,7 +24,12 @@ const BADGE: Record<string, { text: string; cls: string }> = {
   unmatched: { text: "No matching booking", cls: "bg-warn-soft text-warn" },
   unreadable: { text: "No date found", cls: "bg-warn-soft text-warn" },
   error: { text: "Failed", cls: "bg-pink-soft text-pink" },
+  attached: { text: "Attached by you", cls: "bg-ok-soft text-ok" },
+  manual: { text: "Gig added by you", cls: "bg-ok-soft text-ok" },
+  dismissed: { text: "Dismissed", cls: "bg-concrete text-muted" },
 };
+
+const FIXABLE = new Set(["unmatched", "unreadable", "error"]);
 
 export default async function ScanLogPage({ searchParams }: PageProps<"/scan-log">) {
   const user = await requireUser();
@@ -40,6 +47,7 @@ export default async function ScanLogPage({ searchParams }: PageProps<"/scan-log
     .where(where)
     .orderBy(desc(schema.processedMessages.processedAt))
     .limit(400);
+  const options = rows.some((r) => FIXABLE.has(r.outcome)) ? await myBookingOptions(user.id) : [];
 
   return (
     <main className="space-y-6">
@@ -90,6 +98,7 @@ export default async function ScanLogPage({ searchParams }: PageProps<"/scan-log
                   <p className="text-xs text-muted">
                     Read {r.processedAt.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/London" })}
                   </p>
+                  {FIXABLE.has(r.outcome) && <UnplacedActions messageId={r.messageId} bookings={options} />}
                 </div>
                 <ActionForm action={reReadEmail} className="shrink-0 sm:max-w-xs sm:text-right">
                   <input type="hidden" name="messageId" value={r.messageId} />

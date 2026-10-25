@@ -24,7 +24,7 @@ const STATUS_TEXT: Record<string, string> = { held: "", spare: "Spare", listed: 
 
 export default async function BookingPage({ params, searchParams }: PageProps<"/bookings/[id]">) {
   const { id } = await params;
-  const { claimed } = await searchParams;
+  const { claimed, added, existed } = await searchParams;
   const user = await requireUser();
   const v = await bookingFor(user.id, id);
   if (!v) notFound();
@@ -47,6 +47,12 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
         All gigs
       </Link>
       <EventStub v={v} large />
+
+      {(added || existed) && (
+        <p role="status" className="rounded-xl bg-ok-soft px-4 py-3 font-semibold text-ok">
+          {existed ? "You already had a booking with that order reference, so here it is." : "Gig added. Assign the tickets below and send calendar invites when you're ready."}
+        </p>
+      )}
 
       {claimed && (
         <p role="status" className="rounded-xl bg-ok-soft px-4 py-3 font-semibold text-ok">

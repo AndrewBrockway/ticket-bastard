@@ -5,17 +5,42 @@ import type { Extraction } from "./extract";
 import { needsReview } from "./extract";
 import type { Attachment } from "./gmail";
 import { ticketLikeAttachments } from "./gmail";
-import { canonicalProvider, eventKey, norm, titleSimilarity, venueKey } from "./text";
+import { canonicalProvider, eventKey, norm, titleMatch, titleSimilarity, venueKey } from "./text";
 import { ensureSelfPerson } from "./users";
-import { syncLedgerForTicket } from "./ledger";
+import { syncLedgerForBooking, syncLedgerForTicket } from "./ledger";
 
 const { artists, venues, events, eventArtists, bookings, tickets, ticketFiles, allocations, resales, people } = schema;
 
+const TBC = "Venue to be confirmed";
+
 export type MessageMeta = { id: string; from: string; subject: string; attachments: Attachment[] };
 export type Outcome = { outcome: string; bookingId?: string; detail?: string };
+type Booking = typeof bookings.$inferSelect;
+type Match = { booking: Booking; event: typeof events.$inferSelect; venue: typeof venues.$inferSelect | null };
 
-export async function applyExtraction(userId: string, msg: MessageMeta, x: Extraction): Promise<Outcome> {
+/**
+ * Applies what an email says. `bookingId` forces it onto a booking the user picked
+ * ("Attach to a booking"), bypassing automatic matching.
+ */
+export async function applyExtraction(
+  userId: string,
+  msg: MessageMeta,
+  x: Extraction,
+  opts: { bookingId?: string } = {},
+): Promise<Outcome> {
   const db = await getDb();
+  const target = opts.bookingId ? await loadMatch(db, userId, opts.bookingId) : undefined;
+  if (opts.bookingId && !target) return { outcome: "error", detail: "That booking isn't yours to change" };
+
+  if (target) {
+    if (x.kind === "event_changed") return applyChange(db, userId, x, target);
+    if (x.kind === "resale_listed" || x.kind === "resale_sold") return applyResale(db, userId, msg, x, target);
+    // A purchase, transfer, or anything unreadable: treat it as more tickets or details for this booking.
+    const merged = x.kind === "purchase" || x.kind === "transfer_received" ? await mergeInto(db, target, x, msg) : null;
+    if (!merged) await attachTicketFiles(db, target.booking.id, msg);
+    return { outcome: "attached", bookingId: target.booking.id, detail: `Attached to ${target.event.title}, ${target.event.eventDate}` };
+  }
+
   switch (x.kind) {
     case "not_a_ticket":
       return { outcome: "ignored", detail: x.reason };
@@ -30,10 +55,20 @@ export async function applyExtraction(userId: string, msg: MessageMeta, x: Extra
   }
 }
 
+async function loadMatch(db: DB, userId: string, bookingId: string): Promise<Match | undefined> {
+  const [row] = await db
+    .select({ booking: bookings, event: events, venue: venues })
+    .from(bookings)
+    .innerJoin(events, eq(events.id, bookings.eventId))
+    .leftJoin(venues, eq(venues.id, events.venueId))
+    .where(and(eq(bookings.id, bookingId), eq(bookings.ownerId, userId)));
+  return row;
+}
+
 /* ---------- Reference data ---------- */
 
 async function upsertVenue(db: DB, ev: NonNullable<Extraction["event"]>) {
-  const name = ev.venue_name?.trim() || "Venue to be confirmed";
+  const name = ev.venue_name?.trim() || TBC;
   const key = venueKey(name, ev.venue_city);
   const [found] = await db.select().from(venues).where(eq(venues.nameKey, key));
   if (found) {
@@ -67,10 +102,29 @@ async function upsertArtist(db: DB, name: string) {
   return a ?? (await db.select().from(artists).where(eq(artists.nameKey, key)))[0];
 }
 
+/**
+ * An event is identified by its date and title; the venue is an attribute.
+ * Box offices often print their own address on e-tickets (Bristol Beacon's footer on a Strange Brew gig),
+ * so the same show must not split into two events because two emails disagree about the venue.
+ */
 export async function upsertEvent(db: DB, ev: NonNullable<Extraction["event"]>, date: string) {
   const venue = await upsertVenue(db, ev);
   const key = eventKey(date, venue.nameKey, ev.title);
   let [event] = await db.select().from(events).where(eq(events.eventKey, key));
+  if (!event) {
+    const sameNight = await db
+      .select({ event: events, venue: venues })
+      .from(events)
+      .leftJoin(venues, eq(venues.id, events.venueId))
+      .where(eq(events.eventDate, date));
+    const same = sameNight.find((r) => titleMatch(r.event.title, ev.title) === 1);
+    if (same) {
+      if ((!same.venue || same.venue.name === TBC) && venue.name !== TBC) {
+        await db.update(events).set({ venueId: venue.id }).where(eq(events.id, same.event.id));
+      }
+      return same.event;
+    }
+  }
   if (!event) {
     [event] = await db
       .insert(events)
@@ -112,28 +166,23 @@ async function upsertBooking(db: DB, userId: string, msg: MessageMeta, x: Extrac
   if (x.kind === "transfer_received") {
     const bought = await findBooking(db, userId, x, { kinds: ["purchase"] });
     if (bought && RESELLERS.has(bought.booking.provider)) {
-      await attachFiles(db, bought.booking.id, msg);
+      await attachTicketFiles(db, bought.booking.id, msg);
       return { outcome: "duplicate", bookingId: bought.booking.id, detail: "Tickets delivered for an existing purchase" };
     }
+  }
+
+  // A forwarded copy, a "your tickets are ready" email, or a self-emailed PDF: the same order, not a new one.
+  const same = await findSameOrder(db, userId, provider, x);
+  if (same) {
+    await mergeInto(db, same, x, msg);
+    return { outcome: "duplicate", bookingId: same.booking.id, detail: `More about ${same.event.title}, ${same.event.eventDate}, already recorded` };
   }
 
   const event = await upsertEvent(db, x.event, x.event.date);
   const quantity = x.quantity ?? 1;
   const dedupeKey = x.order_ref
-    ? `${norm(provider)}|${x.order_ref.replace(/\s+/g, "").toLowerCase()}`
-    : `${event.eventKey}|${quantity}|${x.total_pence ?? ""}`;
-
-  // A forwarded copy or a second email about the same order: same reference, or same event, size and total.
-  const existing = await db.select().from(bookings).where(and(eq(bookings.ownerId, userId), eq(bookings.eventId, event.id)));
-  const dup =
-    existing.find((b) => b.dedupeKey === dedupeKey) ??
-    existing.find(
-      (b) => b.quantity === quantity && b.totalPence === (x.total_pence ?? null) && b.kind === kindOf(x),
-    );
-  if (dup) {
-    await attachFiles(db, dup.id, msg);
-    return { outcome: "duplicate", bookingId: dup.id, detail: "Another email about a booking already recorded" };
-  }
+    ? `${norm(provider)}|${refKey(x.order_ref)}`
+    : `${event.eventKey}|${quantity}|${x.total_pence ?? ""}|${msg.id}`;
 
   const [booking] = await db
     .insert(bookings)
@@ -174,7 +223,7 @@ async function upsertBooking(db: DB, userId: string, msg: MessageMeta, x: Extrac
   if (x.kind === "transfer_received" && x.transfer_from_name) {
     await findOrCreatePerson(db, userId, x.transfer_from_name);
   }
-  await attachFiles(db, booking.id, msg);
+  await attachTicketFiles(db, booking.id, msg);
   return {
     outcome: x.kind === "purchase" ? "booking" : "transfer",
     bookingId: booking.id,
@@ -182,12 +231,98 @@ async function upsertBooking(db: DB, userId: string, msg: MessageMeta, x: Extrac
   };
 }
 
+export const refKey = (r: string) => r.replace(/[^a-z0-9]/gi, "").toLowerCase();
+
+/**
+ * Finds an existing booking that this purchase email is really about.
+ * - Same order reference: always the same order. Different references: always different orders.
+ * - Otherwise, same night, same seller, and the same title (or nearly): the same order.
+ *   Box offices send an order email then a "tickets are ready" email; people email PDFs to themselves.
+ * - A title that only contains the other ("Simple Things" vs "Simple Things After Party") is used only when
+ *   it is the sole booking that night and the email carries no order reference of its own.
+ */
+async function findSameOrder(db: DB, userId: string, provider: string, x: Extraction): Promise<Match | null> {
+  const date = x.event?.date;
+  if (!date || !x.event?.title) return null;
+  const sameNight = await db
+    .select({ booking: bookings, event: events, venue: venues })
+    .from(bookings)
+    .innerJoin(events, eq(events.id, bookings.eventId))
+    .leftJoin(venues, eq(venues.id, events.venueId))
+    .where(and(eq(bookings.ownerId, userId), eq(events.eventDate, date), ne(bookings.status, "refunded")));
+  const kind = kindOf(x);
+  const ref = x.order_ref ? refKey(x.order_ref) : null;
+
+  const byRef = ref ? sameNight.find((r) => r.booking.orderRef && refKey(r.booking.orderRef) === ref) : undefined;
+  if (byRef) return byRef;
+
+  const sameSeller = (p: string) => p === provider || p === "Unknown" || provider === "Unknown";
+  const candidates = sameNight
+    .filter((r) => r.booking.kind === kind && sameSeller(r.booking.provider))
+    // Two different order numbers are two different orders, however alike the titles.
+    .filter((r) => !(ref && r.booking.orderRef && refKey(r.booking.orderRef) !== ref))
+    .map((r) => ({ r, score: titleMatch(r.event.title, x.event!.title) }))
+    .filter(({ score }) => score >= 0.6)
+    .sort((a, b) => b.score - a.score);
+  if (!candidates.length) return null;
+
+  const strong = candidates.filter((c) => c.score >= 0.9);
+  if (strong.length) {
+    if (strong.length === 1) return strong[0].r;
+    // Several orders for the same show: prefer the one with the same number of tickets.
+    const qty = x.uncertain_fields.includes("quantity") ? null : x.quantity;
+    return (qty && strong.find((c) => c.r.booking.quantity === qty)?.r) || strong[0].r;
+  }
+  return !ref && sameNight.length === 1 ? candidates[0].r : null;
+}
+
+/** Folds a second email about an order into the booking: files, missing details, and a firmer ticket count. */
+async function mergeInto(db: DB, m: Match, x: Extraction, msg: MessageMeta): Promise<true> {
+  await attachTicketFiles(db, m.booking.id, msg);
+  const b = m.booking;
+  const patch: Partial<Booking> = {};
+  if (!b.orderRef && x.order_ref) patch.orderRef = x.order_ref;
+  if (b.pricePerTicketPence == null && x.price_per_ticket_pence != null) patch.pricePerTicketPence = x.price_per_ticket_pence;
+  if (b.faceValuePerTicketPence == null && x.face_value_per_ticket_pence != null) patch.faceValuePerTicketPence = x.face_value_per_ticket_pence;
+  if (b.orderFeesPence == null && x.order_fees_pence != null) patch.orderFeesPence = x.order_fees_pence;
+  if (b.totalPence == null && x.total_pence != null) patch.totalPence = x.total_pence;
+  if (!b.ticketType && x.ticket_type) patch.ticketType = x.ticket_type;
+  if (!b.manageUrl && x.manage_url) patch.manageUrl = x.manage_url;
+
+  // The booking came from a weak email (no order number). An order confirmation knows better: venue and count.
+  const stronger = !b.orderRef && !!x.order_ref;
+  const uncertain = new Set((b.uncertainFields ?? "").split(",").filter(Boolean));
+  const qty = x.uncertain_fields.includes("quantity") ? null : x.quantity;
+  if (qty && qty > b.quantity && (stronger || uncertain.has("quantity"))) {
+    const have = await db.select({ id: tickets.id }).from(tickets).where(eq(tickets.bookingId, b.id));
+    await db.insert(tickets).values(Array.from({ length: qty - have.length }, (_, i) => ({ bookingId: b.id, idx: have.length + i })));
+    patch.quantity = qty;
+    uncertain.delete("quantity");
+  }
+  if (stronger && x.event?.date && x.event.venue_name && x.event.venue_name !== m.venue?.name) {
+    const moved = await upsertEvent(db, x.event, x.event.date);
+    if (moved.id !== b.eventId) patch.eventId = moved.id;
+    else if (m.venue?.name !== x.event.venue_name) {
+      const v = await upsertVenue(db, x.event);
+      await db.update(events).set({ venueId: v.id }).where(eq(events.id, moved.id));
+    }
+  }
+  if (stronger && x.confidence >= 0.75 && !needsReview(x)) {
+    patch.needsReview = false;
+    uncertain.clear();
+  }
+  patch.uncertainFields = [...uncertain].join(",") || null;
+  await db.update(bookings).set(patch).where(eq(bookings.id, b.id));
+  if (patch.quantity || patch.totalPence != null) await syncLedgerForBooking(b.id);
+  return true;
+}
+
 /** Marketplaces whose tickets usually arrive later as a transfer from the original seller. */
 const RESELLERS = new Set(["viagogo", "StubHub", "Twickets", "Tixel", "TicketSwap"]);
 
 const kindOf = (x: Extraction) => (x.kind === "transfer_received" ? "transfer_in" : "purchase");
 
-async function attachFiles(db: DB, bookingId: string, msg: MessageMeta) {
+export async function attachTicketFiles(db: DB, bookingId: string, msg: MessageMeta) {
   const files = ticketLikeAttachments(msg.attachments);
   if (!files.length) return;
   const have = await db.select().from(ticketFiles).where(eq(ticketFiles.bookingId, bookingId));
@@ -218,13 +353,15 @@ export async function findOrCreatePerson(db: DB, ownerId: string, name: string, 
 /* ---------- Matching emails to an existing booking ---------- */
 
 /**
- * Finds the booking an email refers to. In order of trust:
+ * Finds the booking a resale, change or transfer email refers to. In order of trust:
  * 1. the same order reference;
- * 2. the same date and a similar title (artist names, tour names);
+ * 2. the same date and the closest title (exact beats "one contains the other");
  * 3. the same date and a similar venue (resellers often bill by tour name, e.g. Tixel);
  * 4. the only booking on that date.
+ * A tie between two bookings returns nothing: the email shows under "couldn't place" for the user to attach,
+ * which is better than filing a festival resale against the after party.
  */
-export async function findBooking(db: DB, userId: string, x: Extraction, opts: { kinds?: string[] } = {}) {
+export async function findBooking(db: DB, userId: string, x: Extraction, opts: { kinds?: string[] } = {}): Promise<Match | null> {
   const rows = (
     await db
       .select({ booking: bookings, event: events, venue: venues })
@@ -234,8 +371,8 @@ export async function findBooking(db: DB, userId: string, x: Extraction, opts: {
       .where(and(eq(bookings.ownerId, userId), ne(bookings.status, "refunded")))
   ).filter((r) => !opts.kinds || opts.kinds.includes(r.booking.kind));
   if (x.order_ref) {
-    const ref = x.order_ref.replace(/\s+/g, "").toLowerCase();
-    const byRef = rows.find((r) => r.booking.orderRef?.replace(/\s+/g, "").toLowerCase() === ref);
+    const ref = refKey(x.order_ref);
+    const byRef = rows.find((r) => r.booking.orderRef && refKey(r.booking.orderRef) === ref);
     if (byRef) return byRef;
   }
   if (!x.event?.title) return null;
@@ -243,20 +380,23 @@ export async function findBooking(db: DB, userId: string, x: Extraction, opts: {
   const sameDay = date ? rows.filter((r) => r.event.eventDate === date) : rows;
   const scored = sameDay
     .map((r) => {
-      const t = titleSimilarity(r.event.title, x.event!.title);
+      const t = titleMatch(r.event.title, x.event!.title);
       const v = r.venue && x.event!.venue_name ? titleSimilarity(r.venue.name, x.event!.venue_name) : 0;
-      return { r, score: Math.max(t, date && v >= 0.5 ? 0.6 : 0) };
+      return { r, score: Math.max(t, date && v >= 0.5 ? 0.55 : 0) };
     })
     .filter(({ score }) => score >= 0.5)
     .sort((a, b) => b.score - a.score);
-  if (scored[0]) return scored[0].r;
+  if (scored[0]) {
+    const tie = scored[1] && scored[1].score === scored[0].score && scored[1].r.event.id !== scored[0].r.event.id;
+    return tie ? null : scored[0].r;
+  }
   // A single gig on that exact date is almost certainly the one.
   if (date && sameDay.length === 1) return sameDay[0];
   return null;
 }
 
-async function applyChange(db: DB, userId: string, x: Extraction): Promise<Outcome> {
-  const hit = await findBooking(db, userId, x);
+async function applyChange(db: DB, userId: string, x: Extraction, forced?: Match): Promise<Outcome> {
+  const hit = forced ?? (await findBooking(db, userId, x));
   if (!hit) return { outcome: "unmatched", detail: "Change notice for an event with no matching booking" };
   const type = x.change?.type ?? "other";
   const status = type === "cancelled" ? "cancelled" : type === "postponed" || type === "rescheduled" ? "postponed" : hit.booking.status;
@@ -285,8 +425,8 @@ async function applyChange(db: DB, userId: string, x: Extraction): Promise<Outco
   return { outcome: "change", bookingId: hit.booking.id, detail: type };
 }
 
-async function applyResale(db: DB, userId: string, msg: MessageMeta, x: Extraction): Promise<Outcome> {
-  const hit = await findBooking(db, userId, x);
+async function applyResale(db: DB, userId: string, msg: MessageMeta, x: Extraction, forced?: Match): Promise<Outcome> {
+  const hit = forced ?? (await findBooking(db, userId, x));
   if (!hit) return { outcome: "unmatched", detail: "Resale email for an event with no matching booking" };
   const n = x.resale?.quantity ?? x.quantity ?? 1;
   const platform = canonicalProvider(x.resale?.platform ?? x.provider, msg.from);

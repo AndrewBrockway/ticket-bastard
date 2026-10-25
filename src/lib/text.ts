@@ -55,6 +55,26 @@ export function titleSimilarity(a: string, b: string): number {
   return contains ? Math.max(jac, 0.8) : jac;
 }
 
+/**
+ * Graded title match, used where a wrong match is worse than no match.
+ * 1 = same title once normalised; 0.9 = nearly identical; 0.6 = one title contains the other
+ * ("Simple Things" vs "Simple Things After Party"); 0.5 = loose overlap; 0 = different.
+ */
+export function titleMatch(a: string, b: string): number {
+  const na = norm(a);
+  const nb = norm(b);
+  if (!na || !nb) return 0;
+  if (na === nb) return 1;
+  const A = new Set(na.split(" "));
+  const B = new Set(nb.split(" "));
+  let inter = 0;
+  for (const w of A) if (B.has(w)) inter++;
+  const jac = inter / (A.size + B.size - inter);
+  if (jac >= 0.75) return 0.9;
+  if ([...A].every((w) => B.has(w)) || [...B].every((w) => A.has(w))) return 0.6;
+  return jac >= 0.5 ? 0.5 : 0;
+}
+
 export function venueKey(name: string, city?: string | null) {
   return `${norm(name)}|${norm(city)}`;
 }

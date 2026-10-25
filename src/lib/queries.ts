@@ -130,6 +130,17 @@ export async function bookingFor(userId: string, bookingId: string) {
   return b ?? null;
 }
 
+/** The user's own bookings, newest event first, for "Attach to a booking" pickers. */
+export async function myBookingOptions(userId: string) {
+  const db = await getDb();
+  const rows = await db
+    .select({ id: bookings.id, title: events.title, date: events.eventDate, quantity: bookings.quantity })
+    .from(bookings)
+    .innerJoin(events, eq(events.id, bookings.eventId))
+    .where(eq(bookings.ownerId, userId));
+  return rows.sort((a, b) => b.date.localeCompare(a.date)).slice(0, 150);
+}
+
 export async function myPeople(userId: string) {
   const db = await getDb();
   return db

@@ -15,7 +15,7 @@ It reads ticket emails from Gmail, turns them into bookings, lets you assign tic
 | Plan | One button puts the gig in Google Calendar, invites everyone going, and sets email reminders at T-14 (still going?) and T-7 (get ready). Directions, parking and an Open-Meteo forecast appear on the gig page in the last ten days. |
 | Resell | Can't go turns a ticket spare. Your circle sees it first and can claim it at your price. Otherwise you get the right resale route for the provider (Ticketmaster resale, See fan-to-fan, Tixel, DICE waiting list, Twickets) plus face-value proof from the receipt. Twickets "sold" and "listed" emails update the tickets automatically. |
 
-Changes such as postponements move the booking to the new date. Emails it can't place (usually a resale for a booking from before your first scan) are listed on the dashboard with a link to the original.
+Changes such as postponements move the booking to the new date. A second email about the same order (a box office's "your tickets are ready", a forwarded copy, tickets you emailed to yourself) folds into the existing booking instead of creating a new one. When an email has no readable details, the app reads its ticket PDF. Emails it still can't place are listed on the dashboard and in the scan log, each with three fixes: attach it to one of your gigs, make a new gig from it, or dismiss it. Gigs bought somewhere the app can't see can be added by hand with **Add a gig**.
 
 ## How it's built
 
@@ -128,6 +128,7 @@ The point of the prototype is to learn whether the problem is worth solving, so 
 
 - Gmail access is read-only. The app never sends email. Calendar access creates and updates events you ask for.
 - Only emails matching ticket-like senders or subjects are fetched. Their text is sent to the Anthropic API for extraction; nothing else from the inbox leaves Google.
+- When an email's text has no event date (typically tickets you emailed to yourself), up to two of its ticket PDFs, each under 5 MB, are also sent to the Anthropic API so the tickets can be read. Ticket PDFs include names and barcodes. The PDFs are not stored by the app.
 - The database holds booking details and encrypted Google tokens, not email bodies or ticket files.
 - Make sure every tester knows this before they connect their inbox.
 

@@ -141,7 +141,8 @@ Rules:
 - Do not record buyer or seller contact details.`;
 
 let client: Anthropic | null = null;
-const anthropic = () => (client ??= new Anthropic({ apiKey: env.anthropicKey() }));
+// fetch is looked up per call so tests can stub it; behaviour in production is unchanged.
+const anthropic = () => (client ??= new Anthropic({ apiKey: env.anthropicKey(), fetch: (input, init) => globalThis.fetch(input, init) }));
 
 /** Cheap pre-filter: obvious marketing never reaches the model. Checks the subject and the sending address. */
 export function looksLikeMarketing(subject: string, from = ""): boolean {
@@ -154,18 +155,15 @@ export function looksLikeMarketing(subject: string, from = ""): boolean {
   return subjectHit || fromHit;
 }
 
-export async function extract(msg: ParsedMessage, today: Date): Promise<Extraction> {
+export type PdfAttachment = { fileName: string; data: Buffer };
+
+/**
+ * Classifies and extracts one email. When `pdfs` are given (ticket PDFs from the same email),
+ * they are sent alongside the text so tickets emailed without details can still be read.
+ */
+export async function extract(msg: ParsedMessage, today: Date, pdfs: PdfAttachment[] = []): Promise<Extraction> {
   const body = msg.text.length > 14000 ? `${msg.text.slice(0, 14000)}\n[truncated]` : msg.text;
-  const res = await anthropic().messages.create({
-    model: env.anthropicModel(),
-    max_tokens: 1500,
-    system: SYSTEM,
-    tools: [TOOL],
-    tool_choice: { type: "tool", name: TOOL.name },
-    messages: [
-      {
-        role: "user",
-        content: `Today is ${today.toISOString().slice(0, 10)}.
+  const text = `Today is ${today.toISOString().slice(0, 10)}.
 <email>
 From: ${msg.from}
 Date: ${msg.date.toISOString()}
@@ -173,9 +171,28 @@ Subject: ${msg.subject}
 Attachments: ${msg.attachments.map((a) => a.fileName).join(", ") || "none"}
 
 ${body}
-</email>`,
-      },
-    ],
+</email>${
+    pdfs.length
+      ? `\nThe attached PDF${pdfs.length > 1 ? "s are" : " is"} from this email (${pdfs.map((p) => p.fileName).join(", ")}). They are usually the tickets themselves: read the event, date, venue, number of tickets and any order number from them. Tickets a person emailed to themselves count as a purchase.`
+      : ""
+  }`;
+  const content: Anthropic.ContentBlockParam[] = [
+    ...pdfs.map(
+      (p): Anthropic.DocumentBlockParam => ({
+        type: "document",
+        source: { type: "base64", media_type: "application/pdf", data: p.data.toString("base64") },
+        title: p.fileName,
+      }),
+    ),
+    { type: "text", text },
+  ];
+  const res = await anthropic().messages.create({
+    model: env.anthropicModel(),
+    max_tokens: 1500,
+    system: SYSTEM,
+    tools: [TOOL],
+    tool_choice: { type: "tool", name: TOOL.name },
+    messages: [{ role: "user", content }],
   });
   const block = res.content.find((b) => b.type === "tool_use");
   if (!block || block.type !== "tool_use") throw new Error("Model returned no extraction");
@@ -213,6 +230,16 @@ export function normalise(x: Extraction): Extraction {
   }
   out.currency = (out.currency ?? "GBP").toUpperCase();
   return out;
+}
+
+/**
+ * Worth a second look with the PDFs: the text alone gave no date, or it was dismissed as not a ticket
+ * even though the subject talks about tickets (typical of tickets someone emailed to themselves).
+ */
+export function wantsPdfPass(x: Extraction, subject: string): boolean {
+  if (x.kind === "purchase" || x.kind === "transfer_received") return !x.event?.date;
+  if (x.kind === "not_a_ticket") return /\b(e-?tickets?|tickets?|admission|entry|wristbands?|passes?)\b|\bx\s?\d\b/i.test(subject);
+  return false;
 }
 
 /** Needs a human look before we trust it. */

@@ -2,7 +2,8 @@ import Link from "next/link";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { requireUser } from "@/lib/session";
-import { todosFor, visibleBookings } from "@/lib/queries";
+import { myBookingOptions, todosFor, visibleBookings } from "@/lib/queries";
+import { UnplacedActions } from "@/components/unplaced-actions";
 import { balancesFor } from "@/lib/ledger";
 import { formatEventDate, formatPence } from "@/lib/text";
 import { EventStub } from "@/components/event-stub";
@@ -28,6 +29,7 @@ export default async function Dashboard() {
     )
     .orderBy(desc(schema.processedMessages.processedAt))
     .limit(8);
+  const options = unplaced.length ? await myBookingOptions(user.id) : [];
 
   const lastScan = user.lastScanAt
     ? user.lastScanAt.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/London" })
@@ -41,9 +43,14 @@ export default async function Dashboard() {
 
       <div className="grid gap-8 lg:grid-cols-[1fr_20rem]">
         <section aria-labelledby="upcoming">
-          <h1 id="upcoming" className="mb-4 text-4xl font-extrabold">
-            Coming up
-          </h1>
+          <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+            <h1 id="upcoming" className="text-4xl font-extrabold">
+              Coming up
+            </h1>
+            <Link href="/bookings/new" className="btn btn-ghost btn-small">
+              Add a gig
+            </Link>
+          </div>
           {upcoming.length ? (
             <div className="space-y-4">
               {upcoming.map((v) => (
@@ -125,14 +132,15 @@ export default async function Dashboard() {
               <h2 id="unplaced" className="text-xl font-extrabold">
                 Emails we couldn&apos;t place
               </h2>
-              <p className="mt-1 text-sm text-muted">Usually a resale or change for a booking from before your first scan.</p>
-              <ul className="mt-3 space-y-2 text-sm">
+              <p className="mt-1 text-sm text-muted">Attach each to the right gig, make a new gig from it, or dismiss it.</p>
+              <ul className="mt-3 space-y-4 text-sm">
                 {unplaced.map((m) => (
                   <li key={m.messageId}>
                     <a className="link" href={`https://mail.google.com/mail/u/0/#all/${m.messageId}`} target="_blank" rel="noreferrer">
                       {m.subject || "(no subject)"}
                     </a>
                     {m.detail && <span className="block text-muted">{m.detail}</span>}
+                    <UnplacedActions messageId={m.messageId} bookings={options} />
                   </li>
                 ))}
               </ul>

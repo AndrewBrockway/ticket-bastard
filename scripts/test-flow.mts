@@ -429,7 +429,172 @@ await test("a Tixel listing billed by tour name matches the booking by date and 
   assert.equal(r.bookingId, b.bookingId);
 });
 
+console.log("Simple Things: two-step box office, festival vs after party, manual and attach");
+
+const ST = futureDate(13);
+const bb = (id: string, subject: string, files: string[] = []) => msg(id, "orders@boxoffice.bristolbeacon.org", subject, files.map((fileName) => ({ fileName })));
+const afterPartyOrder = () =>
+  normalise({
+    kind: "purchase",
+    provider: "Bristol Beacon",
+    order_ref: "26-ZN-VV7G",
+    event: { title: "Simple Things After Party", artists: [], venue_name: "Strange Brew and The Island", venue_city: "Bristol", date: ST, doors_time: "23:00" },
+    quantity: 2,
+    price_per_ticket_pence: 2240,
+    total_pence: 4480,
+    confidence: 0.95,
+    uncertain_fields: [],
+  });
+const afterPartyReady = () =>
+  normalise({
+    kind: "purchase",
+    provider: "Bristol Beacon",
+    event: { title: "Simple Things After Party", artists: [], venue_name: "Bristol Beacon", venue_city: "Bristol", venue_address: "Trenchard Street", date: ST, doors_time: "23:00" },
+    confidence: 0.8,
+    uncertain_fields: [],
+  });
+let afterPartyId = "";
+
+await test("a 'tickets are ready' email with the box office's address merges into the order", async () => {
+  const order = await applyExtraction(andy.id, bb("st1", "Confirmation of your order from Bristol Beacon"), afterPartyOrder());
+  assert.equal(order.outcome, "booking");
+  afterPartyId = order.bookingId!;
+  const ready = await applyExtraction(andy.id, bb("st2", "Your tickets are ready", ["Ticket_1.pdf"]), afterPartyReady());
+  assert.equal(ready.outcome, "duplicate");
+  assert.equal(ready.bookingId, afterPartyId);
+  const [v] = await visibleBookings(andy.id, { bookingId: afterPartyId });
+  assert.equal(v.venue?.name, "Strange Brew and The Island", "the order email's venue wins");
+  assert.equal(v.booking.quantity, 2);
+  assert.equal(v.files.length, 1, "the PDF lands on the real booking");
+});
+
+await test("the same two emails in the opposite order still make one correct booking", async () => {
+  const user = await upsertUser({ email: "reverse@example.com", name: "Reverse" });
+  const ready = await applyExtraction(user.id, bb("r1", "Your tickets are ready", ["Ticket_1.pdf"]), afterPartyReady());
+  assert.equal(ready.outcome, "booking");
+  const order = await applyExtraction(user.id, bb("r2", "Confirmation of your order"), afterPartyOrder());
+  assert.equal(order.outcome, "duplicate");
+  const [v] = await visibleBookings(user.id, { bookingId: ready.bookingId! });
+  assert.equal(v.booking.quantity, 2);
+  assert.equal(v.tickets.length, 2);
+  assert.equal(v.booking.orderRef, "26-ZN-VV7G");
+  assert.equal(v.venue?.name, "Strange Brew and The Island");
+  assert.equal(v.booking.needsReview, false);
+});
+
+let festivalId = "";
+await test("the festival and its after party on the same night stay separate", async () => {
+  const fest = await applyExtraction(
+    andy.id,
+    msg("st3", "andy@example.com", "Simple things Tickets x3", [{ fileName: "tickets.pdf" }]),
+    normalise({
+      kind: "purchase",
+      provider: "Bristol Beacon",
+      event: { title: "Simple Things Festival", artists: [], venue_name: "Bristol Beacon", venue_city: "Bristol", date: ST },
+      quantity: 3,
+      confidence: 0.85,
+      uncertain_fields: [],
+    }),
+  );
+  assert.equal(fest.outcome, "booking");
+  festivalId = fest.bookingId!;
+  assert.notEqual(festivalId, afterPartyId);
+});
+
+await test("self-emailed After Party tickets merge into the After Party, not the festival", async () => {
+  const r = await applyExtraction(
+    andy.id,
+    msg("st4", "andy@example.com", "Simple Thing After Party x2", [{ fileName: "afterparty.pdf" }]),
+    normalise({
+      kind: "purchase",
+      provider: "Bristol Beacon",
+      event: { title: "Simple Things After Party", artists: [], venue_name: "Strange Brew", date: ST },
+      quantity: 2,
+      confidence: 0.85,
+      uncertain_fields: [],
+    }),
+  );
+  assert.equal(r.outcome, "duplicate");
+  assert.equal(r.bookingId, afterPartyId);
+});
+
+await test("a resale email that could be either event is left for the user rather than guessed", async () => {
+  const vague = await applyExtraction(
+    andy.id,
+    msg("st5", "notifications@twickets.co.uk", "Your Ticket Has Sold"),
+    normalise({ kind: "resale_sold", event: { title: "Simple Things", artists: [], date: ST }, resale: { quantity: 1 }, confidence: 0.9, uncertain_fields: [] }),
+  );
+  assert.equal(vague.outcome, "unmatched");
+  const exact = await applyExtraction(
+    andy.id,
+    msg("st6", "notifications@twickets.co.uk", "Your Ticket Has Listed"),
+    normalise({ kind: "resale_listed", event: { title: "Simple Things Festival", artists: [], date: ST }, resale: { quantity: 1 }, confidence: 0.9, uncertain_fields: [] }),
+  );
+  assert.equal(exact.bookingId, festivalId);
+});
+
+await test("'Attach to a booking' applies an unplaced resale to the gig the user picks", async () => {
+  const r = await applyExtraction(
+    andy.id,
+    msg("st5", "notifications@twickets.co.uk", "Your Ticket Has Sold"),
+    normalise({ kind: "resale_sold", event: { title: "Simple Things", artists: [], date: ST }, resale: { quantity: 1, proceeds_pence: 3000 }, confidence: 0.9, uncertain_fields: [] }),
+    { bookingId: festivalId },
+  );
+  assert.equal(r.outcome, "resale");
+  assert.equal(r.bookingId, festivalId);
+});
+
+await test("'Attach to a booking' adds an unreadable email's PDF to the chosen gig", async () => {
+  const r = await applyExtraction(
+    andy.id,
+    msg("st7", "andy@example.com", "tickets", [{ fileName: "extra.pdf" }]),
+    normalise({ kind: "not_a_ticket", confidence: 0.4, uncertain_fields: [] }),
+    { bookingId: festivalId },
+  );
+  assert.equal(r.outcome, "attached");
+  const files = await db.select().from(schema.ticketFiles).where(eq(schema.ticketFiles.bookingId, festivalId));
+  assert.ok(files.some((f) => f.fileName === "extra.pdf"));
+});
+
+await test("attaching to someone else's booking is refused", async () => {
+  const r = await applyExtraction(john.id, msg("st8", "x@y.com", "tickets"), normalise({ kind: "not_a_ticket", confidence: 0.4, uncertain_fields: [] }), {
+    bookingId: festivalId,
+  });
+  assert.equal(r.outcome, "error");
+});
+
+await test("a gig added by hand gets its tickets, the buyer's seat, and the email's PDF", async () => {
+  const { createManualBooking } = await import("../src/lib/manual");
+  const d = futureDate(50);
+  const { booking, existed } = await createManualBooking(
+    andy.id,
+    { title: "Door Purchase Gig", date: d, venue: "The Moon", city: "Cardiff", quantity: 3, totalPence: 4500, provider: "On the door", orderRef: "DOOR-1" },
+    msg("m-manual", "andy@example.com", "tickets", [{ fileName: "door.pdf" }]),
+  );
+  assert.equal(existed, false);
+  const [v] = await visibleBookings(andy.id, { bookingId: booking.id });
+  assert.equal(v.tickets.length, 3);
+  assert.equal(v.myTicketIds.length, 1);
+  assert.equal(v.booking.pricePerTicketPence, 1500);
+  assert.equal(v.files.length, 1);
+  const again = await createManualBooking(andy.id, { title: "Door Purchase Gig", date: d, quantity: 3, provider: "On the door", orderRef: "DOOR 1" });
+  assert.equal(again.existed, true, "same order reference returns the existing booking");
+});
+
+await test("PDF pass is only asked for when the text had no date or dismissed a ticket-sounding email", async () => {
+  const { wantsPdfPass } = await import("../src/lib/extract");
+  assert.equal(wantsPdfPass(normalise({ kind: "purchase", event: { title: "X", artists: [] }, confidence: 0.5, uncertain_fields: [] }), "Simple things Tickets x3"), true);
+  assert.equal(wantsPdfPass(normalise({ kind: "not_a_ticket", confidence: 0.5, uncertain_fields: [] }), "Simple Thing After Party x2"), true);
+  assert.equal(wantsPdfPass(normalise({ kind: "not_a_ticket", confidence: 0.9, uncertain_fields: [] }), "Your Amazon order"), false);
+  assert.equal(
+    wantsPdfPass(normalise({ kind: "purchase", event: { title: "X", artists: [], date: ST }, confidence: 0.9, uncertain_fields: [] }), "Your tickets"),
+    false,
+  );
+});
+
 console.log("Full scan with Gmail and Claude stubbed");
+
+const promptText = (c: string | { type: string; text?: string }[]) => (typeof c === "string" ? c : c.filter((b) => b.type === "text").map((b) => b.text).join("\n"));
 
 await test("a scan reads Gmail, skips marketing, asks Claude, and stores the booking with its PDF", async () => {
   process.env.ANTHROPIC_API_KEY = "test-key";
@@ -456,7 +621,8 @@ await test("a scan reads Gmail, skips marketing, asks Claude, and stores the boo
       ],
     },
   });
-  const modelCalls: { body: { tool_choice: unknown; messages: { content: string }[] } }[] = [];
+  type Block = { type: string; text?: string };
+  const modelCalls: { body: { tool_choice: unknown; messages: { content: string | Block[] }[] } }[] = [];
   const realFetch = globalThis.fetch;
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input instanceof Request ? input.url : input);
@@ -510,12 +676,85 @@ await test("a scan reads Gmail, skips marketing, asks Claude, and stores the boo
     assert.equal(summary.ignored, 1, "promo never reaches the model");
     assert.equal(modelCalls.length, 1);
     assert.deepEqual(modelCalls[0].body.tool_choice, { type: "tool", name: "record_ticket_email" });
-    assert.match(modelCalls[0].body.messages[0].content, /£30\.00/, "HTML entities decoded before the model sees them");
+    assert.match(promptText(modelCalls[0].body.messages[0].content), /£30\.00/, "HTML entities decoded before the model sees them");
     const [v] = await visibleBookings(nic.id);
     assert.equal(v.event.title, "Big Night Out");
     assert.equal(v.files.length, 1);
     const again = await scanUser(nic.id);
     assert.equal(again.scanned, 0, "processed emails are never read twice");
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+await test("a self-emailed ticket PDF with no details is read on a second pass and becomes a booking", async () => {
+  const { storeTokens } = await import("../src/lib/google");
+  const { scanUser } = await import("../src/lib/capture");
+  const me = await upsertUser({ email: "pdf@example.com", name: "Pdf Person" });
+  await storeTokens(me.id, { access_token: "at", expires_in: 3600, refresh_token: "rt" });
+  const b64 = (s: string) => Buffer.from(s).toString("base64url");
+  const fakePdf = Buffer.from("%PDF-1.4 Simple Things Festival 3 x Weekend").toString("base64url");
+  const calls: { hasPdf: boolean }[] = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input instanceof Request ? input.url : input);
+    const json = (o: unknown) => new Response(JSON.stringify(o), { status: 200, headers: { "content-type": "application/json" } });
+    if (url.includes("/gmail/v1/users/me/messages?")) return json({ messages: [{ id: "p1", threadId: "p1" }] });
+    if (url.endsWith("/messages/p1?format=full"))
+      return json({
+        id: "p1",
+        threadId: "p1",
+        internalDate: String(Date.now()),
+        snippet: "",
+        payload: {
+          mimeType: "multipart/mixed",
+          headers: [
+            { name: "Subject", value: "Simple things Tickets x3" },
+            { name: "From", value: "pdf@example.com" },
+          ],
+          parts: [
+            { mimeType: "text/plain", body: { data: b64("https://tickets.bristolbeacon.org/Download.aspx?Id=490198") } },
+            { filename: "tickets.pdf", mimeType: "application/pdf", body: { attachmentId: "att-p1", size: 400000 } },
+          ],
+        },
+      });
+    if (url.endsWith("/messages/p1/attachments/att-p1")) return json({ data: fakePdf, size: 40 });
+    if (url.includes("api.anthropic.com")) {
+      const body = JSON.parse(String(init?.body));
+      const content = body.messages[0].content as { type: string; source?: { data: string } }[];
+      const hasPdf = content.some((b) => b.type === "document" && !!b.source?.data);
+      calls.push({ hasPdf });
+      const input = hasPdf
+        ? {
+            kind: "purchase",
+            provider: "Bristol Beacon",
+            event: { title: "Simple Things Festival", artists: [], venue_name: "Bristol Beacon", venue_city: "Bristol", date: futureDate(13) },
+            quantity: 3,
+            confidence: 0.9,
+            uncertain_fields: [],
+          }
+        : { kind: "purchase", provider: "Bristol Beacon", event: { title: "Simple Things", artists: [] }, quantity: 3, confidence: 0.4, uncertain_fields: ["event.date"] };
+      return json({
+        id: "msg_p",
+        type: "message",
+        role: "assistant",
+        model: body.model,
+        stop_reason: "tool_use",
+        stop_sequence: null,
+        usage: { input_tokens: 10, output_tokens: 10 },
+        content: [{ type: "tool_use", id: "tu_p", name: "record_ticket_email", input }],
+      });
+    }
+    throw new Error(`Unexpected fetch in test: ${url}`);
+  }) as typeof fetch;
+  try {
+    const summary = await scanUser(me.id);
+    assert.equal(summary.newBookings, 1);
+    assert.deepEqual(calls, [{ hasPdf: false }, { hasPdf: true }], "text first, PDF only when needed");
+    const [v] = await visibleBookings(me.id);
+    assert.equal(v.event.title, "Simple Things Festival");
+    assert.equal(v.tickets.length, 3);
+    assert.equal(v.files[0]?.fileName, "tickets.pdf");
   } finally {
     globalThis.fetch = realFetch;
   }
