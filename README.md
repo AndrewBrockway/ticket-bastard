@@ -114,6 +114,34 @@ Each scan reads up to 60 candidate emails (`SCAN_MAX_MESSAGES`), oldest first, f
 
 Sign in, go to **Circle**, make an invite link and send it. He signs in with Google (he must be a test user), joins, and presses **Find my tickets in Gmail**.
 
+### 5. Email sign-in and forwarding (optional, for people without Gmail)
+
+People on iCloud, Outlook or anything else can sign in with a one-time email link and forward their ticket emails to a personal address, e.g. `tickets+k3x9ab2q@in.yourdomain`. Forwarded emails go through the same reading pipeline as Gmail. Their text and ticket files are kept in the database, because there's no mailbox to point back to.
+
+1. **Domain.** Buy one and add it to Postmark as a **Sender Signature / Domain**. Add the DKIM and Return-Path DNS records it gives you.
+2. **Postmark server.** Create a server. Copy the **Server API token** from its outbound stream.
+3. **Inbound.** On the server's inbound stream:
+   - Set the webhook URL to `https://postmark:SECRET@YOUR-APP/api/inbound`, where SECRET is a long random string.
+   - Tick **Include raw email content** off and leave attachments on.
+   - Set the inbound domain to `in.yourdomain` and add an MX record on `in.yourdomain` pointing at `inbound.postmarkapp.com`, priority 10.
+   - Before the domain is ready, you can test with Postmark's own inbound address (`abc123@inbound.postmarkapp.com`). Plus-addressing works there too.
+4. **Vercel env vars:**
+
+| Variable | Value |
+|---|---|
+| `POSTMARK_SERVER_TOKEN` | the server token |
+| `MAIL_FROM` | `Ticket Bastard <hello@yourdomain>` (must be on the verified domain) |
+| `INBOUND_ADDRESS` | `tickets@in.yourdomain` (or the Postmark inbound address while testing) |
+| `INBOUND_WEBHOOK_SECRET` | the SECRET from the webhook URL |
+
+5. Run `npm run db:migrate` against Supabase, then redeploy.
+
+How it behaves:
+- Sign-in links work once, expire after 15 minutes, and are limited to five an hour per address. The link opens a confirm page, so mail scanners that prefetch links can't use it up.
+- Forwarded mail is accepted from the account's own address (forwarded by hand) or from a known ticket seller (an automatic forwarding rule keeps the original sender). Anything else is dropped.
+- Email-only users can capture, allocate, settle and resell. Calendar invites still need Google.
+- The same email address is the same account, whichever way someone signs in.
+
 ## Testing it with John: what to watch
 
 The point of the prototype is to learn whether the problem is worth solving, so measure rather than admire:

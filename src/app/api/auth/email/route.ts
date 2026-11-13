@@ -1,0 +1,23 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { env } from "@/lib/env";
+import { safeNext, sendSignInLink, validEmail } from "@/lib/magic";
+
+/** Emails a one-time sign-in link. For people who don't use Gmail. */
+export async function POST(req: NextRequest) {
+  const base = env.appUrl();
+  const form = await req.formData();
+  const email = String(form.get("email") ?? "").trim();
+  const next = safeNext(String(form.get("next") ?? ""));
+  const back = next.startsWith("/invite/") ? next : "/";
+  const go = (q: string) => NextResponse.redirect(`${base}${back}?${q}`, 303);
+
+  if (!validEmail(email)) return go("error=email");
+  try {
+    const ok = await sendSignInLink(email, next);
+    if (!ok) return go("error=too_many");
+  } catch (e) {
+    console.error("sign-in link failed", e);
+    return go("error=send");
+  }
+  return go(`sent=${encodeURIComponent(email.toLowerCase())}`);
+}

@@ -17,6 +17,16 @@ export const env = {
   scanMaxMessages: () => Number(process.env.SCAN_MAX_MESSAGES ?? 60),
   cronSecret: () => process.env.CRON_SECRET,
   contactEmail: () => process.env.CONTACT_EMAIL ?? "ticketbastard@example.com",
+  /** Postmark server token for sending sign-in links. Unset locally: links are printed to the server log instead. */
+  postmarkToken: () => process.env.POSTMARK_SERVER_TOKEN,
+  mailFrom: () => process.env.MAIL_FROM ?? "Ticket Bastard <hello@example.com>",
+  /**
+   * Base forwarding address, e.g. tickets@in.gigtab.app or your Postmark inbound address.
+   * Each user gets tickets+ALIAS@... Unset hides forwarding in the app.
+   */
+  inboundAddress: () => process.env.INBOUND_ADDRESS,
+  /** Password Postmark sends (basic auth) when it posts inbound mail to /api/inbound. */
+  inboundWebhookSecret: () => process.env.INBOUND_WEBHOOK_SECRET,
   /** Local only: lets you sign in as a seeded user without Google. Never enabled in production. */
   devLogin: () => process.env.DEV_LOGIN === "true" && process.env.NODE_ENV !== "production",
 };

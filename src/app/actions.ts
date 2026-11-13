@@ -253,7 +253,14 @@ export async function sendInvites(form: FormData): Promise<ActionResult> {
       link: ev.htmlLink,
     };
   } catch (e) {
-    if (e instanceof ReauthRequired) return { ok: false, message: "Reconnect Google to use your calendar." };
+    if (e instanceof ReauthRequired) {
+      return {
+        ok: false,
+        message: user.googleRefreshTokenEnc
+          ? "Reconnect Google to use your calendar."
+          : "Calendar invites need a Google account for now. Sign in with Google to turn them on.",
+      };
+    }
     return { ok: false, message: e instanceof Error ? e.message : "Calendar update failed" };
   }
 }
@@ -375,11 +382,11 @@ export async function addManualBooking(form: FormData): Promise<ActionResult> {
   let source: import("@/lib/persist").MessageMeta | undefined;
   if (messageId) {
     if (!(await ownLoggedEmail(user.id, messageId))) return { ok: false, message: "That email isn't in your scan log." };
-    const { getMessage } = await import("@/lib/gmail");
+    const { getMessage } = await import("@/lib/mail");
     try {
       source = await getMessage(user.id, messageId);
     } catch {
-      return { ok: false, message: "Couldn't fetch the email from Gmail. Reconnect Google and try again." };
+      return { ok: false, message: "Couldn't fetch that email. If it came from Gmail, reconnect Google and try again." };
     }
   }
 
