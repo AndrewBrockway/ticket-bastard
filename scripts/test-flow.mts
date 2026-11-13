@@ -898,5 +898,128 @@ console.log("Claimable pages");
   });
 }
 
+console.log("Email sign-in and forwarding");
+
+await test("a sign-in link works once, then not again", async () => {
+  const { sendSignInLink, redeemSignInToken } = await import("../src/lib/magic");
+  const logged: string[] = [];
+  const realLog = console.log;
+  console.log = (...a: unknown[]) => void logged.push(a.join(" "));
+  try {
+    assert.equal(await sendSignInLink("Mac.User@Mac.com", "/invite/abc"), true);
+  } finally {
+    console.log = realLog;
+  }
+  const token = logged.join("\n").match(/token=([\w-]+)/)?.[1];
+  assert.ok(token, "link printed locally");
+  assert.deepEqual(await redeemSignInToken(token!), { email: "mac.user@mac.com", next: "/invite/abc" });
+  assert.equal(await redeemSignInToken(token!), null, "single use");
+  assert.equal(await redeemSignInToken("made-up"), null);
+});
+
+await test("sign-in links are rate limited per address", async () => {
+  const { sendSignInLink } = await import("../src/lib/magic");
+  const realLog = console.log;
+  console.log = () => {};
+  try {
+    for (let i = 0; i < 5; i++) assert.equal(await sendSignInLink("spam@example.com"), true);
+    assert.equal(await sendSignInLink("spam@example.com"), false);
+  } finally {
+    console.log = realLog;
+  }
+});
+
+await test("a forwarded email from a mac.com user becomes a booking with its PDF kept", async () => {
+  process.env.ANTHROPIC_API_KEY = "test-key";
+  process.env.INBOUND_ADDRESS = "tickets@in.example.com";
+  const { forwardingAddress, storeInbound, originalSender } = await import("../src/lib/inbound");
+  const { processMessage } = await import("../src/lib/capture");
+  const { getAttachment } = await import("../src/lib/mail");
+  const mac = await upsertUser({ email: "fan@mac.com", name: "Mac Fan" });
+
+  const address = await forwardingAddress(mac.id);
+  assert.match(address!, /^tickets\+[a-z0-9]{8}@in\.example\.com$/);
+  assert.equal(await forwardingAddress(mac.id), address, "stable");
+  const alias = address!.split("+")[1].split("@")[0];
+
+  const body = `Here you go\n\nBegin forwarded message:\n\nFrom: Gigantic Tickets <noreply@gigantic.com>\nSubject: Your tickets\n\nOrder 777 confirmed. ${"Details ".repeat(40)}`;
+  assert.equal(originalSender(body), "Gigantic Tickets <noreply@gigantic.com>");
+  const pdf = Buffer.from("%PDF-1.4 fake ticket");
+  const payload = {
+    MessageID: "pm-1",
+    From: "fan@mac.com",
+    FromFull: { Email: "fan@mac.com" },
+    ToFull: [{ Email: address!, MailboxHash: alias }],
+    MailboxHash: alias,
+    Subject: "Fwd: Your tickets",
+    TextBody: body,
+    Attachments: [{ Name: "tickets.pdf", Content: pdf.toString("base64"), ContentType: "application/pdf", ContentLength: pdf.length }],
+  };
+
+  assert.deepEqual(await storeInbound({ ...payload, MailboxHash: "nobody", ToFull: [] }), { status: "rejected", reason: "Unknown alias" });
+  const stranger = await storeInbound({ ...payload, MessageID: "pm-x", From: "random@evil.com", FromFull: { Email: "random@evil.com" } });
+  assert.equal(stranger.status, "rejected", "strangers can't post to someone's address");
+
+  const stored = await storeInbound(payload);
+  assert.equal(stored.status, "stored");
+  if (stored.status !== "stored") return;
+  assert.equal((await storeInbound(payload)).status, "duplicate", "Postmark retries don't double up");
+
+  const realFetch = globalThis.fetch;
+  let prompt = "";
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input instanceof Request ? input.url : input);
+    if (url.includes("api.anthropic.com")) {
+      const req = JSON.parse(String(init?.body));
+      prompt = JSON.stringify(req.messages);
+      return new Response(
+        JSON.stringify({
+          id: "msg_in",
+          type: "message",
+          role: "assistant",
+          model: req.model,
+          stop_reason: "tool_use",
+          stop_sequence: null,
+          usage: { input_tokens: 10, output_tokens: 10 },
+          content: [
+            {
+              type: "tool_use",
+              id: "tu_in",
+              name: "record_ticket_email",
+              input: {
+                kind: "purchase",
+                provider: "Gigantic",
+                order_ref: "777",
+                event: { title: "Forwarded Gig", artists: ["Forwarded Gig"], venue_name: "Clwb Ifor Bach", venue_city: "Cardiff", date: futureDate(20) },
+                quantity: 2,
+                total_pence: 5000,
+                confidence: 0.95,
+                uncertain_fields: [],
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    }
+    throw new Error(`Unexpected fetch in test: ${url}`);
+  }) as typeof fetch;
+  try {
+    const out = await processMessage(mac.id, stored.messageId, new Date(), true);
+    assert.equal(out.outcome, "booking", out.detail);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+  assert.match(prompt, /Gigantic/, "Claude sees the original sender");
+  const [v] = await visibleBookings(mac.id);
+  assert.equal(v.event.title, "Forwarded Gig");
+  assert.equal(v.files[0]?.fileName, "tickets.pdf");
+  const db = await getDb();
+  const [file] = await db.select().from(schema.ticketFiles).where(eq(schema.ticketFiles.bookingId, v.booking.id));
+  assert.deepEqual(await getAttachment(mac.id, file.messageId, file.attachmentId), pdf);
+  const other = await upsertUser({ email: "other@example.com" });
+  await assert.rejects(getAttachment(other.id, file.messageId, file.attachmentId), "another user can't read it");
+});
+
 console.log(`\n${passed} passed`);
 process.exit(0);

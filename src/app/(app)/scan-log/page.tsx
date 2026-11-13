@@ -86,14 +86,20 @@ export default async function ScanLogPage({ searchParams }: PageProps<"/scan-log
               <li key={r.messageId} className="flex flex-wrap items-start gap-x-4 gap-y-2 px-4 py-3">
                 <span className={`mt-0.5 shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${b.cls}`}>{b.text}</span>
                 <div className="min-w-0 flex-1">
-                  <a
-                    className="block truncate font-semibold hover:underline"
-                    href={`https://mail.google.com/mail/u/0/#all/${r.messageId}`}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    {r.subject || "(no subject)"}
-                  </a>
+                  {r.messageId.startsWith("in_") ? (
+                    <p className="truncate font-semibold" title="Forwarded to your Ticket Bastard address">
+                      {r.subject || "(no subject)"}
+                    </p>
+                  ) : (
+                    <a
+                      className="block truncate font-semibold hover:underline"
+                      href={`https://mail.google.com/mail/u/0/#all/${r.messageId}`}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      {r.subject || "(no subject)"}
+                    </a>
+                  )}
                   {r.detail && <p className="text-sm text-muted">{r.detail}</p>}
                   <p className="text-xs text-muted">
                     Read {r.processedAt.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/London" })}

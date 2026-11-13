@@ -3,10 +3,10 @@ import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { currentUserId } from "@/lib/session";
 import { bookingFor } from "@/lib/queries";
-import { getAttachment } from "@/lib/gmail";
+import { getAttachment } from "@/lib/mail";
 
 /**
- * Streams a ticket file from the buyer's Gmail.
+ * Streams a ticket file from the buyer's Gmail, or from the copy kept when it was forwarded in.
  * Only the buyer, or someone holding a ticket on the same booking, can download it.
  */
 export async function GET(_req: NextRequest, ctx: RouteContext<"/api/files/[id]">) {

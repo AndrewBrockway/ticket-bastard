@@ -8,6 +8,8 @@ import { balancesFor } from "@/lib/ledger";
 import { formatEventDate, formatPence } from "@/lib/text";
 import { EventStub } from "@/components/event-stub";
 import { ScanButton } from "@/components/scan-button";
+import { ForwardingAddress } from "@/components/forwarding-address";
+import { forwardingAddress } from "@/lib/inbound";
 
 export default async function Dashboard() {
   const user = await requireUser();
@@ -31,14 +33,24 @@ export default async function Dashboard() {
     .limit(8);
   const options = unplaced.length ? await myBookingOptions(user.id) : [];
 
+  const hasGmail = Boolean(user.googleRefreshTokenEnc);
+  const forwardTo = await forwardingAddress(user.id);
+
   const lastScan = user.lastScanAt
     ? user.lastScanAt.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/London" })
     : null;
 
   return (
     <main className="space-y-8">
-      <section className="panel">
-        <ScanButton lastScan={lastScan} firstRun={!user.lastScanAt} />
+      <section className="panel space-y-6">
+        {hasGmail && <ScanButton lastScan={lastScan} firstRun={!user.lastScanAt} />}
+        {forwardTo && <ForwardingAddress address={forwardTo} primary={!hasGmail} />}
+        {!hasGmail && !forwardTo && (
+          <p className="text-muted">
+            Add gigs with <Link href="/bookings/new" className="underline">Add a gig</Link>, or{" "}
+            <a href="/api/auth/google" className="underline">connect Gmail</a> to find them automatically.
+          </p>
+        )}
       </section>
 
       <div className="grid gap-8 lg:grid-cols-[1fr_20rem]">
