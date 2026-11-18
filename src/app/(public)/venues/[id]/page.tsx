@@ -3,6 +3,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { venuePage } from "@/lib/catalogue";
 import { GigList } from "@/components/gig-list";
+import { PageProfile, VerifiedBadge } from "@/components/page-profile";
+import { currentUserId } from "@/lib/session";
+import { managerOf } from "@/lib/claims";
 
 export async function generateMetadata({ params }: PageProps<"/venues/[id]">): Promise<Metadata> {
   const { id } = await params;
@@ -15,13 +18,17 @@ export default async function VenuePage({ params }: PageProps<"/venues/[id]">) {
   const page = await venuePage(id);
   if (!page) notFound();
   const { venue, gigs, artists } = page;
+  const isManager = await managerOf(await currentUserId(), "venue", venue.id);
 
   return (
     <main className="space-y-6">
       <section className="panel">
-        <p className="text-sm font-semibold text-muted">Venue</p>
+        <p className="text-sm font-semibold text-muted">Venue {venue.verified && <VerifiedBadge />}</p>
         <h1 className="mt-1 text-4xl font-extrabold break-words sm:text-5xl">{venue.name}</h1>
-        <p className="mt-2 text-lg text-muted">{[venue.city, venue.postcode].filter(Boolean).join(", ")}</p>
+        <p className="mt-2 text-lg text-muted">
+          {[venue.city, venue.postcode, venue.verified && venue.capacity ? `Capacity ${venue.capacity.toLocaleString("en-GB")}` : null].filter(Boolean).join(", ")}
+        </p>
+        <PageProfile kind="venue" id={venue.id} verified={venue.verified} bio={venue.bio} websiteUrl={venue.websiteUrl} isManager={isManager} />
       </section>
       <GigList gigs={gigs} showVenue={false} />
       {artists.length > 0 && (

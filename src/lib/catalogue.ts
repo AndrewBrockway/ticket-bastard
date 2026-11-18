@@ -2,7 +2,7 @@ import "server-only";
 import { and, eq, exists, inArray, sql, type SQL } from "drizzle-orm";
 import { getDb, schema, type DB } from "@/db";
 
-const { events, venues, artists, eventArtists, bookings, attendances } = schema;
+const { events, venues, artists, eventArtists, bookings, attendances, claims } = schema;
 
 /**
  * The public catalogue: gig, venue and artist pages built from what ticket capture already recorded.
@@ -11,6 +11,7 @@ const { events, venues, artists, eventArtists, bookings, attendances } = schema;
  * - Public: the gig's title, date, doors, venue and artists, and how many fans chose to say they were there.
  * - Never public: who bought, who holds a ticket, prices, order references, or who pressed "I was there".
  * - A gig is listed only while at least one booking for it is shared. Hide every booking and the page goes.
+ * - Venue and artist pages show "verified" and the profile their managers wrote, never who the managers are.
  */
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -87,6 +88,16 @@ export async function gigPage(id: string, userId: string | null) {
   return { gig, artists: lineUp, mine };
 }
 
+/** True when an admin has approved at least one claim on this page. */
+async function isVerified(db: DB, kind: "venue" | "artist", id: string): Promise<boolean> {
+  const rows = await db
+    .select({ id: claims.id })
+    .from(claims)
+    .where(and(kind === "venue" ? eq(claims.venueId, id) : eq(claims.artistId, id), eq(claims.status, "approved")))
+    .limit(1);
+  return rows.length > 0;
+}
+
 export async function venuePage(id: string) {
   if (!isUuid(id)) return null;
   const db = await getDb();
@@ -95,7 +106,20 @@ export async function venuePage(id: string) {
   const gigs = await gigSummaries(db, eq(events.venueId, id));
   if (!gigs.length) return null;
   const played = distinct(await artistsFor(db, gigs.map((g) => g.id))).sort((a, b) => a.name.localeCompare(b.name));
-  return { venue: { id: venue.id, name: venue.name, city: venue.city, postcode: venue.postcode }, gigs, artists: played };
+  return {
+    venue: {
+      id: venue.id,
+      name: venue.name,
+      city: venue.city,
+      postcode: venue.postcode,
+      bio: venue.bio,
+      websiteUrl: venue.websiteUrl,
+      capacity: venue.capacity,
+      verified: await isVerified(db, "venue", id),
+    },
+    gigs,
+    artists: played,
+  };
 }
 
 export async function artistPage(id: string) {
@@ -107,7 +131,10 @@ export async function artistPage(id: string) {
   if (!eventIds.length) return null;
   const gigs = await gigSummaries(db, inArray(events.id, eventIds));
   if (!gigs.length) return null;
-  return { artist: { id: artist.id, name: artist.name }, gigs };
+  return {
+    artist: { id: artist.id, name: artist.name, bio: artist.bio, websiteUrl: artist.websiteUrl, verified: await isVerified(db, "artist", id) },
+    gigs,
+  };
 }
 
 /** Marks or clears the fan's own attendance. Returns false when the gig is not in the public catalogue. */

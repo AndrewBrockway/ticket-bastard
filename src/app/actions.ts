@@ -13,6 +13,7 @@ import { upsertCalendarEvent } from "@/lib/calendar";
 import { acceptInvite, createInvite, myCircle } from "@/lib/circle";
 import { ReauthRequired } from "@/lib/google";
 import { setAttendance } from "@/lib/catalogue";
+import { decideClaim, isKind, requestClaim, updateProfile } from "@/lib/claims";
 
 const { tickets, allocations, people, bookings, households, ledgerEntries, resales } = schema;
 
@@ -448,4 +449,37 @@ export async function toggleAttendance(form: FormData): Promise<ActionResult> {
   if (!ok) return { ok: false, message: "That gig isn't listed." };
   revalidatePath(`/gigs/${eventId}`);
   return { ok: true };
+}
+
+/* ---------- Claimable venue and artist pages ---------- */
+
+const pagePath = (kind: string, id: string) => `/${kind === "venue" ? "venues" : "artists"}/${id}`;
+
+export async function submitClaim(form: FormData): Promise<ActionResult> {
+  const user = await requireUser();
+  const kind = s(form, "kind");
+  if (!isKind(kind)) return { ok: false, message: "That page isn't listed." };
+  const r = await requestClaim(user.id, kind, s(form, "id"), s(form, "role"), s(form, "evidence"));
+  revalidatePath("/claims");
+  return r;
+}
+
+export async function decideClaimAction(form: FormData): Promise<ActionResult> {
+  const user = await requireUser();
+  const r = await decideClaim(user, s(form, "claimId"), s(form, "decision") === "approve", s(form, "note"));
+  revalidatePath("/claims");
+  const kind = s(form, "kind");
+  if (isKind(kind)) revalidatePath(pagePath(kind, s(form, "id")));
+  return r;
+}
+
+export async function saveProfile(form: FormData): Promise<ActionResult> {
+  const user = await requireUser();
+  const kind = s(form, "kind");
+  const id = s(form, "id");
+  if (!isKind(kind)) return { ok: false, message: "That page isn't listed." };
+  const r = await updateProfile(user.id, kind, id, { bio: s(form, "bio"), websiteUrl: s(form, "websiteUrl"), capacity: s(form, "capacity") });
+  revalidatePath("/claims");
+  revalidatePath(pagePath(kind, id));
+  return r;
 }

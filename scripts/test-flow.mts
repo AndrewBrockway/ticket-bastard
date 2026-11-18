@@ -103,7 +103,7 @@ await test("every table has Row Level Security switched on", async () => {
     sql`select c.relname as name, c.relrowsecurity as rls from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r'`,
   );
   const rows = ((res as unknown as { rows?: { name: string; rls: boolean }[] }).rows ?? (res as unknown as { name: string; rls: boolean }[]));
-  assert.ok(rows.length >= 18, "expected the app's tables");
+  assert.ok(rows.length >= 19, "expected the app's tables");
   const open = rows.filter((r) => !r.rls).map((r) => r.name);
   assert.deepEqual(open, [], `RLS missing on: ${open.join(", ")}. Add .enableRLS() to the table in src/db/schema.ts and run npm run db:generate.`);
 });
@@ -823,6 +823,78 @@ console.log("Community catalogue");
     assert.equal(await artistPage(page.artists[0].id), null);
     assert.equal(await setAttendance(other.id, eventId, true), false);
     assert.equal(await gigPage("not-a-uuid", null), null);
+  });
+}
+
+console.log("Claimable pages");
+
+{
+  process.env.ADMIN_EMAILS = "andy@example.com";
+  const { venuePage, artistPage } = await import("../src/lib/catalogue");
+  const { requestClaim, decideClaim, managerOf, updateProfile, myClaims, allClaims, cleanUrl } = await import("../src/lib/claims");
+  const promoter = await upsertUser({ email: "promoter@example.com", name: "Pat Promoter" });
+  const x = normalise({
+    kind: "purchase",
+    provider: "DICE",
+    order_ref: "CLAIM-1",
+    event: { title: "Buzzard Buzzard Buzzard", artists: ["Buzzard Buzzard Buzzard"], venue_name: "The Globe", venue_city: "Cardiff", date: futureDate(30) },
+    quantity: 2,
+    confidence: 0.95,
+    uncertain_fields: [],
+  });
+  const r = await applyExtraction(andy.id, msg("cl1", "tickets@dice.fm", "Your tickets"), x);
+  const [b] = await db.select().from(schema.bookings).where(eq(schema.bookings.id, r.bookingId!));
+  const [ev] = await db.select().from(schema.events).where(eq(schema.events.id, b.eventId));
+  const venueId = ev.venueId!;
+  const [ea] = await db.select().from(schema.eventArtists).where(eq(schema.eventArtists.eventId, ev.id));
+  let claimId = "";
+
+  await test("a claim waits for a human check and changes nothing until approved", async () => {
+    assert.equal((await requestClaim(promoter.id, "venue", venueId, "", "short")).ok, false);
+    assert.equal((await requestClaim(promoter.id, "venue", "not-a-uuid", "Promoter", "See our website staff page")).ok, false);
+    assert.equal((await requestClaim(promoter.id, "venue", venueId, "Promoter", "See theglobe.example staff page")).ok, true);
+    await requestClaim(promoter.id, "venue", venueId, "Promoter", "Sent twice by mistake, same person");
+    const mine = await myClaims(promoter.id);
+    assert.equal(mine.length, 1, "one claim per person per page");
+    assert.equal(mine[0].status, "pending");
+    claimId = mine[0].id;
+    assert.equal((await venuePage(venueId))!.venue.verified, false);
+    assert.equal(await managerOf(promoter.id, "venue", venueId), false);
+    assert.equal((await updateProfile(promoter.id, "venue", venueId, { bio: "Ours", websiteUrl: "" })).ok, false);
+  });
+
+  await test("only an admin can approve, and approval lets the manager edit the page", async () => {
+    assert.equal((await decideClaim(promoter, claimId, true)).ok, false, "claimants cannot approve themselves");
+    assert.equal((await decideClaim(andy, claimId, true)).ok, true);
+    assert.equal(await managerOf(promoter.id, "venue", venueId), true);
+    assert.equal(await managerOf(john.id, "venue", venueId), false);
+    assert.equal((await updateProfile(john.id, "venue", venueId, { bio: "Hijack", websiteUrl: "" })).ok, false);
+    assert.equal((await updateProfile(promoter.id, "venue", venueId, { bio: "x", websiteUrl: "javascript:alert(1)" })).ok, false);
+    assert.equal((await updateProfile(promoter.id, "venue", venueId, { bio: "x", websiteUrl: "", capacity: "lots" })).ok, false);
+    assert.equal((await updateProfile(promoter.id, "venue", venueId, { bio: "Independent 350-cap room.", websiteUrl: "theglobe.example", capacity: "350" })).ok, true);
+    const { venue } = (await venuePage(venueId))!;
+    assert.equal(venue.verified, true);
+    assert.equal(venue.capacity, 350);
+    assert.equal(venue.websiteUrl, "https://theglobe.example/");
+    assert.equal(cleanUrl("ftp://x.example"), false);
+  });
+
+  await test("the public page never shows who manages it", async () => {
+    const out = JSON.stringify(await venuePage(venueId));
+    for (const secret of ["Pat Promoter", "promoter@example.com", promoter.id, "staff page"]) assert.ok(!out.includes(secret), secret);
+    assert.equal((await allClaims()).some((c) => c.claimant.email === "promoter@example.com"), true);
+  });
+
+  await test("artists can be claimed too, and revoking removes verified and edit rights", async () => {
+    await requestClaim(promoter.id, "artist", ea.artistId, "Manager", "Listed as manager on the band website");
+    const artistClaim = (await myClaims(promoter.id)).find((c) => c.kind === "artist")!;
+    await decideClaim(andy, artistClaim.id, true);
+    assert.equal((await artistPage(ea.artistId))!.artist.verified, true);
+    await decideClaim(andy, claimId, false, "Could not confirm");
+    assert.equal((await venuePage(venueId))!.venue.verified, false);
+    assert.equal((await updateProfile(promoter.id, "venue", venueId, { bio: "Still here", websiteUrl: "" })).ok, false);
+    assert.equal((await requestClaim(promoter.id, "venue", venueId, "Promoter", "Now with a work email address")).ok, true);
+    assert.equal((await myClaims(promoter.id)).find((c) => c.kind === "venue")!.status, "pending");
   });
 }
 
