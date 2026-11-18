@@ -133,6 +133,22 @@ export const eventArtists = pgTable(
   (t) => [primaryKey({ columns: [t.eventId, t.artistId] })],
 ).enableRLS();
 
+/* ---------- Community: opt-in attendance on public gig pages ---------- */
+
+/**
+ * "I was there" / "I'm going". A row exists only because the fan pressed the button.
+ * Public pages show the count and never who. Nothing is derived from bookings or tickets.
+ */
+export const attendances = pgTable(
+  "attendances",
+  {
+    userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    eventId: uuid("event_id").notNull().references(() => events.id, { onDelete: "cascade" }),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.eventId] }), index("attendances_event_idx").on(t.eventId)],
+).enableRLS();
+
 /* ---------- Transactions ---------- */
 
 /** kind: purchase | transfer_in. status: confirmed | postponed | cancelled | refunded */

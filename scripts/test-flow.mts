@@ -103,7 +103,7 @@ await test("every table has Row Level Security switched on", async () => {
     sql`select c.relname as name, c.relrowsecurity as rls from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r'`,
   );
   const rows = ((res as unknown as { rows?: { name: string; rls: boolean }[] }).rows ?? (res as unknown as { name: string; rls: boolean }[]));
-  assert.ok(rows.length >= 17, "expected the app's tables");
+  assert.ok(rows.length >= 18, "expected the app's tables");
   const open = rows.filter((r) => !r.rls).map((r) => r.name);
   assert.deepEqual(open, [], `RLS missing on: ${open.join(", ")}. Add .enableRLS() to the table in src/db/schema.ts and run npm run db:generate.`);
 });
@@ -759,6 +759,72 @@ await test("a self-emailed ticket PDF with no details is read on a second pass a
     globalThis.fetch = realFetch;
   }
 });
+
+console.log("Community catalogue");
+
+{
+  const { gigPage, venuePage, artistPage, setAttendance } = await import("../src/lib/catalogue");
+  const fan = await upsertUser({ email: "fan@example.com", name: "Private Fan" });
+  const other = await upsertUser({ email: "other@example.com", name: "Other Fan" });
+  const PAST = futureDate(-20);
+  let eventId = "";
+  let fanBookingId = "";
+
+  await test("a captured ticket gives the gig, its venue and its artists public pages", async () => {
+    const x = normalise({
+      kind: "purchase",
+      provider: "DICE",
+      order_ref: "COMM-1",
+      event: { title: "Adwaith", artists: ["Adwaith", "Melin Melyn"], venue_name: "Le Pub", venue_city: "Newport", date: PAST },
+      quantity: 2,
+      total_pence: 3000,
+      confidence: 0.95,
+      uncertain_fields: [],
+    });
+    const r = await applyExtraction(fan.id, msg("c1", "tickets@dice.fm", "Your Adwaith tickets"), x);
+    fanBookingId = r.bookingId!;
+    const [b] = await db.select().from(schema.bookings).where(eq(schema.bookings.id, fanBookingId));
+    eventId = b.eventId;
+    const page = await gigPage(eventId, null);
+    assert.ok(page);
+    assert.equal(page.gig.venue?.name, "Le Pub");
+    assert.deepEqual(page.artists.map((a) => a.name), ["Adwaith", "Melin Melyn"]);
+    assert.equal(page.gig.count, 0, "holding a ticket does not count as attending until the fan says so");
+    assert.ok(await venuePage(page.gig.venue!.id));
+    const artist = await artistPage(page.artists[1].id);
+    assert.equal(artist?.gigs[0].id, eventId);
+  });
+
+  await test("I was there is opt-in, counted once per fan, and removable", async () => {
+    assert.equal(await setAttendance(fan.id, eventId, true), true);
+    await setAttendance(fan.id, eventId, true);
+    await setAttendance(other.id, eventId, true);
+    assert.equal((await gigPage(eventId, fan.id))!.gig.count, 2);
+    assert.equal((await gigPage(eventId, fan.id))!.mine, true);
+    assert.equal((await gigPage(eventId, null))!.mine, false);
+    await setAttendance(other.id, eventId, false);
+    assert.equal((await gigPage(eventId, other.id))!.gig.count, 1);
+    assert.equal((await gigPage(eventId, other.id))!.mine, false);
+  });
+
+  await test("public pages carry no names, emails, prices or order details", async () => {
+    const page = (await gigPage(eventId, null))!;
+    const venue = await venuePage(page.gig.venue!.id);
+    const artist = await artistPage(page.artists[0].id);
+    const out = JSON.stringify([page, venue, artist]);
+    for (const secret of ["Private Fan", "fan@example.com", "Other Fan", "COMM-1", "3000", "DICE", fan.id, fanBookingId]) assert.ok(!out.includes(secret), secret);
+  });
+
+  await test("hiding the only booking takes the gig, venue and artist pages down", async () => {
+    const page = (await gigPage(eventId, null))!;
+    await db.update(schema.bookings).set({ shared: false }).where(eq(schema.bookings.id, fanBookingId));
+    assert.equal(await gigPage(eventId, null), null);
+    assert.equal(await venuePage(page.gig.venue!.id), null);
+    assert.equal(await artistPage(page.artists[0].id), null);
+    assert.equal(await setAttendance(other.id, eventId, true), false);
+    assert.equal(await gigPage("not-a-uuid", null), null);
+  });
+}
 
 console.log(`\n${passed} passed`);
 process.exit(0);
