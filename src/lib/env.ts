@@ -17,6 +17,12 @@ export const env = {
   scanMaxMessages: () => Number(process.env.SCAN_MAX_MESSAGES ?? 60),
   cronSecret: () => process.env.CRON_SECRET,
   contactEmail: () => process.env.CONTACT_EMAIL ?? "ticketbastard@example.com",
+  /** People who can approve or reject claims on venue and artist pages. Comma-separated emails. */
+  adminEmails: () =>
+    (process.env.ADMIN_EMAILS ?? "")
+      .split(",")
+      .map((e) => e.trim().toLowerCase())
+      .filter(Boolean),
   /** Local only: lets you sign in as a seeded user without Google. Never enabled in production. */
   devLogin: () => process.env.DEV_LOGIN === "true" && process.env.NODE_ENV !== "production",
 };

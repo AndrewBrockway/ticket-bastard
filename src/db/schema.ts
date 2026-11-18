@@ -92,6 +92,9 @@ export const artists = pgTable("artists", {
   nameKey: text("name_key").notNull().unique(),
   /** External identity for later enrichment (MusicBrainz, setlist.fm). */
   mbid: text("mbid"),
+  /** Set by a verified manager of this page (see claims). */
+  bio: text("bio"),
+  websiteUrl: text("website_url"),
   createdAt: createdAt(),
 }).enableRLS();
 
@@ -104,6 +107,10 @@ export const venues = pgTable("venues", {
   lat: real("lat"),
   lng: real("lng"),
   geocodedAt: timestamp("geocoded_at", { withTimezone: true }),
+  /** Set by a verified manager of this page (see claims). Capacity feeds the grassroots definition. */
+  bio: text("bio"),
+  websiteUrl: text("website_url"),
+  capacity: integer("capacity"),
   nameKey: text("name_key").notNull().unique(),
   createdAt: createdAt(),
 }).enableRLS();
@@ -147,6 +154,33 @@ export const attendances = pgTable(
     createdAt: createdAt(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.eventId] }), index("attendances_event_idx").on(t.eventId)],
+).enableRLS();
+
+/**
+ * A request to manage a venue or artist page. Exactly one of venueId / artistId is set.
+ * status: pending | approved | rejected. An approved claim makes the user a manager of that page.
+ * Approval is a human decision by an admin (ADMIN_EMAILS); nothing is verified automatically.
+ */
+export const claims = pgTable(
+  "claims",
+  {
+    id: id(),
+    userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    venueId: uuid("venue_id").references(() => venues.id, { onDelete: "cascade" }),
+    artistId: uuid("artist_id").references(() => artists.id, { onDelete: "cascade" }),
+    role: text("role").notNull(),
+    evidence: text("evidence").notNull(),
+    status: text("status").notNull().default("pending"),
+    decidedBy: uuid("decided_by").references(() => users.id, { onDelete: "set null" }),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    decisionNote: text("decision_note"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("claims_user_venue_idx").on(t.userId, t.venueId),
+    uniqueIndex("claims_user_artist_idx").on(t.userId, t.artistId),
+    index("claims_status_idx").on(t.status),
+  ],
 ).enableRLS();
 
 /* ---------- Transactions ---------- */

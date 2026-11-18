@@ -37,6 +37,7 @@ src/
     persist.ts    bookings, duplicates, transfers, resale and change matching
     ledger.ts     who owes whom, balances
     catalogue.ts  public gig, venue and artist pages, opt-in attendance
+    claims.ts     claiming, approving and editing venue and artist pages
     capture.ts    the scan loop
     calendar.ts   Google Calendar events and reminders
     place.ts      geocoding, maps links, weather, resale routes
@@ -106,6 +107,7 @@ DATABASE_URL="postgres://..." npm run db:migrate
 | `ANTHROPIC_API_KEY` | from console.anthropic.com |
 | `DATABASE_URL` | from step 2 |
 | `CRON_SECRET` | another random string |
+| `ADMIN_EMAILS` | comma-separated emails of people who approve page claims |
 
 3. Deploy, then add the production redirect URI to the Google client if you haven't.
 4. `vercel.json` schedules a daily scan of every connected inbox at 07:00 UTC. Hobby plans allow daily crons; for more frequent checks, upgrade or use the "Check Gmail" button.
@@ -145,6 +147,20 @@ The point of the prototype is to learn whether the problem is worth solving, so 
 | Opt-in | Holding a ticket adds nothing to the count. A fan is counted only after pressing "I was there" or "I'm going", and can remove themselves |
 | Listing | A gig is listed while at least one booking for it is shared. "Hide from circle" on every booking takes the page down |
 | Search engines | Pages are marked noindex for now |
+
+## Claimable venue and artist pages
+
+Venues and artists can take over their public page.
+
+| Step | What happens |
+|---|---|
+| Claim | A signed-in user opens a venue or artist page, chooses **Claim this page**, and gives their role and a way to check it |
+| Check | An admin reviews it at `/claims` and approves or rejects, with an optional note. Admins are the emails in `ADMIN_EMAILS` |
+| Manage | An approved claimant edits the page at `/claims`: description, website, and capacity for venues |
+| Public page | Shows a Verified badge and the profile. It never shows who the managers are |
+| Revoke | An admin can revoke at any time. The badge and profile come off the page and the edit rights go |
+
+Checking is done by a person. Nothing is verified automatically. Set `ADMIN_EMAILS` in Vercel before anyone claims a page, or claims will sit unreviewed.
 
 ## Known limits
 
