@@ -48,6 +48,15 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
       </Link>
       <EventStub v={v} large />
 
+      {v.booking.shared && (
+        <p className="text-sm">
+          <Link href={`/gigs/${v.event.id}`} className="link">
+            Public gig page
+          </Link>
+          <span className="text-muted">. Shows the gig and how many fans were there, nothing about your tickets.</span>
+        </p>
+      )}
+
       {(added || existed) && (
         <p role="status" className="rounded-xl bg-ok-soft px-4 py-3 font-semibold text-ok">
           {existed ? "You already had a booking with that order reference, so here it is." : "Gig added. Assign the tickets below and send calendar invites when you're ready."}

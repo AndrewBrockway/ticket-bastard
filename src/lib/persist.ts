@@ -11,6 +11,7 @@ import { syncLedgerForBooking, syncLedgerForTicket } from "./ledger";
 
 const { artists, venues, events, eventArtists, bookings, tickets, ticketFiles, allocations, resales, people } = schema;
 
+/** Keep in step with VENUE_TBC in catalogue.ts, which hides this placeholder from public pages. */
 const TBC = "Venue to be confirmed";
 
 export type MessageMeta = { id: string; from: string; subject: string; attachments: Attachment[] };

@@ -12,6 +12,7 @@ import { findOrCreatePerson, upsertEvent } from "@/lib/persist";
 import { upsertCalendarEvent } from "@/lib/calendar";
 import { acceptInvite, createInvite, myCircle } from "@/lib/circle";
 import { ReauthRequired } from "@/lib/google";
+import { setAttendance } from "@/lib/catalogue";
 
 const { tickets, allocations, people, bookings, households, ledgerEntries, resales } = schema;
 
@@ -435,4 +436,16 @@ export async function joinCircle(form: FormData) {
   if (!r.ok) redirect(`/invite/${s(form, "token")}?error=1`);
   refresh();
   redirect("/circle?joined=1");
+}
+
+/* ---------- Community ---------- */
+
+/** "I was there" / "I'm going" on a public gig page. Opt-in, one row per fan per gig, count shown, names never. */
+export async function toggleAttendance(form: FormData): Promise<ActionResult> {
+  const eventId = s(form, "eventId");
+  const user = await requireUser();
+  const ok = await setAttendance(user.id, eventId, s(form, "on") === "1");
+  if (!ok) return { ok: false, message: "That gig isn't listed." };
+  revalidatePath(`/gigs/${eventId}`);
+  return { ok: true };
 }

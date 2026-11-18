@@ -14,6 +14,7 @@ It reads ticket emails from Gmail, turns them into bookings, lets you assign tic
 | Circle | Invite friends by link. Circle members see each other's shared bookings, appear as linked contacts, and see what they owe without being told. |
 | Plan | One button puts the gig in Google Calendar, invites everyone going, and sets email reminders at T-14 (still going?) and T-7 (get ready). Directions, parking and an Open-Meteo forecast appear on the gig page in the last ten days. |
 | Resell | Can't go turns a ticket spare. Your circle sees it first and can claim it at your price. Otherwise you get the right resale route for the provider (Ticketmaster resale, See fan-to-fan, Tixel, DICE waiting list, Twickets) plus face-value proof from the receipt. Twickets "sold" and "listed" emails update the tickets automatically. |
+| Community | Every captured gig gets a public page, with pages for its venue and artists. Fans can press "I was there" (or "I'm going"). Pages show the count, never who. |
 
 Changes such as postponements move the booking to the new date. A second email about the same order (a box office's "your tickets are ready", a forwarded copy, tickets you emailed to yourself) folds into the existing booking instead of creating a new one. When an email has no readable details, the app reads its ticket PDF. Emails it still can't place are listed on the dashboard and in the scan log, each with three fixes: attach it to one of your gigs, make a new gig from it, or dismiss it. Gigs bought somewhere the app can't see can be added by hand with **Add a gig**.
 
@@ -29,12 +30,13 @@ Changes such as postponements move the booking to the new date. A second email a
 src/
   app/            pages, API routes, server actions (actions.ts)
   components/     ticket stub, forms, scan button
-  db/             schema.ts (Artist, Venue, Event, Booking, Ticket, Allocation, Person, Circle, Ledger), connection
+  db/             schema.ts (Artist, Venue, Event, Attendance, Booking, Ticket, Allocation, Person, Circle, Ledger), connection
   lib/
     gmail.ts      search, fetch, HTML to text, attachments
     extract.ts    Claude classification and extraction
     persist.ts    bookings, duplicates, transfers, resale and change matching
     ledger.ts     who owes whom, balances
+    catalogue.ts  public gig, venue and artist pages, opt-in attendance
     capture.ts    the scan loop
     calendar.ts   Google Calendar events and reminders
     place.ts      geocoding, maps links, weather, resale routes
@@ -52,7 +54,7 @@ DEV_LOGIN=true APP_SECRET=dev npm run dev
 
 Open http://localhost:3000 and use **Local test sign-in**. To see John's side, open a private window and go to http://localhost:3000/api/auth/dev?email=john@example.com.
 
-Run the tests (24 checks covering capture, duplicates, circle linking, ledger, visibility, dropouts, resale, postponements and a full scan with Gmail and Claude stubbed):
+Run the tests (covering capture, duplicates, circle linking, ledger, visibility, dropouts, resale, postponements, the public catalogue and a full scan with Gmail and Claude stubbed):
 
 ```bash
 npm test
@@ -131,6 +133,18 @@ The point of the prototype is to learn whether the problem is worth solving, so 
 - When an email's text has no event date (typically tickets you emailed to yourself), up to two of its ticket PDFs, each under 5 MB, are also sent to the Anthropic API so the tickets can be read. Ticket PDFs include names and barcodes. The PDFs are not stored by the app.
 - The database holds booking details and encrypted Google tokens, not email bodies or ticket files.
 - Make sure every tester knows this before they connect their inbox.
+
+## Public gig pages
+
+`/gigs/[id]`, `/venues/[id]` and `/artists/[id]` need no sign-in. They are built from the Artist, Venue and Event records that ticket capture already creates, so the catalogue grows as people use the ledger.
+
+| Rule | How it works |
+|---|---|
+| What is public | Gig title, date, doors, venue, artists, and a count of fans who chose to say they were there |
+| What is never public | Who bought, who holds a ticket, prices, order references, and who pressed the button |
+| Opt-in | Holding a ticket adds nothing to the count. A fan is counted only after pressing "I was there" or "I'm going", and can remove themselves |
+| Listing | A gig is listed while at least one booking for it is shared. "Hide from circle" on every booking takes the page down |
+| Search engines | Pages are marked noindex for now |
 
 ## Known limits
 
