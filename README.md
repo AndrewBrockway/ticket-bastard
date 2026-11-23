@@ -84,13 +84,17 @@ Testing mode is fine for a few users and avoids Google's security assessment for
 
 1. Create a project in the London region.
 2. **Connect > Transaction pooler**: copy the connection string (port 6543) and put your database password in it.
-3. Create the tables, either from your machine:
+3. Create the tables from your machine:
 
 ```bash
 DATABASE_URL="postgres://..." npm run db:migrate
 ```
 
-   or by pasting each file in `drizzle/` into the Supabase **SQL Editor** and running them in order (`0000_init.sql`, then `0001_enable_rls.sql`, and so on).
+   In PowerShell, run `$env:DATABASE_URL = "postgres://..."`, then `npm run db:migrate`, then `Remove-Item Env:DATABASE_URL` so the production URL doesn't stay set in that terminal.
+
+**Migrations.** Always change the database with `npm run db:migrate`, never by pasting SQL into the Supabase SQL Editor. Drizzle records each file it applies in `drizzle.__drizzle_migrations` and applies only files newer than the last one recorded, so mixing the two methods leaves it unable to tell what has run. When a PR includes a new file in `drizzle/`, run the migration from that PR's branch **before** merging, because merging deploys. New migrations should only add things, so the code still running in production keeps working in the meantime.
+
+If a database was set up by pasting the files in, record what it already has before running the command for the first time: create `drizzle.__drizzle_migrations (id serial primary key, hash text not null, created_at bigint)` and insert one row per applied file, using that file's `when` value from `drizzle/meta/_journal.json` as `created_at`. Drizzle only compares `created_at`. The `hash` is the file's SHA-256 and is kept for the record.
 
 **Row Level Security is on for every table, by design.** Supabase publishes a public Data API for the `public` schema; with RLS on and no policies, that API returns nothing. The app connects as the table owner, which bypasses RLS, so it is unaffected. Every table in `src/db/schema.ts` ends `.enableRLS()`, and `npm test` fails if a table is added without it. Supabase's **Security Advisor** should show no RLS warnings.
 
@@ -101,7 +105,7 @@ DATABASE_URL="postgres://..." npm run db:migrate
 
 | Variable | Value |
 |---|---|
-| `APP_URL` | `https://YOUR-APP.vercel.app` |
+| `APP_URL` | the address people use, e.g. `https://YOUR-APP.vercel.app` or your own domain (see below) |
 | `APP_SECRET` | output of `openssl rand -base64 32` |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | from step 1 |
 | `ANTHROPIC_API_KEY` | from console.anthropic.com |
@@ -110,6 +114,12 @@ DATABASE_URL="postgres://..." npm run db:migrate
 | `ADMIN_EMAILS` | comma-separated emails of people who approve page claims |
 
 3. Deploy, then add the production redirect URI to the Google client if you haven't.
+
+**Using your own domain.** Every link and sign-in redirect the app builds comes from `APP_URL`. Sign-in also relies on cookies, which belong to one address. So pick one address and make everything else redirect to it:
+1. In Vercel, under **Settings → Domains**, add the domain (e.g. `www.yourdomain.com`), set the bare domain to redirect to it, and set the `*.vercel.app` domain to redirect to it too.
+2. Add `https://www.yourdomain.com/api/auth/callback` to the Google client's redirect URIs and, if Outlook is set up, `https://www.yourdomain.com/api/auth/microsoft/callback` to the Entra app. Keep the old ones until the switch is done.
+3. Change `APP_URL` and redeploy. Anyone already signed in on the old address signs in once more.
+4. Point the Postmark inbound webhook at the new address. Use the final address, not one that redirects.
 4. `vercel.json` schedules a daily scan of every connected inbox at 07:00 UTC. Hobby plans allow daily crons; for more frequent checks, upgrade or use the "Check Gmail" button.
 
 Each scan reads up to 60 candidate emails (`SCAN_MAX_MESSAGES`), oldest first, from the past year (`SCAN_LOOKBACK_DAYS`). A busy inbox takes a few presses of the button; the app says when there is more to go. Later scans only look at mail since the last one. If a scan times out, press the button again and it carries on where it stopped.
@@ -122,10 +132,10 @@ Sign in, go to **Circle**, make an invite link and send it. He signs in with Goo
 
 People on iCloud, Outlook or anything else can sign in with a one-time email link and forward their ticket emails to a personal address, e.g. `tickets+k3x9ab2q@in.yourdomain`. Forwarded emails go through the same reading pipeline as Gmail. Their text and ticket files are kept in the database, because there's no mailbox to point back to.
 
-1. **Domain.** Buy one and add it to Postmark as a **Sender Signature / Domain**. Add the DKIM and Return-Path DNS records it gives you.
+1. **Domain.** Buy one and add it to Postmark as a **Sender Signature / Domain**. Add the DKIM and Return-Path DNS records it gives you. Postmark won't accept sign-ups from free email addresses such as Gmail, so sign up with an address on your domain. A free forwarding address (e.g. Cloudflare Email Routing) that delivers to your normal inbox is enough. New Postmark accounts can only send to their own domain until Postmark approves them, so request approval early.
 2. **Postmark server.** Create a server. Copy the **Server API token** from its outbound stream.
 3. **Inbound.** On the server's inbound stream:
-   - Set the webhook URL to `https://postmark:SECRET@YOUR-APP/api/inbound`, where SECRET is a long random string.
+   - Set the webhook URL to `https://postmark:SECRET@YOUR-APP/api/inbound`, where SECRET is a long random string of letters and numbers. YOUR-APP must be the exact address in `APP_URL`, not one that redirects.
    - Tick **Include raw email content** off and leave attachments on.
    - Set the inbound domain to `in.yourdomain` and add an MX record on `in.yourdomain` pointing at `inbound.postmarkapp.com`, priority 10.
    - Before the domain is ready, you can test with Postmark's own inbound address (`abc123@inbound.postmarkapp.com`). Plus-addressing works there too.
@@ -138,7 +148,7 @@ People on iCloud, Outlook or anything else can sign in with a one-time email lin
 | `INBOUND_ADDRESS` | `tickets@in.yourdomain` (or the Postmark inbound address while testing) |
 | `INBOUND_WEBHOOK_SECRET` | the SECRET from the webhook URL |
 
-5. Run `npm run db:migrate` against Supabase, then redeploy.
+5. Run `npm run db:migrate` against Supabase, then redeploy. Until `POSTMARK_SERVER_TOKEN` is set, the "Email me a link" form on the home page fails in production.
 
 How it behaves:
 - Sign-in links work once, expire after 15 minutes, and are limited to five an hour per address. The link opens a confirm page, so mail scanners that prefetch links can't use it up.
@@ -154,7 +164,7 @@ Signed-in users can connect a Microsoft mailbox as a second source of ticket ema
 1. In the [Microsoft Entra admin centre](https://entra.microsoft.com), go to **App registrations → New registration**. Choose **Accounts in any organizational directory and personal Microsoft accounts**, with a **Web** redirect URI of `https://YOUR-APP/api/auth/microsoft/callback` (add `http://localhost:3000/api/auth/microsoft/callback` for local testing).
 2. Under **API permissions**, add Microsoft Graph delegated permissions `Mail.Read`, `User.Read` and `offline_access`. Nothing else.
 3. Under **Certificates & secrets**, create a client secret.
-4. Set `MICROSOFT_CLIENT_ID` and `MICROSOFT_CLIENT_SECRET` in Vercel, run `npm run db:migrate`, and redeploy. "Connect Outlook" appears on the dashboard.
+4. Run `npm run db:migrate`, then set `MICROSOFT_CLIENT_ID` and `MICROSOFT_CLIENT_SECRET` in Vercel and redeploy. Connecting only works when the user is on the address in `APP_URL`, because the sign-in check is stored in a cookie on that address. "Connect Outlook" appears on the dashboard.
 5. Start **publisher verification** early (Branding & properties, linked to a Microsoft Partner Network ID). Until it's done, people see an "unverified" warning, and many work tenants block unverified apps entirely.
 
 The scan reads only emails that look like ticket orders (Graph `$search` on ticket sellers and ticket-sounding subjects), never sends, moves or deletes anything, and keeps its own watermark, so Gmail and Outlook can both be connected. Disconnecting deletes the stored tokens; bookings already found stay.

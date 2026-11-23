@@ -15,11 +15,12 @@ Working name. "GigTab" is under consideration, so keep brand strings in one plac
 
 ## Stack
 
-- **Hosting:** Vercel, production at https://ticket-bastard.vercel.app (moving to ticket-bastard.com). Daily Gmail scan runs as a Vercel cron (`vercel.json` → `/api/cron/scan`, 07:00 UTC)
+- **Hosting:** Vercel. Production is moving from https://ticket-bastard.vercel.app to https://www.ticket-bastard.com (the bare domain redirects to `www`). Every link and OAuth redirect the app builds comes from `APP_URL`, so it must be the address people actually use. Daily mailbox scan runs as a Vercel cron (`vercel.json` → `/api/cron/scan`, 07:00 UTC)
+- **Domain and DNS:** ticket-bastard.com, DNS on Cloudflare. `hello@ticket-bastard.com` is forwarded to the owner's Gmail by Cloudflare Email Routing. Keep the `google-site-verification` TXT record
 - **Framework:** Next.js 16 (App Router, server actions), React 19, TypeScript, Tailwind 4. This Next.js has breaking changes from older versions: check `node_modules/next/dist/docs/` before writing Next-specific code (see AGENTS.md)
 - **Package manager:** npm (`package-lock.json`)
 - **Database:** Postgres via Drizzle ORM (`src/db/schema.ts`). Supabase Postgres in production; an embedded PGlite database in `./.data` locally when `DATABASE_URL` is empty
-- **Auth:** the app's own sessions (signed with `jose` using `APP_SECRET`), not Supabase Auth. Google OAuth (`gmail.readonly`, `calendar.events`), with Google tokens encrypted at rest (AES-GCM, `src/lib/crypto.ts`). Email sign-in links for non-Gmail users
+- **Auth:** the app's own sessions (signed with `jose` using `APP_SECRET`), not Supabase Auth. Google OAuth (`gmail.readonly`, `calendar.events`), with Google tokens encrypted at rest (AES-GCM, `src/lib/crypto.ts`). Email sign-in links for non-Gmail users. Microsoft is a mail connection only (`Mail.Read`), never a way to sign in
 - **Ticket extraction:** Claude via `@anthropic-ai/sdk` (Haiku by default, `ANTHROPIC_MODEL` to override), forced tool call with a strict schema (`src/lib/extract.ts`)
 - **Transactional and inbound email:** Postmark. Users without Gmail forward ticket emails to a personal TB address
 - **Repo:** github.com/AndrewBrockway/ticket-bastard
@@ -32,10 +33,10 @@ dev:         npm run dev          # local, no Google needed: DEV_LOGIN=true APP_
 seed:        npm run seed         # demo gigs in ./.data
 build:       npm run build
 lint:        npm run lint
-typecheck:   npm run typecheck
+typecheck:   npm run typecheck    # run a build first: Next generates the PageProps/RouteContext types
 test:        npm test             # end-to-end flow checks in scripts/test-flow.mts, Gmail and Claude stubbed
 db:generate: npm run db:generate  # new SQL migration in drizzle/ from schema.ts changes
-db:migrate:  npm run db:migrate   # apply migrations to DATABASE_URL
+db:migrate:  npm run db:migrate   # apply pending migrations to DATABASE_URL (the only way production is migrated)
 ```
 
 Before calling any task done, run the build, lint, typecheck and tests, and fix any failures.
@@ -59,19 +60,23 @@ Model new features on these objects rather than inventing parallel ones. The sam
 
 - **Gmail:** Gmail API via Google OAuth, read-only scope (`src/lib/gmail.ts`, scan loop in `src/lib/capture.ts`).
 - **Forwarded email (iCloud, Yahoo, others):** Postmark inbound webhook to a per-user address. Verify the sender matches the account and validate the webhook.
-- **Next up:** Microsoft (Outlook.com and Microsoft 365) via Microsoft Graph, `Mail.Read`, built as a provider alongside Gmail.
+- **Microsoft (Outlook.com, Hotmail, Microsoft 365):** Microsoft Graph, `Mail.Read`, connected from the dashboard as a second mail source alongside Gmail (`src/lib/microsoft.ts`, `src/lib/outlook.ts`). Message IDs are prefixed `ms_`, forwarded ones `in_`, and `src/lib/mail.ts` routes by prefix.
 - Keep parsing provider-agnostic: each provider fetches messages and hands them to one shared ticket parser (`src/lib/extract.ts`, then `src/lib/persist.ts`).
 
 ## Conventions
 
 - UK English in all user-facing copy.
 - Keep secrets in `.env.local` and Vercel environment variables. Never commit them, and never log tokens or email contents.
-- Put database changes in Drizzle migrations: edit `src/db/schema.ts`, run `npm run db:generate`, commit the SQL in `drizzle/`. Never edit production by hand. Every new table needs row-level security enabled (see `drizzle/0001_enable_rls.sql`). The app connects as the database owner, so RLS mainly locks out Supabase's public API; add policies if anything ever reads through that API.
+- Put database changes in Drizzle migrations: edit `src/db/schema.ts`, run `npm run db:generate`, commit the SQL in `drizzle/`. Never edit production by hand: production is migrated only with `npm run db:migrate`, which records what it has applied in `drizzle.__drizzle_migrations`. That table was created by hand on 2026-11-23 to record `0000`–`0003`, which had been pasted into the SQL Editor before. Run the migration from the PR's branch before merging it, because merging to `main` deploys. Every new table needs row-level security enabled (see `drizzle/0001_enable_rls.sql`). The app connects as the database owner, so RLS mainly locks out Supabase's public API; add policies if anything ever reads through that API.
 - Keep changes small and focused, one feature or fix per commit or PR, with a clear message.
 - Ask before deleting data, changing auth, altering RLS policies or deploying to production.
 
 ## Current status
 
-Live in production: Google sign-in and Gmail scan, email-link sign-in, Postmark forwarding, community v1 (public gig, venue and artist pages built from parsed tickets plus opt-in "I was there"), and claimable venue and artist profiles.
+Live in production: Google sign-in and Gmail scan, community v1 (public gig, venue and artist pages built from parsed tickets plus opt-in "I was there"), and claimable venue and artist profiles.
 
-Not built yet: follows, setlists, user-generated content (fan chatter, venue posts such as drink deals), the Microsoft connector.
+Merged but waiting on setup:
+- Email-link sign-in and Postmark forwarding need a Postmark account. Postmark won't accept a free email address for sign-up, so `hello@ticket-bastard.com` exists for this. The "Email me a link" form is visible but fails until `POSTMARK_SERVER_TOKEN` is set.
+- The Microsoft connector stays hidden until `MICROSOFT_CLIENT_ID` is set. It needs the Entra app registration, and publisher verification before most people can use it.
+
+Not built yet: follows, setlists, user-generated content (fan chatter, venue posts such as drink deals), a guide to setting up auto-forwarding in iCloud and Yahoo.
