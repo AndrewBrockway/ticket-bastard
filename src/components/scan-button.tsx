@@ -14,6 +14,7 @@ type Summary = {
   needsAttention: number;
   errors: number;
   reauth?: boolean;
+  reauthOutlook?: boolean;
   more?: boolean;
   error?: string;
 };
@@ -21,7 +22,8 @@ type Summary = {
 const ZERO: Summary = { scanned: 0, newBookings: 0, transfers: 0, resales: 0, changes: 0, ignored: 0, needsAttention: 0, errors: 0 };
 const MAX_ROUNDS = 15;
 
-export function ScanButton({ lastScan, firstRun }: { lastScan: string | null; firstRun: boolean }) {
+/** `sources` names the connected mailboxes for the button, e.g. "Gmail" or "Gmail and Outlook". */
+export function ScanButton({ lastScan, firstRun, sources = "Gmail" }: { lastScan: string | null; firstRun: boolean; sources?: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [, startTransition] = useTransition();
@@ -39,7 +41,7 @@ export function ScanButton({ lastScan, firstRun }: { lastScan: string | null; fi
         const res = await fetch(`/api/scan${full && round === 0 ? "?full=1" : ""}`, { method: "POST" });
         const json = (await res.json()) as Summary;
         if (json.error || json.reauth) {
-          total = { ...total, error: json.error, reauth: json.reauth };
+          total = { ...total, error: json.error, reauth: json.reauth, reauthOutlook: total.reauthOutlook || json.reauthOutlook };
           break;
         }
         total = {
@@ -52,6 +54,7 @@ export function ScanButton({ lastScan, firstRun }: { lastScan: string | null; fi
           needsAttention: total.needsAttention + json.needsAttention,
           errors: total.errors + json.errors,
           more: json.more,
+          reauthOutlook: total.reauthOutlook || json.reauthOutlook,
         };
         setProgress(total.scanned);
         startTransition(() => router.refresh());
@@ -69,7 +72,7 @@ export function ScanButton({ lastScan, firstRun }: { lastScan: string | null; fi
   return (
     <div className="flex flex-wrap items-center gap-3">
       <button className={firstRun ? "btn btn-pink" : "btn btn-primary"} onClick={() => scan(false)} disabled={busy}>
-        {busy ? "Reading your inbox..." : firstRun ? "Find my tickets in Gmail" : "Check Gmail for new tickets"}
+        {busy ? "Reading your inbox..." : firstRun ? `Find my tickets in ${sources}` : `Check ${sources} for new tickets`}
       </button>
       {!firstRun && !busy && (
         <button className="btn btn-ghost btn-small" onClick={() => scan(true)}>
@@ -110,5 +113,6 @@ function describe(r: Summary) {
     ? `Read ${r.scanned} email${r.scanned > 1 ? "s" : ""}: ${parts.length ? parts.join(", ") : "no tickets among them"}.`
     : "Nothing new since the last check.";
   if (r.error) return `${done} ${r.error}`;
+  if (r.reauthOutlook) return `${done} Outlook access has expired: connect Outlook again below.`;
   return r.more ? `${done} Still more to read: press the button again to carry on.` : done;
 }

@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { isNotNull } from "drizzle-orm";
+import { isNotNull, or } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { scanUser } from "@/lib/capture";
 import { env } from "@/lib/env";
@@ -7,7 +7,7 @@ import { sweepInbound } from "@/lib/inbound";
 
 export const maxDuration = 300;
 
-/** Called by Vercel Cron. Scans every connected inbox for new ticket emails. */
+/** Called by Vercel Cron. Scans every connected Gmail and Outlook inbox for new ticket emails. */
 export async function GET(req: NextRequest) {
   const secret = env.cronSecret();
   if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) {
@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
   const users = await db
     .select({ id: schema.users.id })
     .from(schema.users)
-    .where(isNotNull(schema.users.googleRefreshTokenEnc));
+    .where(or(isNotNull(schema.users.googleRefreshTokenEnc), isNotNull(schema.users.microsoftRefreshTokenEnc)));
   const results: Record<string, unknown> = {};
   for (const u of users) {
     try {

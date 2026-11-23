@@ -10,9 +10,24 @@ import { EventStub } from "@/components/event-stub";
 import { ScanButton } from "@/components/scan-button";
 import { ForwardingAddress } from "@/components/forwarding-address";
 import { forwardingAddress } from "@/lib/inbound";
+import { OutlookConnection } from "@/components/outlook-connection";
+import { microsoftEnabled } from "@/lib/microsoft";
 
-export default async function Dashboard() {
+const NOTICES: Record<string, { ok: boolean; text: string }> = {
+  "connected=outlook": { ok: true, text: "Outlook connected. Press the button to find your tickets there." },
+  "error=outlook_denied": { ok: false, text: "You cancelled connecting Outlook." },
+  "error=outlook_scope": { ok: false, text: "Ticket Bastard needs read access to your mail to find tickets. Allow it when Microsoft asks." },
+  "error=outlook_failed": { ok: false, text: "Connecting Outlook didn't work. Try again." },
+  "error=outlook_off": { ok: false, text: "Connecting Outlook isn't switched on yet." },
+  "error=state": { ok: false, text: "That took too long. Try connecting Outlook again." },
+};
+
+export default async function Dashboard({ searchParams }: PageProps<"/dashboard">) {
   const user = await requireUser();
+  const params = await searchParams;
+  const notice = Object.entries(params)
+    .map(([k, v]) => NOTICES[`${k}=${typeof v === "string" ? v : ""}`])
+    .find(Boolean);
   const views = await visibleBookings(user.id);
   const upcoming = views.filter((v) => v.stage !== "done");
   const past = views.filter((v) => v.stage === "done").reverse();
@@ -34,18 +49,29 @@ export default async function Dashboard() {
   const options = unplaced.length ? await myBookingOptions(user.id) : [];
 
   const hasGmail = Boolean(user.googleRefreshTokenEnc);
+  const hasOutlook = Boolean(user.microsoftRefreshTokenEnc);
+  const sources = [hasGmail && "Gmail", hasOutlook && "Outlook"].filter(Boolean).join(" and ");
+  const lastScanAt = [hasGmail && user.lastScanAt, hasOutlook && user.microsoftLastScanAt]
+    .filter((d): d is Date => d instanceof Date)
+    .sort((a, b) => b.getTime() - a.getTime())[0];
   const forwardTo = await forwardingAddress(user.id);
 
-  const lastScan = user.lastScanAt
-    ? user.lastScanAt.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/London" })
+  const lastScan = lastScanAt
+    ? lastScanAt.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/London" })
     : null;
 
   return (
     <main className="space-y-8">
       <section className="panel space-y-6">
-        {hasGmail && <ScanButton lastScan={lastScan} firstRun={!user.lastScanAt} />}
-        {forwardTo && <ForwardingAddress address={forwardTo} primary={!hasGmail} />}
-        {!hasGmail && !forwardTo && (
+        {notice && (
+          <p role="status" className={`rounded-xl px-4 py-3 ${notice.ok ? "bg-concrete" : "bg-warn-soft text-warn"}`}>
+            {notice.text}
+          </p>
+        )}
+        {(hasGmail || hasOutlook) && <ScanButton lastScan={lastScan} firstRun={!lastScanAt} sources={sources} />}
+        {forwardTo && <ForwardingAddress address={forwardTo} primary={!hasGmail && !hasOutlook} />}
+        {microsoftEnabled() && <OutlookConnection mailbox={hasOutlook ? (user.microsoftEmail ?? "your mailbox") : null} />}
+        {!hasGmail && !hasOutlook && !forwardTo && (
           <p className="text-muted">
             Add gigs with <Link href="/bookings/new" className="underline">Add a gig</Link>, or{" "}
             <a href="/api/auth/google" className="underline">connect Gmail</a> to find them automatically.

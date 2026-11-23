@@ -9,6 +9,7 @@ const ERRORS: Record<string, string> = {
   email: "That doesn't look like an email address.",
   too_many: "Too many sign-in links for that address. Wait an hour and try again.",
   send: "Couldn't send the sign-in link. Try again in a minute.",
+  signin_first: "Sign in first, then connect Outlook from your dashboard.",
   link: "That sign-in link has expired or was already used. Request a new one.",
 };
 

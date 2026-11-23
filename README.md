@@ -145,6 +145,19 @@ How it behaves:
 - Forwarded mail is accepted from the account's own address (forwarded by hand) or from a known ticket seller (an automatic forwarding rule keeps the original sender). Anything else is dropped.
 - Email-only users can capture, allocate, settle and resell. Calendar invites still need Google.
 - The same email address is the same account, whichever way someone signs in.
+- Forwarded email text is deleted once the email has been placed or dismissed. Emails waiting for a fix keep it for 30 days, then the daily cron clears it. Ticket files stay so people can still open them.
+
+### 6. Outlook, Hotmail and Microsoft 365 (optional)
+
+Signed-in users can connect a Microsoft mailbox as a second source of ticket emails. It is a mail connection only, never a way to sign in, because work-account addresses are set by the employer and don't prove who owns them.
+
+1. In the [Microsoft Entra admin centre](https://entra.microsoft.com), go to **App registrations → New registration**. Choose **Accounts in any organizational directory and personal Microsoft accounts**, with a **Web** redirect URI of `https://YOUR-APP/api/auth/microsoft/callback` (add `http://localhost:3000/api/auth/microsoft/callback` for local testing).
+2. Under **API permissions**, add Microsoft Graph delegated permissions `Mail.Read`, `User.Read` and `offline_access`. Nothing else.
+3. Under **Certificates & secrets**, create a client secret.
+4. Set `MICROSOFT_CLIENT_ID` and `MICROSOFT_CLIENT_SECRET` in Vercel, run `npm run db:migrate`, and redeploy. "Connect Outlook" appears on the dashboard.
+5. Start **publisher verification** early (Branding & properties, linked to a Microsoft Partner Network ID). Until it's done, people see an "unverified" warning, and many work tenants block unverified apps entirely.
+
+The scan reads only emails that look like ticket orders (Graph `$search` on ticket sellers and ticket-sounding subjects), never sends, moves or deletes anything, and keeps its own watermark, so Gmail and Outlook can both be connected. Disconnecting deletes the stored tokens; bookings already found stay.
 
 ## Testing it with John: what to watch
 

@@ -36,6 +36,13 @@
       "when": 1795424579705,
       "tag": "0004_email_signin_and_forwarding",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795425053310,
+      "tag": "0005_microsoft_mail",
+      "breakpoints": true
     }
   ]
 }

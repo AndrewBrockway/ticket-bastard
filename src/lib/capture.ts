@@ -5,6 +5,7 @@ import { env } from "./env";
 import { candidateQuery, listMessageIds, ticketLikeAttachments, type ParsedMessage } from "./gmail";
 import { getAttachment, getMessage } from "./mail";
 import { releaseInbound } from "./inbound";
+import { listOutlookIds } from "./outlook";
 import { extract, looksLikeMarketing, wantsPdfPass, type Extraction, type PdfAttachment } from "./extract";
 import { applyExtraction, type Outcome } from "./persist";
 import { ReauthRequired } from "./google";
@@ -18,12 +19,48 @@ export type ScanSummary = {
   ignored: number;
   needsAttention: number;
   errors: number;
+  /** Gmail needs reconnecting. */
   reauth?: boolean;
+  /** Outlook needs reconnecting. Gmail, if connected, was still scanned. */
+  reauthOutlook?: boolean;
   /** More candidate emails are waiting; run again to continue. */
   more?: boolean;
 };
 
-/** Scan one user's Gmail for new ticket emails and fold them into their bookings. */
+type User = typeof schema.users.$inferSelect;
+
+/** A connected mailbox the scan reads from, with its own watermark. */
+type Source = {
+  name: "gmail" | "outlook";
+  lastScanAt: Date | null;
+  list: (since: Date, max: number) => Promise<string[]>;
+  markScanned: (at: Date) => Promise<void>;
+};
+
+function sourcesFor(user: User, db: Awaited<ReturnType<typeof getDb>>): Source[] {
+  const sources: Source[] = [];
+  // Gmail is the default: without a Google connection it reports "reconnect", as it always has.
+  if (user.googleRefreshTokenEnc || !user.microsoftRefreshTokenEnc) {
+    sources.push({
+      name: "gmail",
+      lastScanAt: user.lastScanAt,
+      list: (since, max) => listMessageIds(user.id, candidateQuery(Math.floor(since.getTime() / 1000)), max),
+      markScanned: async (at) => void (await db.update(schema.users).set({ lastScanAt: at }).where(eq(schema.users.id, user.id))),
+    });
+  }
+  if (user.microsoftRefreshTokenEnc) {
+    sources.push({
+      name: "outlook",
+      lastScanAt: user.microsoftLastScanAt,
+      list: (since, max) => listOutlookIds(user.id, since, max),
+      markScanned: async (at) =>
+        void (await db.update(schema.users).set({ microsoftLastScanAt: at }).where(eq(schema.users.id, user.id))),
+    });
+  }
+  return sources;
+}
+
+/** Scan each of the user's connected mailboxes for new ticket emails and fold them into their bookings. */
 export async function scanUser(userId: string, opts: { full?: boolean } = {}): Promise<ScanSummary> {
   const db = await getDb();
   const [user] = await db.select().from(schema.users).where(eq(schema.users.id, userId));
@@ -37,48 +74,62 @@ export async function scanUser(userId: string, opts: { full?: boolean } = {}): P
     needsAttention: 0,
     errors: 0,
   };
-
+  const flagReauth = (s: Source) => (s.name === "gmail" ? (summary.reauth = true) : (summary.reauthOutlook = true));
   const lookbackMs = env.scanLookbackDays() * 86_400_000;
-  const since =
-    !opts.full && user.lastScanAt ? user.lastScanAt.getTime() - 2 * 86_400_000 : Date.now() - lookbackMs;
-
-  let ids: string[];
-  try {
-    // List well beyond the per-run cap so repeated runs work through a busy inbox instead of re-reading the newest.
-    ids = await listMessageIds(userId, candidateQuery(Math.floor(since / 1000)), Math.min(500, env.scanMaxMessages() * 6));
-  } catch (e) {
-    if (e instanceof ReauthRequired) return { ...summary, reauth: true };
-    throw e;
-  }
-  if (ids.length) {
-    const done = await db
-      .select({ id: schema.processedMessages.messageId })
-      .from(schema.processedMessages)
-      .where(and(eq(schema.processedMessages.userId, userId), inArray(schema.processedMessages.messageId, ids)));
-    const seen = new Set(done.map((d) => d.id));
-    ids = ids.filter((id) => !seen.has(id));
-  }
-  const more = ids.length > env.scanMaxMessages();
-  // The list is newest first; work from the oldest so purchases land before the resale emails that refer to them.
-  ids = ids.slice(-env.scanMaxMessages());
-
-  // Oldest first, so a purchase is recorded before the resale or change emails that refer to it.
-  ids.reverse();
   const today = new Date();
+  // One per-run budget shared across mailboxes, so a run stays inside the function time limit.
+  let budget = env.scanMaxMessages();
+  let more = false;
 
-  for (const id of ids) {
-    summary.scanned++;
-    const result = await processMessage(userId, id, today);
-    if (result.outcome === "reauth") {
-      summary.reauth = true;
+  for (const source of sourcesFor(user, db)) {
+    if (budget <= 0) {
+      more = true;
       break;
     }
-    tally(summary, result.outcome);
-  }
+    const since = new Date(
+      !opts.full && source.lastScanAt ? source.lastScanAt.getTime() - 2 * 86_400_000 : Date.now() - lookbackMs,
+    );
 
-  // Only move the watermark once the backlog is cleared, so the next run picks up where this one stopped.
-  if (!summary.reauth && !more) {
-    await db.update(schema.users).set({ lastScanAt: new Date() }).where(eq(schema.users.id, userId));
+    let ids: string[];
+    try {
+      // List well beyond the per-run cap so repeated runs work through a busy inbox instead of re-reading the newest.
+      ids = await source.list(since, Math.min(500, env.scanMaxMessages() * 6));
+    } catch (e) {
+      if (e instanceof ReauthRequired) {
+        flagReauth(source);
+        continue;
+      }
+      throw e;
+    }
+    if (ids.length) {
+      const done = await db
+        .select({ id: schema.processedMessages.messageId })
+        .from(schema.processedMessages)
+        .where(and(eq(schema.processedMessages.userId, userId), inArray(schema.processedMessages.messageId, ids)));
+      const seen = new Set(done.map((d) => d.id));
+      ids = ids.filter((id) => !seen.has(id));
+    }
+    const sourceMore = ids.length > budget;
+    // The list is newest first. Take the oldest, then read them oldest first,
+    // so a purchase is recorded before the resale or change emails that refer to it.
+    ids = ids.slice(-budget).reverse();
+
+    let reauth = false;
+    for (const id of ids) {
+      summary.scanned++;
+      budget--;
+      const result = await processMessage(userId, id, today);
+      if (result.outcome === "reauth") {
+        flagReauth(source);
+        reauth = true;
+        break;
+      }
+      tally(summary, result.outcome);
+    }
+
+    // Only move the watermark once the backlog is cleared, so the next run picks up where this one stopped.
+    if (!reauth && !sourceMore) await source.markScanned(new Date());
+    more ||= sourceMore;
   }
   return { ...summary, more };
 }

@@ -31,6 +31,12 @@ export const users = pgTable("users", {
   googleAccessTokenEnc: text("google_access_token_enc"),
   googleTokenExpiresAt: timestamp("google_token_expires_at", { withTimezone: true }),
   lastScanAt: timestamp("last_scan_at", { withTimezone: true }),
+  /** Connected Outlook or Microsoft 365 mailbox (Graph, Mail.Read). A mail source only, never a sign-in method. */
+  microsoftEmail: text("microsoft_email"),
+  microsoftRefreshTokenEnc: text("microsoft_refresh_token_enc"),
+  microsoftAccessTokenEnc: text("microsoft_access_token_enc"),
+  microsoftTokenExpiresAt: timestamp("microsoft_token_expires_at", { withTimezone: true }),
+  microsoftLastScanAt: timestamp("microsoft_last_scan_at", { withTimezone: true }),
   /** Secret part of the user's forwarding address (tickets+ALIAS@...). Created on first use. */
   inboundAlias: text("inbound_alias").unique(),
   createdAt: createdAt(),

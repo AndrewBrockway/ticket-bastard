@@ -34,6 +34,9 @@ export const env = {
   inboundAddress: () => process.env.INBOUND_ADDRESS,
   /** Password Postmark sends (basic auth) when it posts inbound mail to /api/inbound. */
   inboundWebhookSecret: () => process.env.INBOUND_WEBHOOK_SECRET,
+  /** Microsoft Entra app (personal and work accounts) for reading Outlook mail. Unset hides "Connect Outlook". */
+  microsoftClientId: () => process.env.MICROSOFT_CLIENT_ID,
+  microsoftClientSecret: () => req("MICROSOFT_CLIENT_SECRET"),
   /** Local only: lets you sign in as a seeded user without Google. Never enabled in production. */
   devLogin: () => process.env.DEV_LOGIN === "true" && process.env.NODE_ENV !== "production",
 };
