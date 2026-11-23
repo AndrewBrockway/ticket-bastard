@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq } from "drizzle-orm";
+import { and, eq, lt, ne, notInArray } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { env } from "./env";
 import { randomToken } from "./crypto";
@@ -174,4 +174,49 @@ export async function getInboundAttachment(userId: string, messageId: string, at
     );
   if (!a) throw new Error("Attachment not found");
   return Buffer.from(a.data, "base64");
+}
+
+/* ---------- Retention ---------- */
+
+/** Outcomes that leave an email waiting for the user's fix, so its text is still needed. */
+const AWAITING_FIX = new Set(["unreadable", "unmatched", "error"]);
+
+/** How long an unplaced forwarded email keeps its text before it is cleared anyway. */
+export const INBOUND_RETENTION_DAYS = 30;
+
+/**
+ * Clears a forwarded email's text once it has been handled, and deletes attachments that did not
+ * become ticket files. Kept: the scan-log line, and ticket files the user can still open.
+ */
+export async function releaseInbound(userId: string, id: string, outcome: string): Promise<void> {
+  if (!isInboundId(id) || AWAITING_FIX.has(outcome)) return;
+  const db = await getDb();
+  const [m] = await db
+    .select({ id: schema.inboundMessages.id })
+    .from(schema.inboundMessages)
+    .where(and(eq(schema.inboundMessages.id, rawId(id)), eq(schema.inboundMessages.userId, userId)));
+  if (!m) return;
+  await db.update(schema.inboundMessages).set({ text: "" }).where(eq(schema.inboundMessages.id, m.id));
+  const keep = (
+    await db.select({ id: schema.ticketFiles.attachmentId }).from(schema.ticketFiles).where(eq(schema.ticketFiles.messageId, id))
+  ).map((k) => k.id);
+  await db
+    .delete(schema.inboundAttachments)
+    .where(
+      keep.length
+        ? and(eq(schema.inboundAttachments.messageId, m.id), notInArray(schema.inboundAttachments.id, keep))
+        : eq(schema.inboundAttachments.messageId, m.id),
+    );
+}
+
+/** Daily sweep: clears the text of forwarded emails older than the retention window. Returns how many. */
+export async function sweepInbound(now = new Date()): Promise<number> {
+  const db = await getDb();
+  const cutoff = new Date(now.getTime() - INBOUND_RETENTION_DAYS * 86_400_000);
+  const rows = await db
+    .update(schema.inboundMessages)
+    .set({ text: "" })
+    .where(and(lt(schema.inboundMessages.receivedAt, cutoff), ne(schema.inboundMessages.text, "")))
+    .returning({ id: schema.inboundMessages.id });
+  return rows.length;
 }

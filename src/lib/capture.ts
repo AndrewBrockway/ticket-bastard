@@ -4,6 +4,7 @@ import { getDb, schema } from "@/db";
 import { env } from "./env";
 import { candidateQuery, listMessageIds, ticketLikeAttachments, type ParsedMessage } from "./gmail";
 import { getAttachment, getMessage } from "./mail";
+import { releaseInbound } from "./inbound";
 import { extract, looksLikeMarketing, wantsPdfPass, type Extraction, type PdfAttachment } from "./extract";
 import { applyExtraction, type Outcome } from "./persist";
 import { ReauthRequired } from "./google";
@@ -139,6 +140,8 @@ export async function recordOutcome(userId: string, id: string, result: Outcome,
     .insert(schema.processedMessages)
     .values({ userId, messageId: id, subject: subject?.slice(0, 200) ?? null, ...row })
     .onConflictDoUpdate({ target: [schema.processedMessages.userId, schema.processedMessages.messageId], set: row });
+  // Forwarded mail: once handled, drop the email's text and any attachments that aren't ticket files.
+  await releaseInbound(userId, id, result.outcome);
 }
 
 /**

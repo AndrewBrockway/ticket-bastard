@@ -1019,6 +1019,34 @@ await test("a forwarded email from a mac.com user becomes a booking with its PDF
   assert.deepEqual(await getAttachment(mac.id, file.messageId, file.attachmentId), pdf);
   const other = await upsertUser({ email: "other@example.com" });
   await assert.rejects(getAttachment(other.id, file.messageId, file.attachmentId), "another user can't read it");
+  const [kept] = await db.select().from(schema.inboundMessages).where(eq(schema.inboundMessages.userId, mac.id));
+  assert.equal(kept.text, "", "a placed forwarded email's text is cleared");
+});
+
+await test("an unplaced forwarded email keeps its text for a fix, then the sweep clears it", async () => {
+  const { forwardingAddress, storeInbound, sweepInbound, releaseInbound, INBOUND_RETENTION_DAYS } = await import("../src/lib/inbound");
+  const user = await upsertUser({ email: "yahoo.user@yahoo.co.uk", name: "Yahoo User" });
+  const alias = (await forwardingAddress(user.id))!.match(/\+([a-z0-9]+)@/)![1];
+  const stored = await storeInbound({
+    MessageID: "pm-unplaced",
+    From: "Yahoo User <yahoo.user@yahoo.co.uk>",
+    FromFull: { Email: "yahoo.user@yahoo.co.uk" },
+    MailboxHash: alias,
+    Subject: "Fwd: your order",
+    TextBody: "Some ticket email the app can't place",
+    Date: new Date().toUTCString(),
+  });
+  assert.equal(stored.status, "stored");
+  if (stored.status !== "stored") return;
+  const db = await getDb();
+  const textOf = async () =>
+    (await db.select().from(schema.inboundMessages).where(eq(schema.inboundMessages.userId, user.id)))[0].text;
+  await releaseInbound(user.id, stored.messageId, "unmatched");
+  assert.notEqual(await textOf(), "", "kept while it waits for the user's fix");
+  assert.equal(await sweepInbound(), 0, "nothing is old enough yet");
+  const later = new Date(Date.now() + (INBOUND_RETENTION_DAYS + 1) * 86_400_000);
+  assert.ok((await sweepInbound(later)) >= 1);
+  assert.equal(await textOf(), "", "cleared after the retention window");
 });
 
 console.log(`\n${passed} passed`);
