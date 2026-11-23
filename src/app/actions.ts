@@ -490,3 +490,14 @@ export async function saveProfile(form: FormData): Promise<ActionResult> {
   revalidatePath(pagePath(kind, id));
   return r;
 }
+
+/* ---------- Outlook ---------- */
+
+/** Forgets the user's Outlook connection. Bookings already found stay; nothing more is read from that mailbox. */
+export async function disconnectOutlook(): Promise<ActionResult> {
+  const user = await requireUser();
+  const { disconnectMicrosoft } = await import("@/lib/microsoft");
+  await disconnectMicrosoft(user.id);
+  revalidatePath("/dashboard");
+  return { ok: true, message: "Outlook disconnected. We've deleted our access to it." };
+}

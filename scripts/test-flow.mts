@@ -1049,5 +1049,162 @@ await test("an unplaced forwarded email keeps its text for a fix, then the sweep
   assert.equal(await textOf(), "", "cleared after the retention window");
 });
 
+console.log("Outlook (Microsoft Graph)");
+
+await test("an Outlook-only user's scan reads Graph, skips marketing, and keeps the ticket PDF readable", async () => {
+  process.env.ANTHROPIC_API_KEY = "test-key";
+  process.env.MICROSOFT_CLIENT_ID = "ms-client";
+  process.env.MICROSOFT_CLIENT_SECRET = "ms-secret";
+  const { storeMicrosoftTokens } = await import("../src/lib/microsoft");
+  const { scanUser } = await import("../src/lib/capture");
+  const { getAttachment } = await import("../src/lib/mail");
+  const kim = await upsertUser({ email: "kim@outlook.com", name: "Kim" });
+  // Expired access token: the first Graph call has to refresh, and Microsoft rotates the refresh token.
+  await storeMicrosoftTokens(kim.id, { access_token: "old-at", expires_in: 0, refresh_token: "rt-1" }, "kim@outlook.com");
+
+  const pdf = Buffer.from("%PDF-1.4 outlook ticket");
+  const calls: string[] = [];
+  let refreshedWith = "";
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input instanceof Request ? input.url : input);
+    calls.push(url);
+    const json = (o: unknown) => new Response(JSON.stringify(o), { status: 200, headers: { "content-type": "application/json" } });
+    const headers = new Headers(init?.headers);
+    if (url.startsWith("https://login.microsoftonline.com/common/oauth2/v2.0/token")) {
+      const body = new URLSearchParams(String(init?.body));
+      assert.equal(body.get("grant_type"), "refresh_token");
+      refreshedWith = body.get("refresh_token") ?? "";
+      return json({ access_token: "new-at", expires_in: 3600, refresh_token: "rt-2", scope: "Mail.Read User.Read" });
+    }
+    if (url.startsWith("https://graph.microsoft.com/")) {
+      assert.equal(headers.get("authorization"), "Bearer new-at");
+      assert.match(headers.get("prefer") ?? "", /ImmutableId/);
+      const path = decodeURIComponent(url.replace("https://graph.microsoft.com/v1.0", ""));
+      if (path.startsWith("/me/messages?")) {
+        assert.match(path, /received>=\d{4}-\d{2}-\d{2} AND \(from:ticketmaster OR /);
+        return json({ value: [{ id: "AAk/promo=" }, { id: "AAk/order+1=" }] });
+      }
+      if (path.startsWith("/me/messages/AAk/order+1=/attachments?"))
+        return json({
+          value: [
+            { "@odata.type": "#microsoft.graph.fileAttachment", id: "att/1", name: "tickets.pdf", contentType: "application/pdf", size: pdf.length },
+            { "@odata.type": "#microsoft.graph.itemAttachment", id: "att/2", name: "Fwd: something", size: 10 },
+          ],
+        });
+      if (path === "/me/messages/AAk/order+1=/attachments/att/1/$value") return new Response(new Uint8Array(pdf), { status: 200 });
+      if (path.startsWith("/me/messages/AAk/order+1=?")) {
+        assert.match(headers.get("prefer") ?? "", /body-content-type="html"/);
+        return json({
+          id: "AAk/order+1=",
+          subject: "Your Ticketmaster order: Outlook Nights",
+          receivedDateTime: new Date().toISOString(),
+          from: { emailAddress: { name: "Ticketmaster UK", address: "customer_support@email.ticketmaster.co.uk" } },
+          body: { contentType: "html", content: "<p>2 x General Admission &pound;25.00</p><p>Total &pound;52.00</p>" },
+          hasAttachments: true,
+        });
+      }
+      if (path.startsWith("/me/messages/AAk/promo=?"))
+        return json({
+          id: "AAk/promo=",
+          subject: "Last chance: 20% off festival tickets",
+          from: { emailAddress: { address: "news@email.ticketmaster.co.uk" } },
+          body: { contentType: "html", content: "<p>promo</p>" },
+          hasAttachments: false,
+        });
+    }
+    if (url.includes("api.anthropic.com")) {
+      const body = JSON.parse(String(init?.body));
+      return json({
+        id: "msg_ms",
+        type: "message",
+        role: "assistant",
+        model: body.model,
+        stop_reason: "tool_use",
+        stop_sequence: null,
+        usage: { input_tokens: 10, output_tokens: 10 },
+        content: [
+          {
+            type: "tool_use",
+            id: "tu_ms",
+            name: "record_ticket_email",
+            input: {
+              kind: "purchase",
+              provider: "Ticketmaster",
+              order_ref: "OUT-1",
+              event: { title: "Outlook Nights", artists: ["Outlook Nights"], venue_name: "Rough Trade", venue_city: "Bristol", date: futureDate(25) },
+              quantity: 2,
+              price_per_ticket_pence: 2500,
+              total_pence: 5200,
+              confidence: 0.94,
+              uncertain_fields: [],
+            },
+          },
+        ],
+      });
+    }
+    throw new Error(`Unexpected fetch in test: ${url}`);
+  }) as typeof fetch;
+
+  try {
+    const summary = await scanUser(kim.id);
+    assert.equal(summary.scanned, 2);
+    assert.equal(summary.newBookings, 1);
+    assert.equal(summary.ignored, 1, "promo never reaches the model");
+    assert.ok(!summary.reauth && !summary.reauthOutlook);
+    assert.ok(!calls.some((u) => u.includes("googleapis.com")), "no Google calls for an Outlook-only user");
+    assert.equal(refreshedWith, "rt-1");
+    const [v] = await visibleBookings(kim.id);
+    assert.equal(v.event.title, "Outlook Nights");
+    assert.equal(v.files.length, 1, "only the real file attachment is kept, not the attached email");
+    const db = await getDb();
+    const [file] = await db.select().from(schema.ticketFiles).where(eq(schema.ticketFiles.bookingId, v.booking.id));
+    assert.ok(file.messageId.startsWith("ms_"));
+    assert.deepEqual(await getAttachment(kim.id, file.messageId, file.attachmentId), pdf);
+    const [u] = await db.select().from(schema.users).where(eq(schema.users.id, kim.id));
+    assert.equal(await decrypt(u.microsoftRefreshTokenEnc!), "rt-2", "rotated refresh token is kept");
+    assert.ok(u.microsoftLastScanAt, "Outlook watermark moves once the backlog is cleared");
+    assert.equal(u.lastScanAt, null, "the Gmail watermark is untouched");
+    assert.equal((await scanUser(kim.id)).scanned, 0, "processed emails are never read twice");
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+await test("expired Outlook access is reported without stopping the Gmail scan, and disconnecting forgets it", async () => {
+  const { storeTokens } = await import("../src/lib/google");
+  const { storeMicrosoftTokens, disconnectMicrosoft } = await import("../src/lib/microsoft");
+  const { scanUser } = await import("../src/lib/capture");
+  const both = await upsertUser({ email: "both@example.com", name: "Both" });
+  await storeTokens(both.id, { access_token: "g-at", expires_in: 3600, refresh_token: "g-rt" });
+  await storeMicrosoftTokens(both.id, { access_token: "m-at", expires_in: 3600, refresh_token: "m-rt" }, "both@contoso.com");
+  const realFetch = globalThis.fetch;
+  let gmailListed = false;
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    const url = String(input instanceof Request ? input.url : input);
+    if (url.includes("/gmail/v1/users/me/messages?")) {
+      gmailListed = true;
+      return new Response(JSON.stringify({ messages: [] }), { status: 200 });
+    }
+    if (url.startsWith("https://graph.microsoft.com/")) return new Response("{}", { status: 401 });
+    throw new Error(`Unexpected fetch in test: ${url}`);
+  }) as typeof fetch;
+  try {
+    const summary = await scanUser(both.id);
+    assert.ok(gmailListed);
+    assert.equal(summary.reauth, undefined, "Gmail is fine");
+    assert.equal(summary.reauthOutlook, true);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+  await disconnectMicrosoft(both.id);
+  const db = await getDb();
+  const [u] = await db.select().from(schema.users).where(eq(schema.users.id, both.id));
+  assert.equal(u.microsoftRefreshTokenEnc, null);
+  assert.equal(u.microsoftAccessTokenEnc, null);
+  assert.equal(u.microsoftEmail, null);
+  assert.ok(u.googleRefreshTokenEnc, "Google stays connected");
+});
+
 console.log(`\n${passed} passed`);
 process.exit(0);
