@@ -3,6 +3,7 @@ import { isNotNull } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { scanUser } from "@/lib/capture";
 import { env } from "@/lib/env";
+import { sweepInbound } from "@/lib/inbound";
 
 export const maxDuration = 300;
 
@@ -25,5 +26,7 @@ export async function GET(req: NextRequest) {
       results[u.id] = { error: e instanceof Error ? e.message : "failed" };
     }
   }
+  // Forwarded emails nobody fixed: clear their text after the retention window.
+  results.inboundCleared = await sweepInbound();
   return NextResponse.json(results);
 }

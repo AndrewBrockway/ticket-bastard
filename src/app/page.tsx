@@ -1,15 +1,20 @@
 import { redirect } from "next/navigation";
 import { currentUserId } from "@/lib/session";
+import { EmailSignIn } from "@/components/email-signin";
 
 const ERRORS: Record<string, string> = {
   state: "Sign-in timed out. Try again.",
   access_denied: "You cancelled the Google sign-in.",
   gmail_scope: "Ticket Bastard needs read access to Gmail to find your tickets. Tick the Gmail box when Google asks.",
+  email: "That doesn't look like an email address.",
+  too_many: "Too many sign-in links for that address. Wait an hour and try again.",
+  send: "Couldn't send the sign-in link. Try again in a minute.",
+  link: "That sign-in link has expired or was already used. Request a new one.",
 };
 
 export default async function Home({ searchParams }: PageProps<"/">) {
   if (await currentUserId()) redirect("/dashboard");
-  const { error } = await searchParams;
+  const { error, sent } = await searchParams;
   const devLogin = process.env.DEV_LOGIN === "true" && process.env.NODE_ENV !== "production";
 
   return (
@@ -37,9 +42,10 @@ export default async function Home({ searchParams }: PageProps<"/">) {
             </a>
           )}
         </div>
+        <EmailSignIn sent={typeof sent === "string" ? sent : undefined} />
         <p className="mt-4 max-w-xl text-sm text-muted">
-          Read-only Gmail access. We look at ticket emails only and never send mail from your account. Calendar access is used to add
-          gigs and invite the people going.
+          With Google: read-only Gmail access. We look at ticket emails only and never send mail from your account. Calendar access is
+          used to add gigs and invite the people going. With email: you forward your ticket emails to your own Ticket Bastard address.
         </p>
       </section>
 

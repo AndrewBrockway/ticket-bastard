@@ -1,10 +1,11 @@
 import { currentUser } from "@/lib/session";
 import { inviteInfo } from "@/lib/circle";
 import { joinCircle } from "@/app/actions";
+import { EmailSignIn } from "@/components/email-signin";
 
 export default async function InvitePage({ params, searchParams }: PageProps<"/invite/[token]">) {
   const { token } = await params;
-  const { error } = await searchParams;
+  const { error, sent } = await searchParams;
   const info = await inviteInfo(token);
   const user = await currentUser();
 
@@ -36,6 +37,7 @@ export default async function InvitePage({ params, searchParams }: PageProps<"/i
                 Sign in with Google to join
               </a>
             )}
+            {!user && <EmailSignIn next={`/invite/${token}`} sent={typeof sent === "string" ? sent : undefined} />}
           </div>
         </>
       )}

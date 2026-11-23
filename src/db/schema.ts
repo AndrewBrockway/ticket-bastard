@@ -31,8 +31,24 @@ export const users = pgTable("users", {
   googleAccessTokenEnc: text("google_access_token_enc"),
   googleTokenExpiresAt: timestamp("google_token_expires_at", { withTimezone: true }),
   lastScanAt: timestamp("last_scan_at", { withTimezone: true }),
+  /** Secret part of the user's forwarding address (tickets+ALIAS@...). Created on first use. */
+  inboundAlias: text("inbound_alias").unique(),
   createdAt: createdAt(),
 }).enableRLS();
+
+/** One-time sign-in links sent by email. Only a SHA-256 of the token is stored. */
+export const loginTokens = pgTable(
+  "login_tokens",
+  {
+    tokenHash: text("token_hash").primaryKey(),
+    email: text("email").notNull(),
+    next: text("next"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("login_tokens_email_idx").on(t.email)],
+).enableRLS();
 
 export const households = pgTable("households", {
   id: id(),
@@ -301,3 +317,37 @@ export const processedMessages = pgTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.messageId] })],
 ).enableRLS();
+
+/* ---------- Forwarded email ---------- */
+
+/**
+ * Ticket emails forwarded to a user's Ticket Bastard address. Unlike Gmail there is no mailbox to point back at,
+ * so the readable text and ticket files are kept here. Message IDs elsewhere use the form "in_<id>".
+ */
+export const inboundMessages = pgTable(
+  "inbound_messages",
+  {
+    id: id(),
+    userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    providerMessageId: text("provider_message_id"),
+    fromAddress: text("from_address").notNull(),
+    subject: text("subject").notNull().default(""),
+    text: text("text").notNull().default(""),
+    receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("inbound_messages_user_idx").on(t.userId),
+    uniqueIndex("inbound_messages_provider_idx").on(t.userId, t.providerMessageId),
+  ],
+).enableRLS();
+
+export const inboundAttachments = pgTable("inbound_attachments", {
+  id: id(),
+  messageId: uuid("message_id").notNull().references(() => inboundMessages.id, { onDelete: "cascade" }),
+  fileName: text("file_name").notNull(),
+  mimeType: text("mime_type").notNull().default("application/octet-stream"),
+  size: integer("size").notNull(),
+  dataB64: text("data_b64").notNull(),
+  createdAt: createdAt(),
+}).enableRLS();

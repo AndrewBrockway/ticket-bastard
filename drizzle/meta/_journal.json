@@ -29,6 +29,13 @@
       "when": 1795023089450,
       "tag": "0003_claimable_profiles",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795424579705,
+      "tag": "0004_email_signin_and_forwarding",
+      "breakpoints": true
     }
   ]
 }
