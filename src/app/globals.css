@@ -1,27 +1,34 @@
-@import url("https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&display=swap");
 @import "tailwindcss";
 
-@theme {
-  --color-concrete: #e9ecef;
-  --color-paper: #f9fafb;
-  --color-ink: #191c22;
-  --color-muted: #5b6270;
-  --color-line: #cbd1d8;
-  --color-pink: #d6246e;
-  --color-pink-soft: #fbe3ee;
-  --color-cobalt: #2b4acb;
-  --color-cobalt-soft: #e3e8fb;
-  --color-ok: #1e7a47;
-  --color-ok-soft: #dff2e7;
-  --color-warn: #a65c08;
-  --color-warn-soft: #fbeedb;
+/*
+ * Gig-poster theme: a near-black page with gigs as loud coloured flyers on top.
+ * The token names predate the dark theme: "concrete" is the page, "paper" a panel, "ink" the text.
+ */
+@theme inline {
+  --font-display: var(--font-anton), Impact, "Arial Narrow", sans-serif;
+  --font-sans: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
+}
 
-  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "Figtree", ui-sans-serif, system-ui, sans-serif;
+@theme {
+  --color-concrete: #111216;
+  --color-paper: #1b1d23;
+  --color-ink: #f4f1e8;
+  --color-muted: #9a9ca6;
+  --color-line: #32353e;
+  --color-pink: #ff4f9a;
+  --color-pink-soft: #3a1727;
+  --color-cobalt: #8ea2ff;
+  --color-cobalt-soft: #1e2547;
+  --color-ok: #5ee0a8;
+  --color-ok-soft: #12352a;
+  --color-warn: #ffb454;
+  --color-warn-soft: #3a2a10;
 }
 
 :root {
-  color-scheme: light;
+  color-scheme: dark;
+  /* Text on a solid ink or pink button. */
+  --on-solid: #111216;
 }
 
 html,
@@ -32,12 +39,16 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Anton has one weight, so stop bold utilities from faking a heavier one. */
 h1,
 h2,
-h3 {
+h3,
+.font-display {
   font-family: var(--font-display);
-  letter-spacing: -0.02em;
-  line-height: 1.05;
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+  line-height: 1.02;
 }
 
 :focus-visible {
@@ -45,15 +56,37 @@ h3 {
   outline-offset: 2px;
 }
 
+/* ---------- Flyer: coloured paper with black ink ---------- */
+
+/*
+ * Anything inside a flyer is printed in black, so the colour tokens are re-pointed here
+ * and the usual utilities (text-muted, bg-pink-soft, .link, .btn) keep working on it.
+ */
+.flyer {
+  background: var(--flyer, #ff4f9a);
+  color: #111216;
+  --color-ink: #111216;
+  --color-muted: rgb(17 18 22 / 0.74);
+  --color-line: rgb(17 18 22 / 0.45);
+  --color-pink: #111216;
+  --color-cobalt: #111216;
+  --color-ok: #111216;
+  --color-warn: #111216;
+  --color-pink-soft: rgb(17 18 22 / 0.12);
+  --color-cobalt-soft: rgb(17 18 22 / 0.12);
+  --color-ok-soft: rgb(17 18 22 / 0.12);
+  --color-warn-soft: rgb(17 18 22 / 0.12);
+  --on-solid: #ffffff;
+}
+
 /* ---------- The ticket stub: the one memorable element ---------- */
 
 .stub {
   --notch: 11px;
-  --stub-w: 7.5rem;
+  --stub-w: 8rem;
   position: relative;
   display: grid;
   grid-template-columns: 1fr var(--stub-w);
-  background: var(--color-paper);
   border-radius: 14px;
   /* Two semicircle notches where the perforation meets the edges. */
   -webkit-mask:
@@ -62,6 +95,12 @@ h3 {
   mask:
     radial-gradient(circle at calc(100% - var(--stub-w)) 0, transparent var(--notch), #000 calc(var(--notch) + 0.5px)) top / 100% 51% no-repeat,
     radial-gradient(circle at calc(100% - var(--stub-w)) 100%, transparent var(--notch), #000 calc(var(--notch) + 0.5px)) bottom / 100% 51% no-repeat;
+}
+
+.stub-large {
+  --notch: 14px;
+  --stub-w: 11rem;
+  border-radius: 18px;
 }
 
 .stub-tear {
@@ -73,34 +112,69 @@ h3 {
   transition: transform 160ms ease;
 }
 .stub-hover:hover {
-  transform: translateY(-2px);
+  transform: translateY(-3px) rotate(0deg);
 }
 
-@media (max-width: 520px) {
+/* A wall of flyposters: nothing hangs quite straight. */
+.flyers > :nth-child(odd) .stub {
+  transform: rotate(-0.5deg);
+}
+.flyers > :nth-child(even) .stub {
+  transform: rotate(0.4deg);
+}
+.flyers > * .stub-hover:hover {
+  transform: translateY(-3px) rotate(0deg);
+}
+
+@media (max-width: 640px) {
   .stub {
-    --stub-w: 5.5rem;
+    --stub-w: 6.25rem;
+  }
+  .stub-large {
+    --stub-w: 6.75rem;
+  }
+  /* "Still going?" is wider than a phone's stub, so let it wrap. */
+  .stub .stamp {
+    font-size: 0.65rem;
+    white-space: normal;
+    line-height: 1.15;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .stub-hover,
-  .stub-hover:hover {
+  .stub-hover {
     transition: none;
-    transform: none;
   }
 }
 
 /* Stage stamp: reads like an inked rubber stamp on the stub. */
 .stamp {
   display: inline-block;
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 0.78rem;
-  padding: 0.15rem 0.45rem;
+  font-weight: 800;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 0.12rem 0.4rem;
   border: 2px solid currentColor;
-  border-radius: 6px;
-  transform: rotate(-4deg);
+  border-radius: 5px;
+  transform: rotate(-5deg);
   white-space: nowrap;
+}
+
+/* Outlined label printed on a flyer. */
+.chip {
+  border: 1.5px solid currentColor;
+  border-radius: 999px;
+  padding: 0.1rem 0.55rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.kicker {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
 }
 
 .btn {
@@ -110,10 +184,12 @@ h3 {
   gap: 0.4rem;
   border-radius: 999px;
   padding: 0.5rem 1rem;
-  font-weight: 600;
+  font-weight: 700;
   font-size: 0.9rem;
   line-height: 1.2;
-  transition: background-color 120ms ease;
+  transition:
+    background-color 120ms ease,
+    filter 120ms ease;
   cursor: pointer;
 }
 .btn:disabled {
@@ -122,17 +198,17 @@ h3 {
 }
 .btn-primary {
   background: var(--color-ink);
-  color: white;
+  color: var(--on-solid);
 }
 .btn-primary:hover {
-  background: #2c313b;
+  filter: brightness(0.88);
 }
 .btn-pink {
   background: var(--color-pink);
-  color: white;
+  color: var(--on-solid);
 }
 .btn-pink:hover {
-  background: #b81d5e;
+  filter: brightness(1.1);
 }
 .btn-ghost {
   background: transparent;
@@ -140,7 +216,7 @@ h3 {
   box-shadow: inset 0 0 0 1.5px var(--color-line);
 }
 .btn-ghost:hover {
-  background: white;
+  background: color-mix(in srgb, var(--color-ink) 10%, transparent);
 }
 .btn-small {
   padding: 0.3rem 0.7rem;
@@ -151,9 +227,13 @@ h3 {
   width: 100%;
   border-radius: 10px;
   border: 1.5px solid var(--color-line);
-  background: white;
+  background: var(--color-concrete);
+  color: var(--color-ink);
   padding: 0.5rem 0.7rem;
   font-size: 0.95rem;
+}
+.field::placeholder {
+  color: var(--color-muted);
 }
 .field:focus {
   border-color: var(--color-cobalt);
@@ -164,6 +244,9 @@ h3 {
   background: var(--color-paper);
   border-radius: 14px;
   padding: 1.25rem;
+}
+.panel.flyer {
+  background: var(--flyer, #ff4f9a);
 }
 
 .link {

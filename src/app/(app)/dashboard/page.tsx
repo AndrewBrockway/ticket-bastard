@@ -60,46 +60,61 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
     ? lastScanAt.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/London" })
     : null;
 
-  return (
-    <main className="space-y-8">
-      <section className="panel space-y-6">
-        {notice && (
-          <p role="status" className={`rounded-xl px-4 py-3 ${notice.ok ? "bg-concrete" : "bg-warn-soft text-warn"}`}>
-            {notice.text}
-          </p>
-        )}
-        {(hasGmail || hasOutlook) && <ScanButton lastScan={lastScan} firstRun={!lastScanAt} sources={sources} />}
-        {forwardTo && <ForwardingAddress address={forwardTo} primary={!hasGmail && !hasOutlook} />}
-        {microsoftEnabled() && <OutlookConnection mailbox={hasOutlook ? (user.microsoftEmail ?? "your mailbox") : null} />}
-        {!hasGmail && !hasOutlook && !forwardTo && (
-          <p className="text-muted">
-            Add gigs with <Link href="/bookings/new" className="underline">Add a gig</Link>, or{" "}
-            <a href="/api/auth/google" className="underline">connect Gmail</a> to find them automatically.
-          </p>
-        )}
-      </section>
+  const [next, ...later] = upcoming;
+  // Mail setup leads only while it is the main thing to do; once gigs are in, it sits under Money.
+  const mailFirst = views.length === 0 || Boolean(notice) || ((hasGmail || hasOutlook) && !lastScanAt);
+  const mail = (
+    <section className="panel space-y-6" aria-label="Your mail">
+      {notice && (
+        <p role="status" className={`rounded-xl px-4 py-3 ${notice.ok ? "bg-concrete" : "bg-warn-soft text-warn"}`}>
+          {notice.text}
+        </p>
+      )}
+      {(hasGmail || hasOutlook) && <ScanButton lastScan={lastScan} firstRun={!lastScanAt} sources={sources} />}
+      {forwardTo && <ForwardingAddress address={forwardTo} primary={!hasGmail && !hasOutlook} />}
+      {microsoftEnabled() && <OutlookConnection mailbox={hasOutlook ? (user.microsoftEmail ?? "your mailbox") : null} />}
+      {!hasGmail && !hasOutlook && !forwardTo && (
+        <p className="text-muted">
+          Add gigs with <Link href="/bookings/new" className="underline">Add a gig</Link>, or{" "}
+          <a href="/api/auth/google" className="underline">connect Gmail</a> to find them automatically.
+        </p>
+      )}
+    </section>
+  );
 
-      <div className="grid gap-8 lg:grid-cols-[1fr_20rem]">
+  return (
+    <main className="space-y-10">
+      {mailFirst && mail}
+
+      {next && (
+        <section aria-label="Next gig">
+          <EventStub v={next} large linked kicker={`Next up. ${when(next.days)}`} />
+        </section>
+      )}
+
+      <div className="grid gap-10 lg:grid-cols-[1fr_20rem]">
         <section aria-labelledby="upcoming">
-          <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-            <h1 id="upcoming" className="text-4xl font-extrabold">
+          <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+            <h1 id="upcoming" className="text-5xl sm:text-6xl">
               Coming up
             </h1>
             <Link href="/bookings/new" className="btn btn-ghost btn-small">
               Add a gig
             </Link>
           </div>
-          {upcoming.length ? (
-            <div className="space-y-4">
-              {upcoming.map((v) => (
+          {later.length ? (
+            <div className="flyers space-y-4">
+              {later.map((v) => (
                 <EventStub key={v.booking.id} v={v} />
               ))}
             </div>
+          ) : next ? (
+            <p className="text-muted">Nothing else booked yet.</p>
           ) : (
             <div className="panel">
               <p className="text-lg font-semibold">No gigs yet.</p>
               <p className="mt-1 text-muted">
-                Check Gmail above and your bookings appear here. Bookings your circle shares with you turn up too.
+                Check your mail above and your bookings appear here. Bookings your circle shares with you turn up too.
               </p>
             </div>
           )}
@@ -110,7 +125,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
               <ul className="mt-3 divide-y divide-line rounded-xl bg-paper">
                 {past.map((v) => (
                   <li key={v.booking.id}>
-                    <Link href={`/bookings/${v.booking.id}`} className="flex justify-between gap-4 px-4 py-3 hover:bg-white">
+                    <Link href={`/bookings/${v.booking.id}`} className="flex justify-between gap-4 px-4 py-3 hover:bg-line">
                       <span className="font-semibold">{v.event.title}</span>
                       <span className="shrink-0 text-sm text-muted">{formatEventDate(v.event.eventDate)}</span>
                     </Link>
@@ -130,9 +145,12 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
               <ul className="mt-3 space-y-3">
                 {todos.map((t, i) => (
                   <li key={i}>
-                    <Link href={`/bookings/${t.bookingId}`} className="group block">
-                      <span className={`block font-semibold group-hover:underline ${t.tone === "act" ? "" : "text-muted"}`}>{t.text}</span>
-                      <span className="text-sm text-muted">{t.title}</span>
+                    <Link href={`/bookings/${t.bookingId}`} className="group flex gap-3">
+                      <span aria-hidden className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${t.tone === "act" ? "bg-pink" : "bg-line"}`} />
+                      <span>
+                        <span className={`block font-semibold group-hover:underline ${t.tone === "act" ? "" : "text-muted"}`}>{t.text}</span>
+                        <span className="text-sm text-muted">{t.title}</span>
+                      </span>
                     </Link>
                   </li>
                 ))}
@@ -184,8 +202,15 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
               </ul>
             </section>
           )}
+
+          {!mailFirst && mail}
         </aside>
       </div>
     </main>
   );
+}
+
+/** "Tonight", "Tomorrow" or "In 5 days". */
+function when(days: number) {
+  return days <= 0 ? "Tonight" : days === 1 ? "Tomorrow" : `In ${days} days`;
 }

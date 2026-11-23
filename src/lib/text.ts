@@ -123,3 +123,13 @@ export function formatEventDate(iso: string) {
     timeZone: "Europe/London",
   });
 }
+
+/** Flyer paper colours. Each takes black ink, and a gig's colour is set inline as `--flyer` (see `.flyer` in globals.css). */
+export const FLYER_COLOURS = ["#ff4f9a", "#f6e04a", "#8ea2ff", "#ff8a4c", "#5ee0a8", "#c9a2ff"] as const;
+
+/** The flyer colour for a gig, picked from its title so the same gig is the same colour everywhere. */
+export function flyerColour(title: string): string {
+  let h = 0;
+  for (const ch of norm(title) || title) h = (h * 31 + ch.codePointAt(0)!) >>> 0;
+  return FLYER_COLOURS[h % FLYER_COLOURS.length];
+}

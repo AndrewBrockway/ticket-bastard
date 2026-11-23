@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import type { CSSProperties } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { currentUserId } from "@/lib/session";
 import { gigPage } from "@/lib/catalogue";
-import { daysUntil, formatEventDate } from "@/lib/text";
+import { daysUntil, flyerColour, formatEventDate } from "@/lib/text";
 import { ActionForm, Submit } from "@/components/action-form";
 import { fans } from "@/components/gig-list";
 import { toggleAttendance } from "@/app/actions";
@@ -24,12 +25,12 @@ export default async function GigPage({ params }: PageProps<"/gigs/[id]">) {
 
   return (
     <main className="space-y-6">
-      <section className="panel">
-        <p className="text-sm font-semibold text-muted">
+      <section className="panel flyer sm:p-8" style={{ "--flyer": flyerColour(gig.title) } as CSSProperties}>
+        <p className="kicker">
           {formatEventDate(gig.eventDate)}
           {gig.doorsTime ? `. Doors ${gig.doorsTime}` : ""}
         </p>
-        <h1 className="mt-1 text-4xl font-extrabold break-words sm:text-5xl">{gig.title}</h1>
+        <h1 className="mt-1 text-5xl break-words sm:text-7xl">{gig.title}</h1>
         <p className="mt-2 text-lg">
           {gig.venue ? (
             <Link href={`/venues/${gig.venue.id}`} className="link">

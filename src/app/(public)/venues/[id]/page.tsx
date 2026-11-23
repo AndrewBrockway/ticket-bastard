@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import type { CSSProperties } from "react";
+import { flyerColour } from "@/lib/text";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { venuePage } from "@/lib/catalogue";
@@ -22,9 +24,9 @@ export default async function VenuePage({ params }: PageProps<"/venues/[id]">) {
 
   return (
     <main className="space-y-6">
-      <section className="panel">
-        <p className="text-sm font-semibold text-muted">Venue {venue.verified && <VerifiedBadge />}</p>
-        <h1 className="mt-1 text-4xl font-extrabold break-words sm:text-5xl">{venue.name}</h1>
+      <section className="panel flyer sm:p-8" style={{ "--flyer": flyerColour(venue.name) } as CSSProperties}>
+        <p className="kicker">Venue {venue.verified && <VerifiedBadge />}</p>
+        <h1 className="mt-1 text-5xl break-words sm:text-7xl">{venue.name}</h1>
         <p className="mt-2 text-lg text-muted">
           {[venue.city, venue.postcode, venue.verified && venue.capacity ? `Capacity ${venue.capacity.toLocaleString("en-GB")}` : null].filter(Boolean).join(", ")}
         </p>
