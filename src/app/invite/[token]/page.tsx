@@ -2,6 +2,7 @@ import { currentUser } from "@/lib/session";
 import { inviteInfo } from "@/lib/circle";
 import { joinCircle } from "@/app/actions";
 import { EmailSignIn } from "@/components/email-signin";
+import { Wordmark } from "@/components/wordmark";
 
 export default async function InvitePage({ params, searchParams }: PageProps<"/invite/[token]">) {
   const { token } = await params;
@@ -11,7 +12,9 @@ export default async function InvitePage({ params, searchParams }: PageProps<"/i
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center px-5 py-10">
-      <p className="font-display text-xl font-extrabold">Ticket Bastard</p>
+      <p>
+        <Wordmark />
+      </p>
       {!info || error ? (
         <>
           <h1 className="mt-6 text-4xl font-extrabold">This invite has expired.</h1>

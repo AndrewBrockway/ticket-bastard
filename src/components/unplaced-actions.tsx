@@ -10,7 +10,7 @@ export function UnplacedActions({ messageId, bookings }: { messageId: string; bo
   return (
     <details className="mt-2">
       <summary className="cursor-pointer text-sm font-semibold text-cobalt">Fix this</summary>
-      <div className="mt-2 space-y-3 rounded-xl bg-white p-3 ring-1 ring-line">
+      <div className="mt-2 space-y-3 rounded-xl bg-concrete p-3 ring-1 ring-line">
         {bookings.length > 0 && (
           <ActionForm action={attachEmail} className="space-y-2">
             <input type="hidden" name="messageId" value={messageId} />

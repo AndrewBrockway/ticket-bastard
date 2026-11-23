@@ -1,6 +1,9 @@
+import type { CSSProperties } from "react";
 import { redirect } from "next/navigation";
 import { currentUserId } from "@/lib/session";
 import { EmailSignIn } from "@/components/email-signin";
+import { Wordmark } from "@/components/wordmark";
+import { FLYER_COLOURS } from "@/lib/text";
 
 const ERRORS: Record<string, string> = {
   state: "Sign-in timed out. Try again.",
@@ -20,7 +23,9 @@ export default async function Home({ searchParams }: PageProps<"/">) {
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-5xl flex-col px-5 py-8 sm:px-8">
-      <header className="font-display text-xl font-extrabold">Ticket Bastard</header>
+      <header>
+        <Wordmark className="text-3xl" />
+      </header>
 
       <section className="flex flex-1 flex-col justify-center py-16">
         <h1 className="max-w-3xl text-5xl font-extrabold sm:text-7xl">Who bought the tickets, who&apos;s going, and who still owes.</h1>
@@ -55,9 +60,9 @@ export default async function Home({ searchParams }: PageProps<"/">) {
           ["It finds the tickets", "Receipts from Ticketmaster, See Tickets, Gigantic, DICE, venue box offices and more, read as they land."],
           ["It keeps score", "Assign seats to friends and it works out who owes whom, across every gig, with one running balance."],
           ["It gets you there", "Calendar invites, a still-going check two weeks out, directions, parking and the weather on the night."],
-        ].map(([t, d]) => (
-          <div key={t} className="panel">
-            <h2 className="text-xl font-bold">{t}</h2>
+        ].map(([t, d], i) => (
+          <div key={t} className="panel flyer" style={{ "--flyer": FLYER_COLOURS[i + 1] } as CSSProperties}>
+            <h2 className="text-2xl">{t}</h2>
             <p className="mt-2 text-muted">{d}</p>
           </div>
         ))}

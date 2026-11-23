@@ -406,7 +406,7 @@ function GoingToggle({ ticketId, status }: { ticketId: string; status: string })
           key={value}
           name="status"
           value={value}
-          className={`px-2.5 py-1 text-xs font-semibold ${status === value ? (value === "not_going" ? "bg-pink text-white" : "bg-ink text-white") : "bg-white text-muted hover:text-ink"}`}
+          className={`px-2.5 py-1 text-xs font-semibold ${status === value ? (value === "not_going" ? "bg-pink text-concrete" : "bg-ink text-concrete") : "text-muted hover:text-ink"}`}
         >
           {label}
         </Submit>
@@ -421,7 +421,7 @@ function TicketMenu({ ticketId, status }: { ticketId: string; status: string }) 
       <summary className="btn btn-ghost btn-small list-none" aria-label="More for this ticket">
         More
       </summary>
-      <div className="absolute right-0 z-10 mt-1 w-60 space-y-3 rounded-xl bg-white p-3 shadow-lg ring-1 ring-line">
+      <div className="absolute right-0 z-10 mt-1 w-60 space-y-3 rounded-xl bg-concrete p-3 shadow-lg ring-1 ring-line">
         {status !== "spare" && (
           <ActionForm action={setTicketStatus} feedback={false}>
             <input type="hidden" name="ticketId" value={ticketId} />

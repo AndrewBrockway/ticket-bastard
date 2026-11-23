@@ -66,7 +66,7 @@ export default async function ScanLogPage({ searchParams }: PageProps<"/scan-log
             key={k}
             href={k === "all" ? "/scan-log" : `/scan-log?show=${k}`}
             aria-current={k === key ? "page" : undefined}
-            className={`rounded-full px-3 py-1 text-sm font-semibold ${k === key ? "bg-ink text-white" : "bg-paper text-muted hover:text-ink"}`}
+            className={`rounded-full px-3 py-1 text-sm font-semibold ${k === key ? "bg-ink text-concrete" : "bg-paper text-muted hover:text-ink"}`}
           >
             {GROUPS[k].label}
           </Link>
