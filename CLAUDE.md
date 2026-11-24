@@ -20,7 +20,7 @@ Working name. "GigTab" is under consideration, so keep brand strings in one plac
 - **Framework:** Next.js 16 (App Router, server actions), React 19, TypeScript, Tailwind 4. This Next.js has breaking changes from older versions: check `node_modules/next/dist/docs/` before writing Next-specific code (see AGENTS.md)
 - **Package manager:** npm (`package-lock.json`)
 - **Database:** Postgres via Drizzle ORM (`src/db/schema.ts`). Supabase Postgres in production; an embedded PGlite database in `./.data` locally when `DATABASE_URL` is empty
-- **Auth:** the app's own sessions (signed with `jose` using `APP_SECRET`), not Supabase Auth. Google OAuth (`gmail.readonly`, `calendar.events`), with Google tokens encrypted at rest (AES-GCM, `src/lib/crypto.ts`). Email sign-in links for non-Gmail users. Microsoft is a mail connection only (`Mail.Read`), never a way to sign in
+- **Auth:** the app's own sessions (signed with `jose` using `APP_SECRET`), not Supabase Auth. Signing in is separate from connecting a mailbox. Sign in with Google (name and email only, no tokens kept) or an email link; accounts are matched by email address. Gmail (`gmail.readonly`, `calendar.events`) and Microsoft (`Mail.Read`) are mail connections made from the dashboard afterwards, with tokens encrypted at rest (AES-GCM, `src/lib/crypto.ts`). Microsoft is never a way to sign in
 - **Ticket extraction:** Claude via `@anthropic-ai/sdk` (Haiku by default, `ANTHROPIC_MODEL` to override), forced tool call with a strict schema (`src/lib/extract.ts`)
 - **Transactional and inbound email:** Postmark. Users without Gmail forward ticket emails to a personal TB address
 - **Repo:** github.com/AndrewBrockway/ticket-bastard

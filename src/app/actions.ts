@@ -259,8 +259,8 @@ export async function sendInvites(form: FormData): Promise<ActionResult> {
       return {
         ok: false,
         message: user.googleRefreshTokenEnc
-          ? "Reconnect Google to use your calendar."
-          : "Calendar invites need a Google account for now. Sign in with Google to turn them on.",
+          ? "Reconnect Gmail from your dashboard to use your calendar."
+          : "Calendar invites need Google Calendar for now. Connect Gmail from your dashboard to turn them on.",
       };
     }
     return { ok: false, message: e instanceof Error ? e.message : "Calendar update failed" };
@@ -329,7 +329,7 @@ export async function reReadEmail(form: FormData): Promise<ActionResult> {
   if (!/^[0-9a-f]{8,32}$/i.test(id)) return { ok: false, message: "That email reference isn't valid." };
   const { processMessage } = await import("@/lib/capture");
   const r = await processMessage(user.id, id, new Date(), true);
-  if (r.outcome === "reauth") return { ok: false, message: "Reconnect Google to read Gmail." };
+  if (r.outcome === "reauth") return { ok: false, message: "Reconnect Gmail from your dashboard to read that email." };
   refresh(r.bookingId);
   revalidatePath("/scan-log");
   return { ok: r.outcome !== "error", message: `${OUTCOME_TEXT[r.outcome] ?? r.outcome}${r.detail ? ` ${r.detail}` : ""}` };
@@ -355,7 +355,7 @@ export async function attachEmail(form: FormData): Promise<ActionResult> {
   if (!(await ownLoggedEmail(user.id, messageId))) return { ok: false, message: "That email isn't in your scan log." };
   const { attachEmailToBooking } = await import("@/lib/capture");
   const r = await attachEmailToBooking(user.id, messageId, bookingId);
-  if (r.outcome === "reauth") return { ok: false, message: "Reconnect Google to read Gmail." };
+  if (r.outcome === "reauth") return { ok: false, message: "Reconnect Gmail from your dashboard to read that email." };
   refresh(bookingId);
   revalidatePath("/scan-log");
   return { ok: r.outcome !== "error", message: r.outcome === "error" ? r.detail : `Done. ${OUTCOME_TEXT[r.outcome] ?? ""} ${r.detail ?? ""}`.trim() };
@@ -388,7 +388,7 @@ export async function addManualBooking(form: FormData): Promise<ActionResult> {
     try {
       source = await getMessage(user.id, messageId);
     } catch {
-      return { ok: false, message: "Couldn't fetch that email. If it came from Gmail, reconnect Google and try again." };
+      return { ok: false, message: "Couldn't fetch that email. If it came from Gmail, reconnect Gmail from your dashboard and try again." };
     }
   }
 
@@ -489,6 +489,17 @@ export async function saveProfile(form: FormData): Promise<ActionResult> {
   revalidatePath("/claims");
   revalidatePath(pagePath(kind, id));
   return r;
+}
+
+/* ---------- Gmail ---------- */
+
+/** Forgets the user's Gmail connection. Bookings already found stay; nothing more is read from that mailbox. */
+export async function disconnectGmail(): Promise<ActionResult> {
+  const user = await requireUser();
+  const { disconnectGoogle } = await import("@/lib/google");
+  await disconnectGoogle(user.id);
+  revalidatePath("/dashboard");
+  return { ok: true, message: "Gmail disconnected. We've deleted our access to it." };
 }
 
 /* ---------- Outlook ---------- */

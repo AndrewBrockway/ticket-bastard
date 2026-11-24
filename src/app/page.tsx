@@ -8,11 +8,11 @@ import { FLYER_COLOURS } from "@/lib/text";
 const ERRORS: Record<string, string> = {
   state: "Sign-in timed out. Try again.",
   access_denied: "You cancelled the Google sign-in.",
-  gmail_scope: "Ticket Bastard needs read access to Gmail to find your tickets. Tick the Gmail box when Google asks.",
+  unverified: "Google hasn't verified that email address. Sign in with an email link instead.",
   email: "That doesn't look like an email address.",
   too_many: "Too many sign-in links for that address. Wait an hour and try again.",
   send: "Couldn't send the sign-in link. Try again in a minute.",
-  signin_first: "Sign in first, then connect Outlook from your dashboard.",
+  signin_first: "Sign in first, then connect your mailbox from your dashboard.",
   link: "That sign-in link has expired or was already used. Request a new one.",
 };
 
@@ -30,7 +30,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
       <section className="flex flex-1 flex-col justify-center py-16">
         <h1 className="max-w-3xl text-5xl font-extrabold sm:text-7xl">Who bought the tickets, who&apos;s going, and who still owes.</h1>
         <p className="mt-6 max-w-xl text-lg text-muted">
-          Connect Gmail and every gig you&apos;ve booked turns up in one place, from whichever site you bought it. Assign tickets to
+          Connect your mailbox and every gig you&apos;ve booked turns up in one place, from whichever site you bought it. Assign tickets to
           friends, see who&apos;s paid, get everyone a calendar invite, and sell the spares while there&apos;s still time.
         </p>
         {typeof error === "string" && (
@@ -40,7 +40,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
         )}
         <div className="mt-8 flex flex-wrap items-center gap-4">
           <a href="/api/auth/google" className="btn btn-pink px-6 py-3 text-base">
-            Sign in with Google
+            Continue with Google
           </a>
           {devLogin && (
             <a href="/api/auth/dev?email=andy@example.com&name=Andy%20Brockway" className="btn btn-ghost">
@@ -50,8 +50,8 @@ export default async function Home({ searchParams }: PageProps<"/">) {
         </div>
         <EmailSignIn sent={typeof sent === "string" ? sent : undefined} />
         <p className="mt-4 max-w-xl text-sm text-muted">
-          With Google: read-only Gmail access. We look at ticket emails only and never send mail from your account. Calendar access is
-          used to add gigs and invite the people going. With email: you forward your ticket emails to your own Ticket Bastard address.
+          Signing in shares only your name and email address. Once you&apos;re in, you choose how your tickets get here: connect Gmail
+          or Outlook (read-only, ticket emails only), or forward ticket emails to your own Ticket Bastard address.
         </p>
       </section>
 

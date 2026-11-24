@@ -1,4 +1,4 @@
-/** "No Gmail? Sign in by email" form, used on the home and invite pages. Posts to /api/auth/email. */
+/** "Sign in by email link" form, used on the home and invite pages. Posts to /api/auth/email. */
 export function EmailSignIn({ next, sent }: { next?: string; sent?: string }) {
   if (sent) {
     return (
@@ -11,7 +11,7 @@ export function EmailSignIn({ next, sent }: { next?: string; sent?: string }) {
     <form action="/api/auth/email" method="post" className="mt-6 flex max-w-xl flex-wrap items-end gap-3">
       {next && <input type="hidden" name="next" value={next} />}
       <label className="min-w-0 flex-1">
-        <span className="block text-sm text-muted">No Gmail? Sign in with any email address</span>
+        <span className="block text-sm text-muted">Or sign in with any email address</span>
         <input name="email" type="email" required autoComplete="email" placeholder="you@icloud.com" className="field mt-1 w-full" />
       </label>
       <button className="btn btn-ghost">Email me a link</button>

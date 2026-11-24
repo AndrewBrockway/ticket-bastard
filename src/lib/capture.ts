@@ -39,8 +39,7 @@ type Source = {
 
 function sourcesFor(user: User, db: Awaited<ReturnType<typeof getDb>>): Source[] {
   const sources: Source[] = [];
-  // Gmail is the default: without a Google connection it reports "reconnect", as it always has.
-  if (user.googleRefreshTokenEnc || !user.microsoftRefreshTokenEnc) {
+  if (user.googleRefreshTokenEnc) {
     sources.push({
       name: "gmail",
       lastScanAt: user.lastScanAt,

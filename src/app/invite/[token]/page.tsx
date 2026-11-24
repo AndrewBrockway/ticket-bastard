@@ -26,7 +26,7 @@ export default async function InvitePage({ params, searchParams }: PageProps<"/i
             {info.inviter.name?.split(" ")[0] ?? "A friend"} wants you in {info.circle.name}.
           </h1>
           <p className="mt-4 text-lg text-muted">
-            You&apos;ll see the gigs you&apos;re both going to, who&apos;s bought what, and who owes whom. Connect Gmail and your own bookings
+            You&apos;ll see the gigs you&apos;re both going to, who&apos;s bought what, and who owes whom. Connect your mailbox and your own bookings
             show up for them too.
           </p>
           <div className="mt-8">
@@ -37,7 +37,7 @@ export default async function InvitePage({ params, searchParams }: PageProps<"/i
               </form>
             ) : (
               <a href={`/api/auth/google?next=${encodeURIComponent(`/invite/${token}`)}`} className="btn btn-pink px-6 py-3 text-base">
-                Sign in with Google to join
+                Continue with Google to join
               </a>
             )}
             {!user && <EmailSignIn next={`/invite/${token}`} sent={typeof sent === "string" ? sent : undefined} />}

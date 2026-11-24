@@ -22,7 +22,7 @@ Changes such as postponements move the booking to the new date. A second email a
 
 - Next.js 16 (App Router, server actions), TypeScript, Tailwind 4
 - Postgres via Drizzle ORM. Supabase in production; an embedded PGlite database in `./.data` locally, so you can run it with no database at all
-- Google OAuth with `gmail.readonly` and `calendar.events`. Tokens are encrypted at rest with AES-GCM
+- Signing in and connecting a mailbox are separate steps. "Continue with Google" asks for name and email only and keeps no tokens; an email link works for any address. Once signed in, "Connect Gmail" on the dashboard asks for `gmail.readonly` and `calendar.events`. Both Google flows return to `/api/auth/callback`. Tokens are encrypted at rest with AES-GCM
 - Claude (Haiku by default) for classification and extraction, using a forced tool call with a strict schema, a confidence score and a list of guessed fields. Low confidence or missing dates flag the booking for a human check
 - Ticket files stay in the buyer's Gmail. The app stores a pointer and streams the file only to the buyer and people holding a ticket on that booking
 
@@ -126,7 +126,7 @@ Each scan reads up to 60 candidate emails (`SCAN_MAX_MESSAGES`), oldest first, f
 
 ### 4. Invite John
 
-Sign in, go to **Circle**, make an invite link and send it. He signs in with Google (he must be a test user), joins, and presses **Find my tickets in Gmail**.
+Sign in, go to **Circle**, make an invite link and send it. He signs in with Google or an email link, joins, presses **Connect Gmail** (he must be a test user for that), then **Find my tickets in Gmail**.
 
 ### 5. Email sign-in and forwarding (optional, for people without Gmail)
 
@@ -153,7 +153,7 @@ People on iCloud, Outlook or anything else can sign in with a one-time email lin
 How it behaves:
 - Sign-in links work once, expire after 15 minutes, and are limited to five an hour per address. The link opens a confirm page, so mail scanners that prefetch links can't use it up.
 - Forwarded mail is accepted from the account's own address (forwarded by hand) or from a known ticket seller (an automatic forwarding rule keeps the original sender). Anything else is dropped.
-- Email-only users can capture, allocate, settle and resell. Calendar invites still need Google.
+- Email-only users can capture, allocate, settle and resell. Calendar invites need a connected Gmail mailbox.
 - The same email address is the same account, whichever way someone signs in.
 - Forwarded email text is deleted once the email has been placed or dismissed. Emails waiting for a fix keep it for 30 days, then the daily cron clears it. Ticket files stay so people can still open them.
 

@@ -10,16 +10,22 @@ import { EventStub } from "@/components/event-stub";
 import { ScanButton } from "@/components/scan-button";
 import { ForwardingAddress } from "@/components/forwarding-address";
 import { forwardingAddress } from "@/lib/inbound";
+import { GmailConnection } from "@/components/gmail-connection";
 import { OutlookConnection } from "@/components/outlook-connection";
 import { microsoftEnabled } from "@/lib/microsoft";
 
 const NOTICES: Record<string, { ok: boolean; text: string }> = {
+  "connected=gmail": { ok: true, text: "Gmail connected. Press the button to find your tickets there." },
+  "error=gmail_denied": { ok: false, text: "You cancelled connecting Gmail." },
+  "error=gmail_scope": { ok: false, text: "Ticket Bastard needs read access to Gmail to find your tickets. Tick the Gmail box when Google asks." },
+  "error=gmail_failed": { ok: false, text: "Connecting Gmail didn't work. Try again." },
+  "error=gmail_off": { ok: false, text: "Connecting Gmail isn't set up on this server." },
   "connected=outlook": { ok: true, text: "Outlook connected. Press the button to find your tickets there." },
   "error=outlook_denied": { ok: false, text: "You cancelled connecting Outlook." },
   "error=outlook_scope": { ok: false, text: "Ticket Bastard needs read access to your mail to find tickets. Allow it when Microsoft asks." },
   "error=outlook_failed": { ok: false, text: "Connecting Outlook didn't work. Try again." },
   "error=outlook_off": { ok: false, text: "Connecting Outlook isn't switched on yet." },
-  "error=state": { ok: false, text: "That took too long. Try connecting Outlook again." },
+  "error=state": { ok: false, text: "That took too long. Try connecting your mailbox again." },
 };
 
 export default async function Dashboard({ searchParams }: PageProps<"/dashboard">) {
@@ -70,15 +76,21 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
           {notice.text}
         </p>
       )}
-      {(hasGmail || hasOutlook) && <ScanButton lastScan={lastScan} firstRun={!lastScanAt} sources={sources} />}
-      {forwardTo && <ForwardingAddress address={forwardTo} primary={!hasGmail && !hasOutlook} />}
-      {microsoftEnabled() && <OutlookConnection mailbox={hasOutlook ? (user.microsoftEmail ?? "your mailbox") : null} />}
-      {!hasGmail && !hasOutlook && !forwardTo && (
-        <p className="text-muted">
-          Add gigs with <Link href="/bookings/new" className="underline">Add a gig</Link>, or{" "}
-          <a href="/api/auth/google" className="underline">connect Gmail</a> to find them automatically.
-        </p>
+      {hasGmail || hasOutlook ? (
+        <ScanButton lastScan={lastScan} firstRun={!lastScanAt} sources={sources} />
+      ) : (
+        <div>
+          <h2 className="text-2xl font-extrabold">Where do your tickets land?</h2>
+          <p className="mt-1 text-muted">
+            Connect the inbox your ticket emails arrive in and we&apos;ll find your gigs. You can also{" "}
+            <Link href="/bookings/new" className="underline">add a gig</Link> by hand.
+          </p>
+        </div>
       )}
+      {/* Accounts connected before the mailbox address was recorded signed in with that Gmail address. */}
+      <GmailConnection mailbox={hasGmail ? (user.googleEmail ?? user.email) : null} lead={!hasGmail && !hasOutlook} />
+      {microsoftEnabled() && <OutlookConnection mailbox={hasOutlook ? (user.microsoftEmail ?? "your mailbox") : null} />}
+      {forwardTo && <ForwardingAddress address={forwardTo} />}
     </section>
   );
 
