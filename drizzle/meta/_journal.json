@@ -43,6 +43,13 @@
       "when": 1795425053310,
       "tag": "0005_microsoft_mail",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795515679438,
+      "tag": "0006_gmail_connection",
+      "breakpoints": true
     }
   ]
 }

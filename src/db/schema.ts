@@ -27,6 +27,8 @@ export const users = pgTable("users", {
   email: text("email").notNull().unique(),
   name: text("name"),
   image: text("image"),
+  /** Connected Gmail mailbox (read-only mail, calendar events). Separate from signing in with Google, which keeps no tokens. */
+  googleEmail: text("google_email"),
   googleRefreshTokenEnc: text("google_refresh_token_enc"),
   googleAccessTokenEnc: text("google_access_token_enc"),
   googleTokenExpiresAt: timestamp("google_token_expires_at", { withTimezone: true }),

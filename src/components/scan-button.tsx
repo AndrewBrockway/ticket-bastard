@@ -100,7 +100,7 @@ export function ScanButton({ lastScan, firstRun, sources = "Gmail" }: { lastScan
 }
 
 function describe(r: Summary) {
-  if (r.reauth) return "Google access has expired. Sign out and back in to reconnect Gmail.";
+  if (r.reauth) return "Gmail access has expired: press Reconnect below.";
   const parts = [
     r.newBookings && `${r.newBookings} new booking${r.newBookings > 1 ? "s" : ""}`,
     r.transfers && `${r.transfers} ticket transfer${r.transfers > 1 ? "s" : ""}`,

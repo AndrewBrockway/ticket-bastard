@@ -1206,5 +1206,76 @@ await test("expired Outlook access is reported without stopping the Gmail scan, 
   assert.ok(u.googleRefreshTokenEnc, "Google stays connected");
 });
 
+console.log("Google sign-in is separate from the Gmail connection");
+
+await test("signing in asks Google for identity only; connecting Gmail asks for mail and calendar", async () => {
+  process.env.GOOGLE_CLIENT_ID = "test-client";
+  const { signInUrl, connectUrl } = await import("../src/lib/google");
+  const signIn = new URL(signInUrl("s1")).searchParams;
+  assert.equal(signIn.get("scope"), "openid email profile");
+  assert.equal(signIn.get("access_type"), null, "no refresh token is asked for at sign-in");
+  const connect = new URL(connectUrl("s2")).searchParams;
+  assert.ok(connect.get("scope")!.includes("gmail.readonly"));
+  assert.ok(connect.get("scope")!.includes("calendar.events"));
+  assert.equal(connect.get("access_type"), "offline");
+  assert.equal(signIn.get("redirect_uri"), connect.get("redirect_uri"), "both flows share the one registered callback");
+});
+
+await test("an account with no mailbox scans nothing and isn't told to reconnect Gmail", async () => {
+  const { scanUser } = await import("../src/lib/capture");
+  const fresh = await upsertUser({ email: "fresh@example.com", name: "Fresh" });
+  assert.equal(fresh.googleRefreshTokenEnc, null);
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    throw new Error(`Unexpected fetch in test: ${String(input instanceof Request ? input.url : input)}`);
+  }) as typeof fetch;
+  try {
+    const summary = await scanUser(fresh.id);
+    assert.equal(summary.scanned, 0);
+    assert.ok(!summary.reauth && !summary.reauthOutlook);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+await test("connecting Gmail records the mailbox; disconnecting revokes access and forgets it, keeping the account", async () => {
+  const { storeTokens, disconnectGoogle } = await import("../src/lib/google");
+  // Signed in by email link with one address, connects a Gmail mailbox with another.
+  const mixed = await upsertUser({ email: "mixed@icloud.com", name: "Mixed" });
+  await storeTokens(mixed.id, { access_token: "at", expires_in: 3600, refresh_token: "rt-secret" }, "Mixed.Gigs@gmail.com");
+  const db = await getDb();
+  let [u] = await db.select().from(schema.users).where(eq(schema.users.id, mixed.id));
+  assert.equal(u.email, "mixed@icloud.com", "the sign-in address is untouched");
+  assert.equal(u.googleEmail, "mixed.gigs@gmail.com");
+
+  // A token refresh passes no mailbox and must leave it alone.
+  await storeTokens(mixed.id, { access_token: "at-2", expires_in: 3600 });
+  [u] = await db.select().from(schema.users).where(eq(schema.users.id, mixed.id));
+  assert.equal(u.googleEmail, "mixed.gigs@gmail.com");
+
+  const realFetch = globalThis.fetch;
+  const revoked: string[] = [];
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input instanceof Request ? input.url : input);
+    if (url === "https://oauth2.googleapis.com/revoke") {
+      revoked.push(String(init?.body));
+      return new Response("{}", { status: 200 });
+    }
+    throw new Error(`Unexpected fetch in test: ${url}`);
+  }) as typeof fetch;
+  try {
+    await disconnectGoogle(mixed.id);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+  assert.deepEqual(revoked, ["token=rt-secret"]);
+  [u] = await db.select().from(schema.users).where(eq(schema.users.id, mixed.id));
+  assert.equal(u.googleRefreshTokenEnc, null);
+  assert.equal(u.googleAccessTokenEnc, null);
+  assert.equal(u.googleEmail, null);
+  assert.equal(u.lastScanAt, null);
+  assert.equal(u.email, "mixed@icloud.com");
+});
+
 console.log(`\n${passed} passed`);
 process.exit(0);

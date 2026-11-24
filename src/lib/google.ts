@@ -4,36 +4,41 @@ import { getDb, schema } from "@/db";
 import { env } from "./env";
 import { encrypt, decrypt } from "./crypto";
 
-export const GOOGLE_SCOPES = [
-  "openid",
-  "email",
-  "profile",
-  "https://www.googleapis.com/auth/gmail.readonly",
-  "https://www.googleapis.com/auth/calendar.events",
-];
+/** Signing in asks for identity only. Mail and calendar access is a separate, optional step: see MAILBOX_SCOPES. */
+export const SIGNIN_SCOPES = ["openid", "email", "profile"];
+
+/** "Connect Gmail", from the dashboard. `email` tells us which mailbox was connected. */
+export const GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.readonly";
+export const MAILBOX_SCOPES = ["openid", "email", GMAIL_SCOPE, "https://www.googleapis.com/auth/calendar.events"];
 
 export class ReauthRequired extends Error {
-  constructor(msg = "Google access has expired. Sign in again to reconnect Gmail.") {
+  constructor(msg = "Gmail access has expired. Connect Gmail again from your dashboard.") {
     super(msg);
   }
 }
 
 export const redirectUri = () => `${env.appUrl()}/api/auth/callback`;
 
-export function authUrl(state: string) {
-  const p = new URLSearchParams({
+const authUrl = (params: Record<string, string>) =>
+  `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({
     client_id: env.googleClientId(),
     redirect_uri: redirectUri(),
     response_type: "code",
-    scope: GOOGLE_SCOPES.join(" "),
+    ...params,
+  })}`;
+
+/** "Continue with Google": name and email only, no tokens kept. */
+export const signInUrl = (state: string) => authUrl({ scope: SIGNIN_SCOPES.join(" "), prompt: "select_account", state });
+
+/** "Connect Gmail": read-only mail and calendar events for someone already signed in. */
+export const connectUrl = (state: string) =>
+  authUrl({
+    scope: MAILBOX_SCOPES.join(" "),
     access_type: "offline",
-    include_granted_scopes: "true",
     // consent forces Google to return a refresh token every time, which matters in Testing mode (7-day expiry).
     prompt: "consent",
     state,
   });
-  return `https://accounts.google.com/o/oauth2/v2/auth?${p}`;
-}
 
 type TokenResponse = {
   access_token: string;
@@ -73,10 +78,11 @@ export async function fetchProfile(accessToken: string) {
     cache: "no-store",
   });
   if (!res.ok) throw new Error("Could not read Google profile");
-  return (await res.json()) as { email: string; name?: string; picture?: string };
+  return (await res.json()) as { email: string; email_verified?: boolean; name?: string; picture?: string };
 }
 
-export async function storeTokens(userId: string, t: TokenResponse) {
+/** `mailbox` is the connected Gmail address, set when the connection is made and left alone on refresh. */
+export async function storeTokens(userId: string, t: TokenResponse, mailbox?: string) {
   const db = await getDb();
   await db
     .update(schema.users)
@@ -84,7 +90,33 @@ export async function storeTokens(userId: string, t: TokenResponse) {
       googleAccessTokenEnc: await encrypt(t.access_token),
       googleTokenExpiresAt: new Date(Date.now() + t.expires_in * 1000),
       ...(t.refresh_token ? { googleRefreshTokenEnc: await encrypt(t.refresh_token) } : {}),
+      ...(mailbox ? { googleEmail: mailbox.toLowerCase() } : {}),
     })
+    .where(eq(schema.users.id, userId));
+}
+
+/**
+ * Forgets the Gmail connection: asks Google to revoke our access, then drops the tokens, mailbox and watermark.
+ * Bookings already found stay, and the user can still sign in with Google afterwards.
+ */
+export async function disconnectGoogle(userId: string) {
+  const db = await getDb();
+  const [u] = await db.select().from(schema.users).where(eq(schema.users.id, userId));
+  if (u?.googleRefreshTokenEnc) {
+    try {
+      await fetch("https://oauth2.googleapis.com/revoke", {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ token: await decrypt(u.googleRefreshTokenEnc) }),
+        cache: "no-store",
+      });
+    } catch {
+      // Revoking is best effort: a dead token or a network blip mustn't stop us forgetting the connection.
+    }
+  }
+  await db
+    .update(schema.users)
+    .set({ googleEmail: null, googleAccessTokenEnc: null, googleRefreshTokenEnc: null, googleTokenExpiresAt: null, lastScanAt: null })
     .where(eq(schema.users.id, userId));
 }
 
