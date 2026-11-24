@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { and, eq, inArray, or } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { daysUntil, stageFor, type Stage } from "./text";
@@ -151,29 +152,34 @@ export async function myPeople(userId: string) {
     .orderBy(people.name);
 }
 
-/** Things that need doing, in lifecycle order. */
-export type Todo = { bookingId: string; title: string; text: string; tone: "act" | "info" };
+/** The same list, read once per request however many components ask (the layout's badge, the page itself). */
+export const visibleBookingsOnce = cache((userId: string) => visibleBookings(userId));
+
+export type TodoKind = "review" | "assign" | "confirm" | "sell" | "unpaid" | "journey" | "postponed";
+
+/** Things that need doing, in lifecycle order. `act` needs the user; `info` is a reminder. */
+export type Todo = { bookingId: string; title: string; kind: TodoKind; text: string; tone: "act" | "info" };
 
 export function todosFor(views: BookingView[]): Todo[] {
   const out: Todo[] = [];
   for (const v of views) {
     if (v.stage === "done" || v.booking.status === "cancelled") continue;
     const t = v.event.title;
-    if (v.isOwner && v.booking.needsReview) out.push({ bookingId: v.booking.id, title: t, text: "Check the details we read from the email", tone: "act" });
+    if (v.isOwner && v.booking.needsReview) out.push({ bookingId: v.booking.id, title: t, kind: "review", text: "Check the details we read from the email", tone: "act" });
     const unallocated = v.tickets.filter((x) => !x.allocation && x.status === "held").length;
-    if (v.isOwner && unallocated) out.push({ bookingId: v.booking.id, title: t, text: `${unallocated} ticket${unallocated > 1 ? "s" : ""} not assigned to anyone`, tone: "act" });
+    if (v.isOwner && unallocated) out.push({ bookingId: v.booking.id, title: t, kind: "assign", text: `${unallocated} ticket${unallocated > 1 ? "s" : ""} not assigned to anyone`, tone: "act" });
     if (v.stage === "decide") {
       const undecided = v.tickets.filter((x) => x.allocation?.status === "undecided").length;
-      if (undecided) out.push({ bookingId: v.booking.id, title: t, text: `${undecided} still to confirm they're going`, tone: "act" });
+      if (undecided) out.push({ bookingId: v.booking.id, title: t, kind: "confirm", text: `${undecided} still to confirm they're going`, tone: "act" });
       const spare = v.tickets.filter((x) => x.status === "spare").length;
-      if (spare) out.push({ bookingId: v.booking.id, title: t, text: `${spare} spare, two weeks to sell`, tone: "act" });
+      if (spare) out.push({ bookingId: v.booking.id, title: t, kind: "sell", text: `${spare} spare, two weeks to sell`, tone: "act" });
     }
     if (v.stage === "prepare" || v.stage === "today") {
       const owing = v.tickets.filter((x) => x.ledger && !x.ledger.paidAt);
-      if (v.isOwner && owing.length) out.push({ bookingId: v.booking.id, title: t, text: `${owing.length} unpaid before the night`, tone: "act" });
-      out.push({ bookingId: v.booking.id, title: t, text: v.stage === "today" ? "Tonight: tickets and directions" : "Plan the journey and check the weather", tone: "info" });
+      if (v.isOwner && owing.length) out.push({ bookingId: v.booking.id, title: t, kind: "unpaid", text: `${owing.length} unpaid before the night`, tone: "act" });
+      out.push({ bookingId: v.booking.id, title: t, kind: "journey", text: v.stage === "today" ? "Tonight: tickets and directions" : "Plan the journey and check the weather", tone: "info" });
     }
-    if (v.isOwner && v.booking.status === "postponed") out.push({ bookingId: v.booking.id, title: t, text: `Postponed: ${v.booking.statusNote ?? "check for a new date"}`, tone: "act" });
+    if (v.isOwner && v.booking.status === "postponed") out.push({ bookingId: v.booking.id, title: t, kind: "postponed", text: `Postponed: ${v.booking.statusNote ?? "check for a new date"}`, tone: "act" });
   }
   return out;
 }

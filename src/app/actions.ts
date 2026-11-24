@@ -41,6 +41,7 @@ async function ticketContext(ticketId: string) {
 
 function refresh(bookingId?: string) {
   revalidatePath("/dashboard");
+  revalidatePath("/todo");
   revalidatePath("/money");
   revalidatePath("/circle");
   if (bookingId) revalidatePath(`/bookings/${bookingId}`);
@@ -368,6 +369,7 @@ export async function dismissEmail(form: FormData): Promise<ActionResult> {
   const { recordOutcome } = await import("@/lib/capture");
   await recordOutcome(user.id, messageId, { outcome: "dismissed", detail: "Dismissed by you" });
   revalidatePath("/dashboard");
+  revalidatePath("/todo");
   revalidatePath("/scan-log");
   return { ok: true, message: "Dismissed." };
 }

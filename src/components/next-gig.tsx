@@ -59,7 +59,7 @@ export function NextGig({ v, toSort }: { v: BookingView; toSort: number }) {
           </Link>
         )}
         {toSort > 0 && (
-          <Link href={href} className="btn btn-ghost">
+          <Link href={`/todo#gig-${v.booking.id}`} className="btn btn-ghost">
             {toSort} to sort
           </Link>
         )}

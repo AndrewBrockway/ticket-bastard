@@ -2,9 +2,11 @@ import Link from "next/link";
 import { requireUser } from "@/lib/session";
 import { Nav } from "@/components/nav";
 import { Wordmark } from "@/components/wordmark";
+import { todoFor } from "@/lib/todo";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
+  const { count } = await todoFor(user.id);
   const initials = (user.name ?? user.email)
     .split(/[\s.@]+/)
     .slice(0, 2)
@@ -16,7 +18,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <Link href="/dashboard">
           <Wordmark />
         </Link>
-        <Nav />
+        <Nav todoCount={count} />
         <div className="flex items-center gap-3 text-sm">
           {/* Mailboxes and sign out live behind the account button, so a phone's header stays clear. */}
           <Link href="/mailboxes" className="flex items-center gap-2" aria-label="Mailboxes and account">

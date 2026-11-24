@@ -1300,5 +1300,46 @@ await test("mailbox status names what's connected and only counts scans of conne
   assert.equal(mailboxStatus(row).lastScan, "24 Nov 2026, 07:00");
 });
 
+console.log("To do page");
+
+await test("to-dos group by gig, with one line per person who owes and no duplicate unpaid summary", async () => {
+  const { groupByGig, debtsFor } = await import("../src/lib/todo");
+  const [base] = await visibleBookings(andy.id);
+  assert.ok(base, "andy has a booking to build on");
+  const held = (id: string, personId: string | null, ledger: { id: string; amountPence: number; paidAt: Date | null } | null) => ({
+    id,
+    idx: 0,
+    label: null,
+    status: "held",
+    allocation: personId ? { personId, personName: personId === "p1" ? "Nicola Smith" : "John Jones", status: "going", isMe: false, linkedUserId: null } : null,
+    ledger,
+  });
+  const v = {
+    ...base,
+    isOwner: true,
+    stage: "prepare" as const,
+    booking: { ...base.booking, status: "confirmed", needsReview: false },
+    tickets: [
+      held("t1", "p1", { id: "l1", amountPence: 1000, paidAt: null }),
+      held("t2", "p1", { id: "l2", amountPence: 1500, paidAt: null }),
+      held("t3", "p2", { id: "l3", amountPence: 1000, paidAt: new Date() }),
+      held("t4", null, null),
+    ],
+  };
+  const todos = todosFor([v]);
+  assert.deepEqual(todos.map((t) => t.kind), ["assign", "unpaid", "journey"]);
+
+  const [gig, ...rest] = groupByGig([v], todos);
+  assert.equal(rest.length, 0);
+  assert.deepEqual(gig.debts, [{ personName: "Nicola Smith", amountPence: 2500, entryIds: ["l1", "l2"] }]);
+  assert.deepEqual(gig.chores.map((c) => c.key), ["assign", "journey"], "the unpaid summary gives way to the per-person lines");
+  assert.equal(gig.chores[0].href, `/bookings/${v.booking.id}#who`);
+
+  // Someone who merely holds a ticket on the booking sees no debts, and a gig with nothing to do is left out.
+  assert.deepEqual(debtsFor({ ...v, isOwner: false }), []);
+  const quiet = { ...v, stage: "booked" as const, tickets: [held("t3", "p2", { id: "l3", amountPence: 1000, paidAt: new Date() })] };
+  assert.deepEqual(groupByGig([quiet], todosFor([quiet])), []);
+});
+
 console.log(`\n${passed} passed`);
 process.exit(0);
