@@ -5,6 +5,11 @@ import { Wordmark } from "@/components/wordmark";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
+  const initials = (user.name ?? user.email)
+    .split(/[\s.@]+/)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase() ?? "")
+    .join("");
   return (
     <div className="mx-auto max-w-6xl px-4 pb-28 sm:px-8">
       <header className="flex flex-wrap items-center justify-between gap-3 py-5">
@@ -12,10 +17,18 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <Wordmark />
         </Link>
         <Nav />
-        <form action="/api/auth/logout" method="post" className="flex items-center gap-3 text-sm">
-          <span className="hidden text-muted sm:inline">{user.name ?? user.email}</span>
-          <button className="btn btn-ghost btn-small">Sign out</button>
-        </form>
+        <div className="flex items-center gap-3 text-sm">
+          {/* Mailboxes and sign out live behind the account button, so a phone's header stays clear. */}
+          <Link href="/mailboxes" className="flex items-center gap-2" aria-label="Mailboxes and account">
+            <span className="hidden text-muted sm:inline">{user.name ?? user.email}</span>
+            <span aria-hidden className="grid h-9 w-9 place-items-center rounded-full bg-paper text-xs font-extrabold ring-[1.5px] ring-line ring-inset">
+              {initials}
+            </span>
+          </Link>
+          <form action="/api/auth/logout" method="post" className="hidden sm:block">
+            <button className="btn btn-ghost btn-small">Sign out</button>
+          </form>
+        </div>
       </header>
       {children}
     </div>

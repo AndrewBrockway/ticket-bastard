@@ -45,7 +45,7 @@ async function connectGmail(req: NextRequest) {
   const url = req.nextUrl;
   const base = env.appUrl();
   const back = (error?: string) => {
-    const res = NextResponse.redirect(`${base}/dashboard${error ? `?error=${encodeURIComponent(error)}` : "?connected=gmail"}`);
+    const res = NextResponse.redirect(`${base}/mailboxes${error ? `?error=${encodeURIComponent(error)}` : "?connected=gmail"}`);
     res.cookies.delete("tb_gmail_oauth");
     return res;
   };
