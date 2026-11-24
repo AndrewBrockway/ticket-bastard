@@ -22,7 +22,7 @@ Changes such as postponements move the booking to the new date. A second email a
 
 - Next.js 16 (App Router, server actions), TypeScript, Tailwind 4
 - Postgres via Drizzle ORM. Supabase in production; an embedded PGlite database in `./.data` locally, so you can run it with no database at all
-- Signing in and connecting a mailbox are separate steps. "Continue with Google" asks for name and email only and keeps no tokens; an email link works for any address. Once signed in, "Connect Gmail" on the dashboard asks for `gmail.readonly` and `calendar.events`. Both Google flows return to `/api/auth/callback`. Tokens are encrypted at rest with AES-GCM
+- Signing in and connecting a mailbox are separate steps. "Continue with Google" asks for name and email only and keeps no tokens; an email link works for any address. Once signed in, "Connect Gmail" on the Mailboxes page asks for `gmail.readonly` and `calendar.events`. Both Google flows return to `/api/auth/callback`. Tokens are encrypted at rest with AES-GCM
 - Claude (Haiku by default) for classification and extraction, using a forced tool call with a strict schema, a confidence score and a list of guessed fields. Low confidence or missing dates flag the booking for a human check
 - Ticket files stay in the buyer's Gmail. The app stores a pointer and streams the file only to the buyer and people holding a ticket on that booking
 
@@ -164,7 +164,7 @@ Signed-in users can connect a Microsoft mailbox as a second source of ticket ema
 1. In the [Microsoft Entra admin centre](https://entra.microsoft.com), go to **App registrations → New registration**. Choose **Accounts in any organizational directory and personal Microsoft accounts**, with a **Web** redirect URI of `https://YOUR-APP/api/auth/microsoft/callback` (add `http://localhost:3000/api/auth/microsoft/callback` for local testing).
 2. Under **API permissions**, add Microsoft Graph delegated permissions `Mail.Read`, `User.Read` and `offline_access`. Nothing else.
 3. Under **Certificates & secrets**, create a client secret.
-4. Run `npm run db:migrate`, then set `MICROSOFT_CLIENT_ID` and `MICROSOFT_CLIENT_SECRET` in Vercel and redeploy. Connecting only works when the user is on the address in `APP_URL`, because the sign-in check is stored in a cookie on that address. "Connect Outlook" appears on the dashboard.
+4. Run `npm run db:migrate`, then set `MICROSOFT_CLIENT_ID` and `MICROSOFT_CLIENT_SECRET` in Vercel and redeploy. Connecting only works when the user is on the address in `APP_URL`, because the sign-in check is stored in a cookie on that address. "Connect Outlook" appears on the Mailboxes page.
 5. Start **publisher verification** early (Branding & properties, linked to a Microsoft Partner Network ID). Until it's done, people see an "unverified" warning, and many work tenants block unverified apps entirely.
 
 The scan reads only emails that look like ticket orders (Graph `$search` on ticket sellers and ticket-sounding subjects), never sends, moves or deletes anything, and keeps its own watermark, so Gmail and Outlook can both be connected. Disconnecting deletes the stored tokens; bookings already found stay.

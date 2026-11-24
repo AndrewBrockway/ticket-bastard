@@ -1277,5 +1277,28 @@ await test("connecting Gmail records the mailbox; disconnecting revokes access a
   assert.equal(u.email, "mixed@icloud.com");
 });
 
+await test("mailbox status names what's connected and only counts scans of connected mailboxes", async () => {
+  const { storeTokens } = await import("../src/lib/google");
+  const { mailboxStatus } = await import("../src/lib/mailboxes");
+  const db = await getDb();
+  const u = await upsertUser({ email: "status@example.com", name: "Status" });
+  let s = mailboxStatus(u);
+  assert.equal(s.connected, false);
+  assert.equal(s.sources, "");
+  assert.equal(s.lastScan, null);
+
+  // A leftover Outlook watermark with no Outlook connection must not read as "checked".
+  await storeTokens(u.id, { access_token: "at", expires_in: 3600, refresh_token: "rt" }, "status@gmail.com");
+  await db.update(schema.users).set({ microsoftLastScanAt: new Date("2026-11-20T07:00:00Z") }).where(eq(schema.users.id, u.id));
+  let [row] = await db.select().from(schema.users).where(eq(schema.users.id, u.id));
+  s = mailboxStatus(row);
+  assert.equal(s.sources, "Gmail");
+  assert.equal(s.lastScan, null, "Gmail connected but never read");
+
+  await db.update(schema.users).set({ lastScanAt: new Date("2026-11-24T07:00:00Z") }).where(eq(schema.users.id, u.id));
+  [row] = await db.select().from(schema.users).where(eq(schema.users.id, u.id));
+  assert.equal(mailboxStatus(row).lastScan, "24 Nov 2026, 07:00");
+});
+
 console.log(`\n${passed} passed`);
 process.exit(0);

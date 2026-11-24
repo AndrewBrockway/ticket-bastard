@@ -9,7 +9,7 @@ export async function GET() {
   const base = env.appUrl();
   const userId = await currentUserId();
   if (!userId) return NextResponse.redirect(`${base}/?error=signin_first`);
-  if (!microsoftEnabled()) return NextResponse.redirect(`${base}/dashboard?error=outlook_off`);
+  if (!microsoftEnabled()) return NextResponse.redirect(`${base}/mailboxes?error=outlook_off`);
   const state = randomToken(16);
   const res = NextResponse.redirect(microsoftAuthUrl(state));
   // Tie the state to this user, so a callback can only ever connect a mailbox to the person who started it.

@@ -6,34 +6,11 @@ import { myBookingOptions, todosFor, visibleBookings } from "@/lib/queries";
 import { UnplacedActions } from "@/components/unplaced-actions";
 import { balancesFor } from "@/lib/ledger";
 import { formatEventDate, formatPence } from "@/lib/text";
-import { EventStub } from "@/components/event-stub";
-import { ScanButton } from "@/components/scan-button";
-import { ForwardingAddress } from "@/components/forwarding-address";
-import { forwardingAddress } from "@/lib/inbound";
-import { GmailConnection } from "@/components/gmail-connection";
-import { OutlookConnection } from "@/components/outlook-connection";
-import { microsoftEnabled } from "@/lib/microsoft";
+import { NextGig, GigLine } from "@/components/next-gig";
+import { mailboxStatus } from "@/lib/mailboxes";
 
-const NOTICES: Record<string, { ok: boolean; text: string }> = {
-  "connected=gmail": { ok: true, text: "Gmail connected. Press the button to find your tickets there." },
-  "error=gmail_denied": { ok: false, text: "You cancelled connecting Gmail." },
-  "error=gmail_scope": { ok: false, text: "Ticket Bastard needs read access to Gmail to find your tickets. Tick the Gmail box when Google asks." },
-  "error=gmail_failed": { ok: false, text: "Connecting Gmail didn't work. Try again." },
-  "error=gmail_off": { ok: false, text: "Connecting Gmail isn't set up on this server." },
-  "connected=outlook": { ok: true, text: "Outlook connected. Press the button to find your tickets there." },
-  "error=outlook_denied": { ok: false, text: "You cancelled connecting Outlook." },
-  "error=outlook_scope": { ok: false, text: "Ticket Bastard needs read access to your mail to find tickets. Allow it when Microsoft asks." },
-  "error=outlook_failed": { ok: false, text: "Connecting Outlook didn't work. Try again." },
-  "error=outlook_off": { ok: false, text: "Connecting Outlook isn't switched on yet." },
-  "error=state": { ok: false, text: "That took too long. Try connecting your mailbox again." },
-};
-
-export default async function Dashboard({ searchParams }: PageProps<"/dashboard">) {
+export default async function Dashboard() {
   const user = await requireUser();
-  const params = await searchParams;
-  const notice = Object.entries(params)
-    .map(([k, v]) => NOTICES[`${k}=${typeof v === "string" ? v : ""}`])
-    .find(Boolean);
   const views = await visibleBookings(user.id);
   const upcoming = views.filter((v) => v.stage !== "done");
   const past = views.filter((v) => v.stage === "done").reverse();
@@ -54,81 +31,71 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
     .limit(8);
   const options = unplaced.length ? await myBookingOptions(user.id) : [];
 
-  const hasGmail = Boolean(user.googleRefreshTokenEnc);
-  const hasOutlook = Boolean(user.microsoftRefreshTokenEnc);
-  const sources = [hasGmail && "Gmail", hasOutlook && "Outlook"].filter(Boolean).join(" and ");
-  const lastScanAt = [hasGmail && user.lastScanAt, hasOutlook && user.microsoftLastScanAt]
-    .filter((d): d is Date => d instanceof Date)
-    .sort((a, b) => b.getTime() - a.getTime())[0];
-  const forwardTo = await forwardingAddress(user.id);
-
-  const lastScan = lastScanAt
-    ? lastScanAt.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/London" })
-    : null;
-
+  const mail = mailboxStatus(user);
   const [next, ...later] = upcoming;
-  // Mail setup leads only while it is the main thing to do; once gigs are in, it sits under Money.
-  const mailFirst = views.length === 0 || Boolean(notice) || ((hasGmail || hasOutlook) && !lastScanAt);
-  const mail = (
-    <section className="panel space-y-6" aria-label="Your mail">
-      {notice && (
-        <p role="status" className={`rounded-xl px-4 py-3 ${notice.ok ? "bg-concrete" : "bg-warn-soft text-warn"}`}>
-          {notice.text}
-        </p>
-      )}
-      {hasGmail || hasOutlook ? (
-        <ScanButton lastScan={lastScan} firstRun={!lastScanAt} sources={sources} />
-      ) : (
-        <div>
-          <h2 className="text-2xl font-extrabold">Where do your tickets land?</h2>
-          <p className="mt-1 text-muted">
-            Connect the inbox your ticket emails arrive in and we&apos;ll find your gigs. You can also{" "}
-            <Link href="/bookings/new" className="underline">add a gig</Link> by hand.
-          </p>
-        </div>
-      )}
-      {/* Accounts connected before the mailbox address was recorded signed in with that Gmail address. */}
-      <GmailConnection mailbox={hasGmail ? (user.googleEmail ?? user.email) : null} lead={!hasGmail && !hasOutlook} />
-      {microsoftEnabled() && <OutlookConnection mailbox={hasOutlook ? (user.microsoftEmail ?? "your mailbox") : null} />}
-      {forwardTo && <ForwardingAddress address={forwardTo} />}
-    </section>
-  );
+  const toSort = next ? todos.filter((t) => t.bookingId === next.booking.id && t.tone === "act").length : 0;
 
   return (
     <main className="space-y-10">
-      {mailFirst && mail}
-
       {next && (
         <section aria-label="Next gig">
-          <EventStub v={next} large linked kicker={`Next up. ${when(next.days)}`} />
+          <NextGig v={next} toSort={toSort} />
         </section>
       )}
 
       <div className="grid gap-10 lg:grid-cols-[1fr_20rem]">
         <section aria-labelledby="upcoming">
-          <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-            <h1 id="upcoming" className="text-5xl sm:text-6xl">
-              Coming up
-            </h1>
+          <div className="mb-2 flex flex-wrap items-end justify-between gap-3">
+            {/* The next gig's card carries the page's main heading when there is one. */}
+            {next ? (
+              <h2 id="upcoming" className="text-3xl sm:text-4xl">
+                After that
+              </h2>
+            ) : (
+              <h1 id="upcoming" className="text-5xl sm:text-6xl">
+                Your gigs
+              </h1>
+            )}
             <Link href="/bookings/new" className="btn btn-ghost btn-small">
               Add a gig
             </Link>
           </div>
           {later.length ? (
-            <div className="flyers space-y-4">
+            <ul className="divide-y divide-line border-y border-line">
               {later.map((v) => (
-                <EventStub key={v.booking.id} v={v} />
+                <GigLine key={v.booking.id} v={v} />
               ))}
-            </div>
+            </ul>
           ) : next ? (
             <p className="text-muted">Nothing else booked yet.</p>
           ) : (
             <div className="panel">
               <p className="text-lg font-semibold">No gigs yet.</p>
               <p className="mt-1 text-muted">
-                Check your mail above and your bookings appear here. Bookings your circle shares with you turn up too.
+                {mail.connected
+                  ? "Check your mailbox for tickets and your bookings appear here. Bookings your circle shares with you turn up too."
+                  : "Connect the inbox your ticket emails arrive in and we'll find your gigs. Bookings your circle shares with you turn up too."}
               </p>
+              <Link href="/mailboxes" className="btn btn-pink mt-4">
+                {mail.connected ? `Find my tickets in ${mail.sources}` : "Connect a mailbox"}
+              </Link>
             </div>
+          )}
+
+          {/* Mail setup lives on its own page; the home only says how fresh the list is. */}
+          {(next || later.length > 0) && (
+            <p className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm text-muted">
+              <span>
+                {!mail.connected
+                  ? "No mailbox connected."
+                  : mail.lastScan
+                    ? `${mail.sources} checked ${mail.lastScan}.`
+                    : `${mail.sources} connected, not checked yet.`}
+              </span>
+              <Link href="/mailboxes" className="link">
+                Mailboxes
+              </Link>
+            </p>
           )}
 
           {past.length > 0 && (
@@ -214,15 +181,8 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
               </ul>
             </section>
           )}
-
-          {!mailFirst && mail}
         </aside>
       </div>
     </main>
   );
-}
-
-/** "Tonight", "Tomorrow" or "In 5 days". */
-function when(days: number) {
-  return days <= 0 ? "Tonight" : days === 1 ? "Tomorrow" : `In ${days} days`;
 }

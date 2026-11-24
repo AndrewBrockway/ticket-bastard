@@ -8,7 +8,7 @@ export async function GET(req: NextRequest) {
   const url = req.nextUrl;
   const base = env.appUrl();
   const back = (error?: string) => {
-    const res = NextResponse.redirect(`${base}/dashboard${error ? `?error=${encodeURIComponent(error)}` : "?connected=outlook"}`);
+    const res = NextResponse.redirect(`${base}/mailboxes${error ? `?error=${encodeURIComponent(error)}` : "?connected=outlook"}`);
     res.cookies.delete("tb_ms_oauth");
     return res;
   };

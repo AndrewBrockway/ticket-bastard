@@ -10,7 +10,7 @@ export async function GET() {
   const userId = await currentUserId();
   if (!userId) return NextResponse.redirect(`${base}/?error=signin_first`);
   // Local development usually runs without a Google client.
-  if (!process.env.GOOGLE_CLIENT_ID) return NextResponse.redirect(`${base}/dashboard?error=gmail_off`);
+  if (!process.env.GOOGLE_CLIENT_ID) return NextResponse.redirect(`${base}/mailboxes?error=gmail_off`);
   const state = randomToken(16);
   const res = NextResponse.redirect(connectUrl(state));
   // Tie the state to this user, so a callback can only ever connect a mailbox to the person who started it.

@@ -7,12 +7,12 @@ import { encrypt, decrypt } from "./crypto";
 /** Signing in asks for identity only. Mail and calendar access is a separate, optional step: see MAILBOX_SCOPES. */
 export const SIGNIN_SCOPES = ["openid", "email", "profile"];
 
-/** "Connect Gmail", from the dashboard. `email` tells us which mailbox was connected. */
+/** "Connect Gmail", from the Mailboxes page. `email` tells us which mailbox was connected. */
 export const GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.readonly";
 export const MAILBOX_SCOPES = ["openid", "email", GMAIL_SCOPE, "https://www.googleapis.com/auth/calendar.events"];
 
 export class ReauthRequired extends Error {
-  constructor(msg = "Gmail access has expired. Connect Gmail again from your dashboard.") {
+  constructor(msg = "Gmail access has expired. Connect Gmail again from Mailboxes.") {
     super(msg);
   }
 }
