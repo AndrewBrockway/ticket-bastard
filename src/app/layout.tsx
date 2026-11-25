@@ -11,9 +11,12 @@ const figtree = Figtree({ subsets: ["latin"], variable: "--font-figtree" });
 export const metadata: Metadata = {
   title: BRAND,
   description: "Every gig you've booked, who's going, and who still owes you.",
+  // Lets "Add to Home Screen" on iPhone open without Safari's toolbars.
+  appleWebApp: { capable: true, title: BRAND },
 };
 
-export const viewport: Viewport = { themeColor: "#111216" };
+// "cover" lets the page reach the screen edges, so env(safe-area-inset-*) has real values to pad with.
+export const viewport: Viewport = { themeColor: "#111216", viewportFit: "cover" };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
