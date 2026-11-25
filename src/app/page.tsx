@@ -4,6 +4,8 @@ import { currentUserId } from "@/lib/session";
 import { EmailSignIn } from "@/components/email-signin";
 import { Wordmark } from "@/components/wordmark";
 import { FLYER_COLOURS } from "@/lib/text";
+import { BRAND } from "@/lib/brand";
+import Link from "next/link";
 
 const ERRORS: Record<string, string> = {
   state: "Sign-in timed out. Try again.",
@@ -51,7 +53,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
         <EmailSignIn sent={typeof sent === "string" ? sent : undefined} />
         <p className="mt-4 max-w-xl text-sm text-muted">
           Signing in shares only your name and email address. Once you&apos;re in, you choose how your tickets get here: connect Gmail
-          or Outlook (read-only, ticket emails only), or forward ticket emails to your own Ticket Bastard address.
+          or Outlook (read-only, ticket emails only), or forward ticket emails to your own {BRAND} address.
         </p>
       </section>
 
@@ -67,6 +69,36 @@ export default async function Home({ searchParams }: PageProps<"/">) {
           </div>
         ))}
       </section>
+
+      {/* Google's OAuth verification asks the homepage to say what the app does with Google data and link the privacy policy. */}
+      <section aria-labelledby="your-data" className="max-w-3xl border-t border-line py-8">
+        <h2 id="your-data" className="text-3xl">
+          What we do with your email
+        </h2>
+        <p className="mt-3 text-muted">
+          If you connect Gmail or Outlook, {BRAND} gets read-only access and looks only for ticket emails: orders, transfers, resales and
+          changes to a gig. It pulls out the ticket details and doesn&apos;t keep the emails. It never sends, moves or deletes anything. If you
+          allow calendar access, it adds a gig to your Google Calendar only when you ask. No adverts, no tracking, and your data is never sold.
+          Disconnect at any time from the Mailboxes page.
+        </p>
+        <p className="mt-3">
+          <Link href="/privacy" className="link">
+            Read the privacy policy
+          </Link>
+        </p>
+      </section>
+
+      <footer className="flex flex-wrap gap-x-6 gap-y-2 border-t border-line pt-6 text-sm text-muted">
+        <span>
+          © {new Date().getFullYear()} {BRAND}
+        </span>
+        <Link href="/privacy" className="link">
+          Privacy policy
+        </Link>
+        <a href="mailto:hello@ticket-bastard.com" className="link">
+          hello@ticket-bastard.com
+        </a>
+      </footer>
     </main>
   );
 }

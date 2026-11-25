@@ -97,6 +97,11 @@ export default async function Welcome({ searchParams }: PageProps<"/welcome">) {
                   {p}
                 </li>
               ))}
+              <li>
+                <a href="/privacy" className="link">
+                  Privacy policy
+                </a>
+              </li>
             </ul>
 
             <form action={leaveWelcome} className="mt-8">

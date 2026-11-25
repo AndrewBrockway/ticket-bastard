@@ -60,9 +60,14 @@ export default async function Mailboxes({ searchParams }: PageProps<"/mailboxes"
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-        <Link href="/scan-log" className="link">
-          Scan log: every email we&apos;ve read
-        </Link>
+        <span className="flex flex-wrap gap-4">
+          <Link href="/scan-log" className="link">
+            Scan log: every email we&apos;ve read
+          </Link>
+          <Link href="/privacy" className="link">
+            Privacy policy
+          </Link>
+        </span>
         <form action="/api/auth/logout" method="post" className="flex items-center gap-3">
           <span className="text-muted">{user.email}</span>
           <button className="btn btn-ghost btn-small">Sign out</button>
