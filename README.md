@@ -22,7 +22,7 @@ Changes such as postponements move the booking to the new date. A second email a
 
 - Next.js 16 (App Router, server actions), TypeScript, Tailwind 4
 - Postgres via Drizzle ORM. Supabase in production; an embedded PGlite database in `./.data` locally, so you can run it with no database at all
-- Signing in and connecting a mailbox are separate steps. "Continue with Google" asks for name and email only and keeps no tokens; an email link works for any address. Once signed in, "Connect Gmail" on the Mailboxes page asks for `gmail.readonly` and `calendar.events`. Both Google flows return to `/api/auth/callback`. Tokens are encrypted at rest with AES-GCM
+- Signing in and connecting a mailbox are separate steps. "Continue with Google" asks for name and email only and keeps no tokens; an email link works for any address. Once signed in, "Connect Gmail" on the Mailboxes page asks for `gmail.readonly` and `calendar.events.owned`. Both Google flows return to `/api/auth/callback`. Tokens are encrypted at rest with AES-GCM
 - Claude (Haiku by default) for classification and extraction, using a forced tool call with a strict schema, a confidence score and a list of guessed fields. Low confidence or missing dates flag the booking for a human check
 - Ticket files stay in the buyer's Gmail. The app stores a pointer and streams the file only to the buyer and people holding a ticket on that booking
 
@@ -72,7 +72,7 @@ Allow about 30 minutes. You need a Google account, a Supabase account, an Anthro
 3. Open **Google Auth Platform** (formerly the OAuth consent screen):
    - **Branding**: app name "Ticket Bastard", your email as support and developer contact.
    - **Audience**: User type **External**, publishing status **Testing**. Add every tester as a **test user** (your Gmail and John's). Only test users can sign in.
-   - **Data access**: add the scopes `.../auth/gmail.readonly` and `.../auth/calendar.events`.
+   - **Data access**: add the scopes `.../auth/gmail.readonly` and `.../auth/calendar.events.owned`.
 4. **Clients > Create client**: type **Web application**. Authorised redirect URIs:
    - `http://localhost:3000/api/auth/callback`
    - `https://YOUR-APP.vercel.app/api/auth/callback` (add once you know the Vercel URL)

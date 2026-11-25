@@ -123,7 +123,7 @@ export default function Privacy() {
         <Section title="How we use Google user data">
           <p>
             We use Gmail data (read-only access, <code>gmail.readonly</code>) only to find your ticket emails and turn them into bookings you
-            can see and manage in {BRAND}. We use Google Calendar access (<code>calendar.events</code>) only to add gigs you choose to your
+            can see and manage in {BRAND}. We use Google Calendar access (<code>calendar.events.owned</code>) only to add gigs you choose to your
             calendar and invite the people going.
           </p>
           <ul>
