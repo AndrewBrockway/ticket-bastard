@@ -16,12 +16,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     .map((w) => w[0]?.toUpperCase() ?? "")
     .join("");
   return (
-    <div className="mx-auto max-w-6xl px-4 pb-28 sm:px-8">
+    // Only the home-screen bottom tab bar needs room at the foot of the page.
+    <div className="mx-auto max-w-6xl px-4 pb-12 standalone:pb-28 sm:px-8 sm:standalone:pb-12">
       <header className="flex flex-wrap items-center justify-between gap-3 py-5">
         <Link href="/dashboard">
           <Wordmark />
         </Link>
-        <Nav todoCount={count} />
+        <Nav todoCount={count} placement="header" />
         <div className="flex items-center gap-3 text-sm">
           {/* Mailboxes and sign out live behind the account button, so a phone's header stays clear. */}
           <Link href="/mailboxes" className="flex items-center gap-2" aria-label="Mailboxes and account">
@@ -35,6 +36,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </form>
         </div>
       </header>
+      <Nav todoCount={count} placement="bar" />
       {children}
     </div>
   );
