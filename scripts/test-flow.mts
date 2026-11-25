@@ -1216,7 +1216,7 @@ await test("signing in asks Google for identity only; connecting Gmail asks for 
   assert.equal(signIn.get("access_type"), null, "no refresh token is asked for at sign-in");
   const connect = new URL(connectUrl("s2")).searchParams;
   assert.ok(connect.get("scope")!.includes("gmail.readonly"));
-  assert.ok(connect.get("scope")!.includes("calendar.events"));
+  assert.ok(connect.get("scope")!.includes("calendar.events.owned"));
   assert.equal(connect.get("access_type"), "offline");
   assert.equal(signIn.get("redirect_uri"), connect.get("redirect_uri"), "both flows share the one registered callback");
 });

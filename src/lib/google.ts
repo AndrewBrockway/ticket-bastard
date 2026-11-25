@@ -9,7 +9,8 @@ export const SIGNIN_SCOPES = ["openid", "email", "profile"];
 
 /** "Connect Gmail", from the Mailboxes page. `email` tells us which mailbox was connected. */
 export const GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.readonly";
-export const MAILBOX_SCOPES = ["openid", "email", GMAIL_SCOPE, "https://www.googleapis.com/auth/calendar.events"];
+/** Calendar is limited to events on calendars the user owns: enough to add a gig to their primary calendar and invite people, without reach into calendars shared with them. */
+export const MAILBOX_SCOPES = ["openid", "email", GMAIL_SCOPE, "https://www.googleapis.com/auth/calendar.events.owned"];
 
 export class ReauthRequired extends Error {
   constructor(msg = "Gmail access has expired. Connect Gmail again from Mailboxes.") {
