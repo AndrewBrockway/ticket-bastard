@@ -10,19 +10,20 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
 export default async function PublicLayout({ children }: { children: React.ReactNode }) {
   const user = await currentUser();
   return (
-    <div className="mx-auto max-w-4xl px-4 pb-28 sm:px-8">
+    <div className="mx-auto max-w-4xl px-4 pb-12 standalone:pb-28 sm:px-8 sm:standalone:pb-12">
       <header className="flex flex-wrap items-center justify-between gap-3 py-5">
-        <Link href={user ? "/dashboard" : "/"} >
+        <Link href={user ? "/dashboard" : "/"}>
           <Wordmark />
         </Link>
         {user ? (
-          <Nav />
+          <Nav placement="header" />
         ) : (
           <Link href="/" className="btn btn-ghost btn-small">
             Sign in
           </Link>
         )}
       </header>
+      {user && <Nav placement="bar" />}
       {children}
       <footer className="mt-10 text-sm text-muted">
         No adverts and no tracking. Gig pages show how many fans chose to say they were there, never who.

@@ -4,6 +4,9 @@
  * Gig-poster theme: a near-black page with gigs as loud coloured flyers on top.
  * The token names predate the dark theme: "concrete" is the page, "paper" a panel, "ink" the text.
  */
+/* Opened from the home screen, with no browser toolbar: the only place a bottom tab bar is safe on iPhone. */
+@custom-variant standalone (@media (display-mode: standalone));
+
 @theme inline {
   --font-display: var(--font-anton), Impact, "Arial Narrow", sans-serif;
   --font-sans: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
