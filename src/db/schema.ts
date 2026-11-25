@@ -41,6 +41,8 @@ export const users = pgTable("users", {
   microsoftLastScanAt: timestamp("microsoft_last_scan_at", { withTimezone: true }),
   /** Secret part of the user's forwarding address (tickets+ALIAS@...). Created on first use. */
   inboundAlias: text("inbound_alias").unique(),
+  /** When the user finished or skipped first-run setup (/welcome). Null sends them there. */
+  onboardedAt: timestamp("onboarded_at", { withTimezone: true }),
   createdAt: createdAt(),
 }).enableRLS();
 

@@ -11,6 +11,7 @@ import { ensureSelfPerson } from "@/lib/users";
 import { findOrCreatePerson, upsertEvent } from "@/lib/persist";
 import { upsertCalendarEvent } from "@/lib/calendar";
 import { acceptInvite, createInvite, myCircle } from "@/lib/circle";
+import { finishOnboarding } from "@/lib/onboarding";
 import { ReauthRequired } from "@/lib/google";
 import { setAttendance } from "@/lib/catalogue";
 import { decideClaim, isKind, requestClaim, updateProfile } from "@/lib/claims";
@@ -419,6 +420,21 @@ export async function addManualBooking(form: FormData): Promise<ActionResult> {
   redirect(`/bookings/${booking.id}?${existed ? "existed" : "added"}=1`);
 }
 
+/* ---------- First run ---------- */
+
+/** "Skip for now" and "Done" on the welcome screen. */
+export async function leaveWelcome() {
+  const user = await requireUser();
+  await finishOnboarding(user.id);
+  redirect("/dashboard");
+}
+
+/** Called when the first scan finishes, so the welcome screen doesn't come back. */
+export async function firstScanDone() {
+  const user = await requireUser();
+  await finishOnboarding(user.id);
+}
+
 /* ---------- Circle ---------- */
 
 export async function makeInvite(): Promise<ActionResult> {
@@ -445,7 +461,8 @@ export async function joinCircle(form: FormData) {
   const r = await acceptInvite(user.id, s(form, "token"));
   if (!r.ok) redirect(`/invite/${s(form, "token")}?error=1`);
   refresh();
-  redirect("/circle?joined=1");
+  // Joining counts as set up: the gigs shared with them are the point, and their own mailbox is optional.
+  redirect("/dashboard?joined=1");
 }
 
 /* ---------- Community ---------- */

@@ -7,8 +7,9 @@ import { NextGig, GigLine } from "@/components/next-gig";
 import { mailboxStatus } from "@/lib/mailboxes";
 
 /** The Gigs home: what's on. Chores live on the To do page, money on Money, mail setup on Mailboxes. */
-export default async function Dashboard() {
+export default async function Dashboard({ searchParams }: PageProps<"/dashboard">) {
   const user = await requireUser();
+  const { joined } = await searchParams;
   const views = await visibleBookingsOnce(user.id);
   const upcoming = views.filter((v) => v.stage !== "done");
   const past = views.filter((v) => v.stage === "done").reverse();
@@ -20,6 +21,22 @@ export default async function Dashboard() {
 
   return (
     <main className="mx-auto max-w-3xl space-y-10">
+      {/* Someone who joined through an invite lands here: their own mailbox is an offer, never a gate. */}
+      {joined && (
+        <div role="status" className="rounded-xl bg-ok-soft px-4 py-3 text-ok">
+          <p className="font-semibold">You&apos;re in. Gigs your circle shares with you show up here.</p>
+          {!mail.connected && (
+            <p className="mt-1 text-sm">
+              Got tickets of your own?{" "}
+              <Link href="/mailboxes" className="link">
+                Connect a mailbox
+              </Link>{" "}
+              and they&apos;ll show up for your circle too.
+            </p>
+          )}
+        </div>
+      )}
+
       {next && (
         <section aria-label="Next gig">
           <NextGig v={next} toSort={toSort} />

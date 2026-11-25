@@ -1341,5 +1341,39 @@ await test("to-dos group by gig, with one line per person who owes and no duplic
   assert.deepEqual(groupByGig([quiet], todosFor([quiet])), []);
 });
 
+console.log("First run");
+
+await test("a new account starts first-run setup, and finishing it sticks", async () => {
+  const { finishOnboarding } = await import("../src/lib/onboarding");
+  const u = await upsertUser({ email: "newbie@example.com", name: "Newbie" });
+  assert.equal(u.onboardedAt, null, "a brand-new account is sent to /welcome");
+  await finishOnboarding(u.id);
+  const [done] = await db.select().from(schema.users).where(eq(schema.users.id, u.id));
+  assert.ok(done.onboardedAt instanceof Date);
+  await finishOnboarding(u.id);
+  const [again] = await db.select().from(schema.users).where(eq(schema.users.id, u.id));
+  assert.equal(again.onboardedAt!.getTime(), done.onboardedAt!.getTime(), "finishing twice keeps the first time");
+  const back = await upsertUser({ email: "newbie@example.com", name: "Newbie" });
+  assert.ok(back.onboardedAt, "signing in again doesn't restart setup");
+});
+
+await test("someone who joins through an invite skips setup", async () => {
+  const friend = await upsertUser({ email: "invited@example.com", name: "Invited Friend" });
+  assert.equal(friend.onboardedAt, null);
+  const c = await myCircle(andy.id);
+  const r = await acceptInvite(friend.id, await createInvite(andy.id, c!.circle.id));
+  assert.equal(r.ok, true);
+  const [row] = await db.select().from(schema.users).where(eq(schema.users.id, friend.id));
+  assert.ok(row.onboardedAt, "joining counts as set up");
+});
+
+await test("connecting a mailbox only ever returns to the welcome screen or Mailboxes", async () => {
+  const { connectReturn } = await import("../src/lib/onboarding");
+  assert.equal(connectReturn("/welcome"), "/welcome");
+  for (const bad of [null, undefined, "", "/dashboard", "//evil.example", "https://evil.example", "/welcome/../x"]) {
+    assert.equal(connectReturn(bad), "/mailboxes", `refuses ${bad}`);
+  }
+});
+
 console.log(`\n${passed} passed`);
 process.exit(0);

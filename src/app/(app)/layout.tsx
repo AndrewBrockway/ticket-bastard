@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/session";
 import { Nav } from "@/components/nav";
 import { Wordmark } from "@/components/wordmark";
@@ -6,6 +7,8 @@ import { todoFor } from "@/lib/todo";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
+  // New accounts set up a mailbox first. Done here rather than in the sign-in callbacks, so an invite link's own `next` is never overridden.
+  if (!user.onboardedAt) redirect("/welcome");
   const { count } = await todoFor(user.id);
   const initials = (user.name ?? user.email)
     .split(/[\s.@]+/)

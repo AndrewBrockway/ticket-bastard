@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { GMAIL_SCOPE, exchangeCode, fetchProfile, storeTokens } from "@/lib/google";
 import { upsertUser } from "@/lib/users";
 import { createSession, currentUserId } from "@/lib/session";
+import { connectReturn } from "@/lib/onboarding";
 import { env } from "@/lib/env";
 
 /**
@@ -44,13 +45,14 @@ async function signIn(req: NextRequest) {
 async function connectGmail(req: NextRequest) {
   const url = req.nextUrl;
   const base = env.appUrl();
+  const [, startedBy, returnTo] = (req.cookies.get("tb_gmail_oauth")?.value ?? "").split("|");
+  const page = connectReturn(returnTo);
   const back = (error?: string) => {
-    const res = NextResponse.redirect(`${base}/mailboxes${error ? `?error=${encodeURIComponent(error)}` : "?connected=gmail"}`);
+    const res = NextResponse.redirect(`${base}${page}${error ? `?error=${encodeURIComponent(error)}` : "?connected=gmail"}`);
     res.cookies.delete("tb_gmail_oauth");
     return res;
   };
 
-  const [, startedBy] = (req.cookies.get("tb_gmail_oauth")?.value ?? "").split("|");
   const userId = await currentUserId();
   if (!userId) return NextResponse.redirect(`${base}/?error=signin_first`);
   if (startedBy !== userId) return back("state");
