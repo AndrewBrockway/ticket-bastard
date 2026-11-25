@@ -6,6 +6,8 @@ import { Wordmark } from "@/components/wordmark";
 export const metadata: Metadata = { title: `Privacy policy · ${BRAND}` };
 
 const CONTACT = "hello@ticket-bastard.com";
+/** The person responsible for the data (the controller, under UK GDPR). */
+const OPERATOR = "Andrew Brockway";
 const UPDATED = "25 November 2026";
 
 /**
@@ -46,7 +48,8 @@ export default function Privacy() {
         <Section title="Who we are">
           <p>
             {BRAND} is a UK service that helps groups of friends keep track of the gigs they go to together: who bought the tickets, who&apos;s
-            going, and who still owes money. It runs at ticket-bastard.com. Questions about this policy or your data go to{" "}
+            going, and who still owes money. It runs at ticket-bastard.com and is run by {OPERATOR}, who is the data controller for the
+            personal data described here. Questions about this policy or your data go to{" "}
             <a className="link" href={`mailto:${CONTACT}`}>
               {CONTACT}
             </a>
