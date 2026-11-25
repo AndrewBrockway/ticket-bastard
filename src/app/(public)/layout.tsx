@@ -26,7 +26,10 @@ export default async function PublicLayout({ children }: { children: React.React
       {user && <Nav placement="bar" />}
       {children}
       <footer className="mt-10 text-sm text-muted">
-        No adverts and no tracking. Gig pages show how many fans chose to say they were there, never who.
+        No adverts and no tracking. Gig pages show how many fans chose to say they were there, never who.{" "}
+        <Link href="/privacy" className="link">
+          Privacy policy
+        </Link>
       </footer>
     </div>
   );
