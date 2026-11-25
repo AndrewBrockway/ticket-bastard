@@ -50,6 +50,13 @@
       "when": 1795515679438,
       "tag": "0006_gmail_connection",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795607115279,
+      "tag": "0007_first_run",
+      "breakpoints": true
     }
   ]
 }

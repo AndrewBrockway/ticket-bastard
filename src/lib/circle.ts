@@ -2,6 +2,7 @@ import "server-only";
 import { and, eq, gt, isNull } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { randomToken } from "./crypto";
+import { finishOnboarding } from "./onboarding";
 
 const { circles, circleMembers, circleInvites, people, users } = schema;
 
@@ -54,6 +55,8 @@ export async function acceptInvite(userId: string, token: string) {
   await db.insert(circleMembers).values({ circleId: info.circle.id, userId }).onConflictDoNothing();
   await db.update(circleInvites).set({ acceptedBy: userId }).where(eq(circleInvites.token, token));
   await linkCircle(info.circle.id);
+  // Someone who joins through a friend skips first-run setup and lands on the gigs shared with them.
+  await finishOnboarding(userId);
   return { ok: true as const, circleName: info.circle.name };
 }
 

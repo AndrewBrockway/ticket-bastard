@@ -16,7 +16,7 @@ It reads ticket emails from Gmail, turns them into bookings, lets you assign tic
 | Resell | Can't go turns a ticket spare. Your circle sees it first and can claim it at your price. Otherwise you get the right resale route for the provider (Ticketmaster resale, See fan-to-fan, Tixel, DICE waiting list, Twickets) plus face-value proof from the receipt. Twickets "sold" and "listed" emails update the tickets automatically. |
 | Community | Every captured gig gets a public page, with pages for its venue and artists. Fans can press "I was there" (or "I'm going"). Pages show the count, never who. |
 
-Changes such as postponements move the booking to the new date. A second email about the same order (a box office's "your tickets are ready", a forwarded copy, tickets you emailed to yourself) folds into the existing booking instead of creating a new one. When an email has no readable details, the app reads its ticket PDF. Emails it still can't place are listed on the dashboard and in the scan log, each with three fixes: attach it to one of your gigs, make a new gig from it, or dismiss it. Gigs bought somewhere the app can't see can be added by hand with **Add a gig**.
+Changes such as postponements move the booking to the new date. A second email about the same order (a box office's "your tickets are ready", a forwarded copy, tickets you emailed to yourself) folds into the existing booking instead of creating a new one. When an email has no readable details, the app reads its ticket PDF. Emails it still can't place are listed on the To do page and in the scan log, each with three fixes: attach it to one of your gigs, make a new gig from it, or dismiss it. Gigs bought somewhere the app can't see can be added by hand with **Add a gig**.
 
 ## How it's built
 

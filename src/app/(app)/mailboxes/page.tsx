@@ -7,28 +7,12 @@ import { ScanButton } from "@/components/scan-button";
 import { GmailConnection } from "@/components/gmail-connection";
 import { OutlookConnection } from "@/components/outlook-connection";
 import { ForwardingAddress } from "@/components/forwarding-address";
-
-const NOTICES: Record<string, { ok: boolean; text: string }> = {
-  "connected=gmail": { ok: true, text: "Gmail connected. Press the button to find your tickets there." },
-  "error=gmail_denied": { ok: false, text: "You cancelled connecting Gmail." },
-  "error=gmail_scope": { ok: false, text: "Ticket Bastard needs read access to Gmail to find your tickets. Tick the Gmail box when Google asks." },
-  "error=gmail_failed": { ok: false, text: "Connecting Gmail didn't work. Try again." },
-  "error=gmail_off": { ok: false, text: "Connecting Gmail isn't set up on this server." },
-  "connected=outlook": { ok: true, text: "Outlook connected. Press the button to find your tickets there." },
-  "error=outlook_denied": { ok: false, text: "You cancelled connecting Outlook." },
-  "error=outlook_scope": { ok: false, text: "Ticket Bastard needs read access to your mail to find tickets. Allow it when Microsoft asks." },
-  "error=outlook_failed": { ok: false, text: "Connecting Outlook didn't work. Try again." },
-  "error=outlook_off": { ok: false, text: "Connecting Outlook isn't switched on yet." },
-  "error=state": { ok: false, text: "That took too long. Try connecting your mailbox again." },
-};
+import { mailboxNotice } from "@/lib/mailbox-notices";
 
 /** Where the app looks for tickets: connect, check and disconnect mailboxes, and the forwarding address. */
 export default async function Mailboxes({ searchParams }: PageProps<"/mailboxes">) {
   const user = await requireUser();
-  const params = await searchParams;
-  const notice = Object.entries(params)
-    .map(([k, v]) => NOTICES[`${k}=${typeof v === "string" ? v : ""}`])
-    .find(Boolean);
+  const notice = mailboxNotice(await searchParams);
   const { hasGmail, hasOutlook, connected, sources, lastScan } = mailboxStatus(user);
   const forwardTo = await forwardingAddress(user.id);
 
