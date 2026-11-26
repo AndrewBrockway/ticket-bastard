@@ -1439,5 +1439,60 @@ await test("Mailboxes opens the row that matches the sign-in address", async () 
   for (const [email, want] of cases) assert.equal(providerFor(email), want, email);
 });
 
+console.log("Sessions");
+
+await test("signing out everywhere kills old sessions and unused sign-in links, and a new session still works", async () => {
+  const { signSessionToken, userFromToken, revokeSessions } = await import("../src/lib/session-token");
+  const db = await getDb();
+  const user = await upsertUser({ email: "sessions@example.com", name: "Sess Ions" });
+  const other = await upsertUser({ email: "bystander@example.com", name: "By Stander" });
+  const phone = await signSessionToken(user.id);
+  const laptop = await signSessionToken(user.id);
+  const theirs = await signSessionToken(other.id);
+  assert.equal((await userFromToken(phone))?.id, user.id);
+
+  const soon = new Date(Date.now() + 600_000);
+  await db.insert(schema.loginTokens).values([
+    { tokenHash: "unused-link", email: user.email, expiresAt: soon },
+    { tokenHash: "used-link", email: user.email, expiresAt: soon, usedAt: new Date() },
+    { tokenHash: "their-link", email: other.email, expiresAt: soon },
+  ]);
+
+  await revokeSessions(user.id);
+  assert.equal(await userFromToken(phone), null, "the phone is signed out");
+  assert.equal(await userFromToken(laptop), null, "the laptop is signed out");
+  assert.equal((await userFromToken(await signSessionToken(user.id)))?.id, user.id, "a fresh session works");
+  assert.equal((await userFromToken(theirs))?.id, other.id, "nobody else is signed out");
+  const left = (await db.select().from(schema.loginTokens)).map((t) => t.tokenHash).filter((h) => h.endsWith("-link")).sort();
+  assert.deepEqual(left, ["their-link", "used-link"], "only this user's unused link goes");
+});
+
+await test("cookies from before session versions keep working until the first sign-out everywhere", async () => {
+  const { SignJWT } = await import("jose");
+  const { userFromToken, revokeSessions } = await import("../src/lib/session-token");
+  const user = await upsertUser({ email: "old-cookie@example.com" });
+  const secret = new TextEncoder().encode("tb-session:test");
+  const old = await new SignJWT({ sub: user.id }).setProtectedHeader({ alg: "HS256" }).setIssuedAt().setExpirationTime("1h").sign(secret);
+  assert.equal((await userFromToken(old))?.id, user.id);
+  await revokeSessions(user.id);
+  assert.equal(await userFromToken(old), null);
+});
+
+await test("a session is refused once its account is gone, or if it wasn't signed by us", async () => {
+  const { SignJWT } = await import("jose");
+  const { signSessionToken, userFromToken } = await import("../src/lib/session-token");
+  const db = await getDb();
+  const user = await upsertUser({ email: "gone@example.com" });
+  const token = await signSessionToken(user.id);
+  await db.delete(schema.users).where(eq(schema.users.id, user.id));
+  assert.equal(await userFromToken(token), null, "deleted account");
+
+  const kept = await upsertUser({ email: "kept@example.com" });
+  const forged = await new SignJWT({ sub: kept.id, sv: 0 }).setProtectedHeader({ alg: "HS256" }).setExpirationTime("1h").sign(new TextEncoder().encode("not-our-secret"));
+  assert.equal(await userFromToken(forged), null, "wrong secret");
+  assert.equal(await userFromToken(undefined), null);
+  assert.equal(await userFromToken("nonsense"), null);
+});
+
 console.log(`\n${passed} passed`);
 process.exit(0);

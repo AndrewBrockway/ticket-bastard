@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { and, eq, inArray } from "drizzle-orm";
 import { getDb, schema } from "@/db";
-import { requireUser } from "@/lib/session";
+import { createSession, requireUser, revokeSessions } from "@/lib/session";
 import { bookingFor, circleMateIds } from "@/lib/queries";
 import { markPaid, shareOfOrder, syncLedgerForBooking, syncLedgerForTicket } from "@/lib/ledger";
 import { ensureSelfPerson } from "@/lib/users";
@@ -532,4 +532,14 @@ export async function disconnectOutlook(): Promise<ActionResult> {
   revalidatePath("/dashboard");
   revalidatePath("/mailboxes");
   return { ok: true, message: "Outlook disconnected. We've deleted our access to it." };
+}
+
+/* ---------- Account ---------- */
+
+/** "Sign out everywhere else": every other session stops working; this device gets a fresh cookie and stays in. */
+export async function signOutEverywhereElse() {
+  const user = await requireUser();
+  await revokeSessions(user.id);
+  await createSession(user.id);
+  redirect("/account?signedout=1");
 }

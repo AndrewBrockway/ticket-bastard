@@ -3,8 +3,11 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 
-/** Pages that belong to "me" rather than to the gigs. Add Account and gig history here as they're built. */
-const ITEMS = [["/mailboxes", "Mailboxes"]] as const;
+/** Pages that belong to "me" rather than to the gigs. Add gig history here when it's built. */
+const ITEMS = [
+  ["/mailboxes", "Mailboxes"],
+  ["/account", "Account"],
+] as const;
 
 /**
  * The avatar at the top right and the menu behind it: a bottom sheet on phones, a dropdown under the avatar from `sm` up.
