@@ -1,0 +1,40 @@
+# Checks every pull request (and main after a merge) the same way you would by hand:
+# build, lint, typecheck and the end-to-end tests. Nothing here touches production:
+# the tests use an in-memory database and stub Google, Microsoft and Claude.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# A newer push to the same branch cancels the run that's still going.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      # Build first: it generates the route types that typecheck relies on.
+      - run: npm run build
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
