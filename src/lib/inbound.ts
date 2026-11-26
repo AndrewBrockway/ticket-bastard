@@ -1,7 +1,9 @@
 import "server-only";
-import { and, eq, lt, ne, notInArray } from "drizzle-orm";
+import { and, eq, isNull, lt, ne, notInArray, or } from "drizzle-orm";
 import { getDb, schema } from "@/db";
+import { BRAND } from "./brand";
 import { env } from "./env";
+import { sendMail } from "./mailer";
 import { randomToken } from "./crypto";
 import { htmlToText, PROVIDER_SENDERS, type Attachment, type ParsedMessage } from "./gmail";
 
@@ -76,7 +78,7 @@ const fromProvider = (from: string) => {
 export type InboundResult =
   | { status: "stored"; userId: string; messageId: string }
   | { status: "duplicate"; userId: string; messageId: string }
-  | { status: "rejected"; reason: string };
+  | { status: "rejected"; reason: string; wrongSender?: { userId: string; sender: string } };
 
 /**
  * Stores a forwarded email against its user. Accepted when it comes from the user's own address
@@ -91,7 +93,11 @@ export async function storeInbound(p: PostmarkInbound): Promise<InboundResult> {
 
   const sender = (p.FromFull?.Email ?? emailOf(p.From ?? "")).toLowerCase();
   if (sender !== user.email.toLowerCase() && !fromProvider(sender)) {
-    return { status: "rejected", reason: `Sender ${sender} is neither the account holder nor a ticket seller` };
+    return {
+      status: "rejected",
+      reason: "Sender is neither the account holder nor a ticket seller",
+      wrongSender: { userId: user.id, sender },
+    };
   }
 
   if (p.MessageID) {
@@ -133,6 +139,48 @@ export async function storeInbound(p: PostmarkInbound): Promise<InboundResult> {
     );
   }
   return { status: "stored", userId: user.id, messageId: INBOUND_PREFIX + row.id };
+}
+
+/* ---------- Dropped forwards ---------- */
+
+const NOTICE_GAP_MS = 24 * 3_600_000;
+
+const escapeHtml = (s: string) =>
+  s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+/**
+ * Tells the account holder that a forward was dropped because it came from another address.
+ * Goes to the holder, never the sender: an automatic forwarding rule keeps the original sender,
+ * so replying would mail strangers. At most one notice a day. Returns whether one was sent.
+ */
+export async function noticeDroppedForward(userId: string, sender: string, now = new Date()): Promise<boolean> {
+  const db = await getDb();
+  const [user] = await db
+    .update(schema.users)
+    .set({ inboundNoticeAt: now })
+    .where(
+      and(
+        eq(schema.users.id, userId),
+        or(isNull(schema.users.inboundNoticeAt), lt(schema.users.inboundNoticeAt, new Date(now.getTime() - NOTICE_GAP_MS))),
+      ),
+    )
+    .returning({ email: schema.users.email });
+  if (!user) return false;
+
+  const from = sender.slice(0, 254);
+  const lines = [
+    `An email sent to your ${BRAND} forwarding address from ${from} was not added.`,
+    `We only take forwards sent from ${user.email}, the address you sign in with, or sent straight from a ticket seller.`,
+    `To add it, forward it again from ${user.email}. If you'd rather use ${from}, sign in with that address and use the forwarding address on its Mailboxes page.`,
+    "We haven't kept the email. We send this notice at most once a day.",
+  ];
+  await sendMail({
+    to: user.email,
+    subject: `${BRAND} couldn't add a forwarded email`,
+    text: lines.join("\n\n"),
+    html: lines.map((l, i) => `<p${i === lines.length - 1 ? ' style="color:#666"' : ""}>${escapeHtml(l)}</p>`).join(""),
+  });
+  return true;
 }
 
 /* ---------- Reading back ---------- */
