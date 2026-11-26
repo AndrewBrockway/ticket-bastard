@@ -64,6 +64,13 @@
       "when": 1795682360735,
       "tag": "0008_dropped_forward_notice",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795696831285,
+      "tag": "0009_session_version",
+      "breakpoints": true
     }
   ]
 }
