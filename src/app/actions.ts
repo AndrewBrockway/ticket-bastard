@@ -15,6 +15,7 @@ import { acceptInvite, createInvite, myCircle } from "@/lib/circle";
 import { finishOnboarding } from "@/lib/onboarding";
 import { ReauthRequired } from "@/lib/google";
 import { setAttendance } from "@/lib/catalogue";
+import { setPraise } from "@/lib/been";
 import { decideClaim, isKind, requestClaim, updateProfile } from "@/lib/claims";
 
 const { tickets, allocations, people, bookings, households, ledgerEntries, resales } = schema;
@@ -475,6 +476,7 @@ export async function toggleAttendance(form: FormData): Promise<ActionResult> {
   const ok = await setAttendance(user.id, eventId, s(form, "on") === "1");
   if (!ok) return { ok: false, message: "That gig isn't listed." };
   revalidatePath(`/gigs/${eventId}`);
+  revalidatePath("/been");
   return { ok: true };
 }
 
@@ -560,4 +562,15 @@ export async function keepMyAccount() {
   if (!user) redirect("/");
   if (user.deletionRequestedAt) await restoreAccount(user.id);
   redirect("/account?restored=1");
+}
+
+/* ---------- Been ---------- */
+
+/** One tap on a "what was good" chip on the Been page. Private to the fan. */
+export async function praiseGig(form: FormData): Promise<ActionResult> {
+  const user = await requireUser();
+  const ok = await setPraise(user.id, s(form, "eventId"), s(form, "tag"), s(form, "on") === "1");
+  if (!ok) return { ok: false, message: "That gig isn't on your list." };
+  revalidatePath("/been");
+  return { ok: true };
 }

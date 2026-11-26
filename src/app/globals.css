@@ -173,6 +173,30 @@ h3,
   font-weight: 700;
 }
 
+/* "What was good" on the Been page: a toggle the size of a thumb, filled when chosen. */
+.praise {
+  min-height: 2.5rem;
+  border-radius: 999px;
+  padding: 0.35rem 0.85rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--color-muted);
+  box-shadow: inset 0 0 0 1.5px var(--color-line);
+  cursor: pointer;
+}
+.praise:hover {
+  color: var(--color-ink);
+}
+.praise-on {
+  background: var(--color-ok-soft);
+  color: var(--color-ok);
+  box-shadow: none;
+}
+.praise:disabled {
+  opacity: 0.55;
+  cursor: progress;
+}
+
 .kicker {
   font-size: 0.75rem;
   font-weight: 700;

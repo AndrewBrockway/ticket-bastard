@@ -189,6 +189,22 @@ export const attendances = pgTable(
 ).enableRLS();
 
 /**
+ * What a fan liked about a gig they went to, picked from a short fixed list (src/lib/been.ts). Positive only by design:
+ * there are no stars, no free text and nothing to mark a gig down with, so one rough night can't stick to a small venue or a new band.
+ * Private to the fan for now; nothing here is shown on a public page.
+ */
+export const gigPraise = pgTable(
+  "gig_praise",
+  {
+    userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    eventId: uuid("event_id").notNull().references(() => events.id, { onDelete: "cascade" }),
+    tag: text("tag").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.eventId, t.tag] })],
+).enableRLS();
+
+/**
  * A request to manage a venue or artist page. Exactly one of venueId / artistId is set.
  * status: pending | approved | rejected. An approved claim makes the user a manager of that page.
  * Approval is a human decision by an admin (ADMIN_EMAILS); nothing is verified automatically.
