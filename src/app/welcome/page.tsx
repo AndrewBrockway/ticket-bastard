@@ -80,7 +80,11 @@ export default async function Welcome({ searchParams }: PageProps<"/welcome">) {
 
               {forwardTo && (
                 <section className="panel" aria-label="Forward your tickets">
-                  <ForwardingAddress address={forwardTo} />
+                  <h2 className="text-2xl">Tickets somewhere else?</h2>
+                  <p className="mt-2 mb-4 text-sm text-muted">
+                    Forward your ticket emails here, attachments and all. They turn up as gigs within a minute.
+                  </p>
+                  <ForwardingAddress address={forwardTo} from={user.email} />
                   <form action={leaveWelcome} className="mt-4">
                     <button className="btn btn-ghost btn-small">I&apos;ve forwarded one, take me to my gigs</button>
                   </form>

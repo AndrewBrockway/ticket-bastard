@@ -1422,5 +1422,22 @@ await test("connecting a mailbox only ever returns to the welcome screen or Mail
   }
 });
 
+await test("Mailboxes opens the row that matches the sign-in address", async () => {
+  const { providerFor } = await import("../src/components/mailbox-row");
+  const cases: [string, string][] = [
+    ["a@gmail.com", "gmail"],
+    ["a@googlemail.com", "gmail"],
+    ["a@outlook.com", "microsoft"],
+    ["a@hotmail.co.uk", "microsoft"],
+    ["a@live.com", "microsoft"],
+    ["a@icloud.com", "icloud"],
+    ["a@me.com", "icloud"],
+    ["a@yahoo.co.uk", "yahoo"],
+    ["a@ticket-bastard.com", "other"],
+    ["a@notlive.com", "other"],
+  ];
+  for (const [email, want] of cases) assert.equal(providerFor(email), want, email);
+});
+
 console.log(`\n${passed} passed`);
 process.exit(0);
