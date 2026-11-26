@@ -7,6 +7,7 @@ import {
   timestamp,
   real,
   date,
+  jsonb,
   primaryKey,
   uniqueIndex,
   index,
@@ -347,9 +348,44 @@ export const processedMessages = pgTable(
     outcome: text("outcome").notNull(),
     subject: text("subject"),
     detail: text("detail"),
+    /** For outcome "error": which step failed. fetch | model | schema | persist */
+    errorKind: text("error_kind"),
     processedAt: createdAt(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.messageId] })],
+).enableRLS();
+
+/**
+ * One row per scan run, for spotting failed runs and tracking what Claude costs. Counts only: no user is named.
+ * A row with no finished_at is a run that threw or was cut off by the function time limit.
+ * trigger: cron | manual
+ */
+export const scanRuns = pgTable(
+  "scan_runs",
+  {
+    id: id(),
+    trigger: text("trigger").notNull(),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+    usersOk: integer("users_ok").notNull().default(0),
+    usersFailed: integer("users_failed").notNull().default(0),
+    /** Users with a mailbox that needs reconnecting. */
+    usersReauth: integer("users_reauth").notNull().default(0),
+    /** Users whose backlog didn't fit in the per-run message budget. */
+    usersMore: integer("users_more").notNull().default(0),
+    /** Summed ScanSummary counts: scanned, newBookings, transfers, resales, changes, ignored, needsAttention, errors. */
+    outcomes: jsonb("outcomes").$type<Record<string, number>>().notNull().default({}),
+    /** Errors by processed_messages.error_kind. */
+    errorKinds: jsonb("error_kinds").$type<Record<string, number>>().notNull().default({}),
+    claudeCalls: integer("claude_calls").notNull().default(0),
+    inputTokens: integer("input_tokens").notNull().default(0),
+    outputTokens: integer("output_tokens").notNull().default(0),
+    claudeMs: integer("claude_ms").notNull().default(0),
+    purged: integer("purged").notNull().default(0),
+    purgeFailed: integer("purge_failed").notNull().default(0),
+    inboundCleared: integer("inbound_cleared").notNull().default(0),
+  },
+  (t) => [index("scan_runs_started_idx").on(t.startedAt)],
 ).enableRLS();
 
 /* ---------- Forwarded email ---------- */

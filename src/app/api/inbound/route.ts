@@ -3,6 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 import { env } from "@/lib/env";
 import { noticeDroppedForward, storeInbound, type PostmarkInbound } from "@/lib/inbound";
 import { processMessage } from "@/lib/capture";
+import { describeError } from "@/lib/log";
 
 export const maxDuration = 300;
 
@@ -33,7 +34,7 @@ export async function POST(req: NextRequest) {
         try {
           await noticeDroppedForward(wrong.userId, wrong.sender);
         } catch (e) {
-          console.error("inbound notice failed", e);
+          console.error(`inbound notice failed: ${describeError(e)}`);
         }
       });
     }
@@ -46,7 +47,7 @@ export async function POST(req: NextRequest) {
       // force: someone chose to forward this, so skip the marketing filter.
       await processMessage(result.userId, result.messageId, new Date(), true);
     } catch (e) {
-      console.error("inbound processing failed", e);
+      console.error(`inbound processing failed: ${describeError(e)}`);
     }
   });
   return NextResponse.json(result);

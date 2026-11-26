@@ -8,6 +8,7 @@ import { ticketLikeAttachments } from "./gmail";
 import { canonicalProvider, eventKey, norm, titleMatch, titleSimilarity, venueKey } from "./text";
 import { ensureSelfPerson } from "./users";
 import { syncLedgerForBooking, syncLedgerForTicket } from "./ledger";
+import type { ErrorKind } from "./scan-stats";
 
 const { artists, venues, events, eventArtists, bookings, tickets, ticketFiles, allocations, resales, people } = schema;
 
@@ -15,7 +16,7 @@ const { artists, venues, events, eventArtists, bookings, tickets, ticketFiles, a
 const TBC = "Venue to be confirmed";
 
 export type MessageMeta = { id: string; from: string; subject: string; attachments: Attachment[] };
-export type Outcome = { outcome: string; bookingId?: string; detail?: string };
+export type Outcome = { outcome: string; bookingId?: string; detail?: string; errorKind?: ErrorKind };
 type Booking = typeof bookings.$inferSelect;
 type Match = { booking: Booking; event: typeof events.$inferSelect; venue: typeof venues.$inferSelect | null };
 

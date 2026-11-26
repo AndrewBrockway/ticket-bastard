@@ -3,6 +3,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { env } from "./env";
 import type { ParsedMessage } from "./gmail";
+import { noteClaudeCall } from "./scan-stats";
 
 export const KINDS = [
   "purchase",
@@ -186,14 +187,21 @@ ${body}
     ),
     { type: "text", text },
   ];
-  const res = await anthropic().messages.create({
-    model: env.anthropicModel(),
-    max_tokens: 1500,
-    system: SYSTEM,
-    tools: [TOOL],
-    tool_choice: { type: "tool", name: TOOL.name },
-    messages: [{ role: "user", content }],
-  });
+  const started = performance.now();
+  let res: Anthropic.Message | undefined;
+  try {
+    res = await anthropic().messages.create({
+      model: env.anthropicModel(),
+      max_tokens: 1500,
+      system: SYSTEM,
+      tools: [TOOL],
+      tool_choice: { type: "tool", name: TOOL.name },
+      messages: [{ role: "user", content }],
+    });
+  } finally {
+    // Failed calls count too: they take time and say the model is struggling.
+    noteClaudeCall(performance.now() - started, res?.usage);
+  }
   const block = res.content.find((b) => b.type === "tool_use");
   if (!block || block.type !== "tool_use") throw new Error("Model returned no extraction");
   return normalise(extractionSchema.parse(block.input));

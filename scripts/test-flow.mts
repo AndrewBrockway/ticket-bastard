@@ -687,6 +687,120 @@ await test("a scan reads Gmail, skips marketing, asks Claude, and stores the boo
   }
 });
 
+await test("a recorded run keeps counts, Claude tokens and what kind of error it hit, and names no one", async () => {
+  process.env.ANTHROPIC_API_KEY = "test-key";
+  const { storeTokens } = await import("../src/lib/google");
+  const { scanUser } = await import("../src/lib/capture");
+  const { addScan, recordRun } = await import("../src/lib/scan-runs");
+  const db = await getDb();
+  const rae = await upsertUser({ email: "rae@example.com", name: "Rae" });
+  await storeTokens(rae.id, { access_token: "at", expires_in: 3600, refresh_token: "rt" });
+
+  const gmailMsg = (id: string, subject: string) => ({
+    id,
+    threadId: id,
+    internalDate: String(Date.now()),
+    snippet: subject,
+    payload: {
+      mimeType: "multipart/mixed",
+      headers: [
+        { name: "Subject", value: subject },
+        { name: "From", value: "See Tickets <donotreply@seetickets.com>" },
+      ],
+      parts: [{ mimeType: "text/html", body: { data: Buffer.from("<p>1 x Standing</p>").toString("base64url") } }],
+    },
+  });
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input instanceof Request ? input.url : input);
+    const json = (o: unknown) => new Response(JSON.stringify(o), { status: 200, headers: { "content-type": "application/json" } });
+    if (url.includes("/gmail/v1/users/me/messages?")) return json({ messages: [{ id: "r-bad", threadId: "r-bad" }, { id: "r-ok", threadId: "r-ok" }] });
+    if (url.endsWith("/messages/r-ok?format=full")) return json(gmailMsg("r-ok", "Booking confirmation: Quiet Night In - Order 777"));
+    if (url.endsWith("/messages/r-bad?format=full")) return json(gmailMsg("r-bad", "Booking confirmation: Garbled - Order 778"));
+    if (url.includes("api.anthropic.com")) {
+      const body = JSON.parse(String(init?.body));
+      const garbled = /Order 778/.test(promptText(body.messages[0].content));
+      return json({
+        id: "msg_1",
+        type: "message",
+        role: "assistant",
+        model: body.model,
+        stop_reason: "tool_use",
+        stop_sequence: null,
+        usage: { input_tokens: 100, output_tokens: 20 },
+        content: [
+          {
+            type: "tool_use",
+            id: "tu_1",
+            name: "record_ticket_email",
+            input: garbled
+              ? { kind: "a_kind_we_never_asked_for", confidence: 0.9 }
+              : {
+                  kind: "purchase",
+                  provider: "See Tickets",
+                  order_ref: "777",
+                  event: { title: "Quiet Night In", artists: ["Quiet Night In"], venue_name: "Clwb Ifor Bach", venue_city: "Cardiff", date: futureDate(50) },
+                  quantity: 1,
+                  price_per_ticket_pence: 1500,
+                  total_pence: 1500,
+                  confidence: 0.95,
+                  uncertain_fields: [],
+                },
+          },
+        ],
+      });
+    }
+    throw new Error(`Unexpected fetch in test: ${url}`);
+  }) as typeof fetch;
+
+  try {
+    const before = (await db.select().from(schema.scanRuns)).length;
+    await recordRun("cron", async (totals) => {
+      addScan(totals, await scanUser(rae.id));
+      totals.purged = 2;
+    });
+    const runs = await db.select().from(schema.scanRuns);
+    assert.equal(runs.length, before + 1);
+    const run = runs.find((r) => r.usersOk === 1 && r.purged === 2)!;
+    assert.equal(run.trigger, "cron");
+    assert.ok(run.finishedAt, "a run that completed is marked finished");
+    assert.equal(run.claudeCalls, 2);
+    assert.equal(run.inputTokens, 200);
+    assert.equal(run.outputTokens, 40);
+    assert.equal(run.outcomes.scanned, 2);
+    assert.equal(run.outcomes.newBookings, 1);
+    assert.equal(run.outcomes.errors, 1);
+    assert.deepEqual(run.errorKinds, { schema: 1 }, "an answer in the wrong shape is filed as a schema error");
+    assert.ok(!JSON.stringify(run).includes(rae.id), "the run row carries no user id");
+
+    const [bad] = await db
+      .select()
+      .from(schema.processedMessages)
+      .where(eq(schema.processedMessages.messageId, "r-bad"));
+    assert.equal(bad.outcome, "error");
+    assert.equal(bad.errorKind, "schema");
+
+    // A run that throws stays unfinished, which is how a failed or cut-off run shows up.
+    await assert.rejects(
+      recordRun("manual", async () => {
+        throw new Error("boom");
+      }),
+    );
+    const unfinished = (await db.select().from(schema.scanRuns)).filter((r) => r.trigger === "manual" && !r.finishedAt);
+    assert.equal(unfinished.length, 1);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+await test("what gets logged about a failure is its type and code, never its message", async () => {
+  const { describeError } = await import("../src/lib/log");
+  const { MailError } = await import("../src/lib/mailer");
+  assert.equal(describeError(new MailError(422, 406)), "MailError (422, 406)");
+  assert.equal(describeError(new Error("Could not deliver to someone@example.com")), "Error");
+  assert.equal(describeError("someone@example.com"), "unknown error");
+});
+
 await test("a self-emailed ticket PDF with no details is read on a second pass and becomes a booking", async () => {
   const { storeTokens } = await import("../src/lib/google");
   const { scanUser } = await import("../src/lib/capture");
