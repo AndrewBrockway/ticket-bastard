@@ -1659,5 +1659,76 @@ await test("keeping an account beats a purge already under way, and two friends 
   assert.equal((await balancesFor(second.id))[0].netPence, -2000);
 });
 
+console.log("Been");
+
+await test("Been lists gigs you went to, not ones you only bought for, skipped, sold or haven't had yet", async () => {
+  const { beenFor, setPraise, setlistSearchUrl } = await import("../src/lib/been");
+  const { setAttendance } = await import("../src/lib/catalogue");
+  const db = await getDb();
+  const fan = await upsertUser({ email: "been@example.com", name: "Bea N" });
+  const self = await ensureSelfPerson(fan.id);
+  const mate = await findOrCreatePerson(db, fan.id, "Sam Mate");
+  const [venue] = await db.insert(schema.venues).values({ name: "The Small Room", city: "Cardiff", nameKey: "been-small-room" }).returning();
+  const [band] = await db.insert(schema.artists).values({ name: "The Headliners", nameKey: "been-headliners" }).returning();
+  const [support] = await db.insert(schema.artists).values({ name: "Opening Act", nameKey: "been-opening-act" }).returning();
+
+  const gig = async (key: string, eventDate: string, holders: { personId: string; status?: string; ticket?: string }[], booking: Partial<typeof schema.bookings.$inferInsert> = {}) => {
+    const [e] = await db.insert(schema.events).values({ title: key, eventDate, eventKey: `been-${key}`, venueId: venue.id }).returning();
+    const [b] = await db
+      .insert(schema.bookings)
+      .values({ ownerId: fan.id, eventId: e.id, provider: "DICE", dedupeKey: `been-${key}`, quantity: holders.length, ...booking })
+      .returning();
+    for (const [idx, h] of holders.entries()) {
+      const [t] = await db.insert(schema.tickets).values({ bookingId: b.id, idx, status: h.ticket ?? "held" }).returning();
+      await db.insert(schema.allocations).values({ ticketId: t.id, personId: h.personId, status: h.status ?? "going" });
+    }
+    return e;
+  };
+
+  const went = await gig("Went", futureDate(-30), [{ personId: self.id }, { personId: mate.id }]);
+  await db.insert(schema.eventArtists).values([
+    { eventId: went.id, artistId: band.id, billing: 0 },
+    { eventId: went.id, artistId: support.id, billing: 1 },
+  ]);
+  const older = await gig("Went Earlier", futureDate(-400), [{ personId: self.id }], { shared: false });
+  await gig("Bought For A Mate", futureDate(-20), [{ personId: mate.id }]);
+  await gig("Stayed In", futureDate(-10), [{ personId: self.id, status: "not_going" }]);
+  await gig("Sold Mine", futureDate(-9), [{ personId: self.id, ticket: "sold" }]);
+  await gig("Got Refunded", futureDate(-8), [{ personId: self.id }], { status: "refunded" });
+  await gig("Not Yet", futureDate(30), [{ personId: self.id }]);
+  // Somebody else's gig that the fan said they were at on its public page, with no ticket of their own.
+  const host = await upsertUser({ email: "been-host@example.com", name: "Ho St" });
+  const [walkUp] = await db.insert(schema.events).values({ title: "Paid On The Door", eventDate: futureDate(-60), eventKey: "been-walk-up" }).returning();
+  await db.insert(schema.bookings).values({ ownerId: host.id, eventId: walkUp.id, provider: "DICE", dedupeKey: "been-walk-up", quantity: 1 });
+  assert.equal(await setAttendance(fan.id, walkUp.id, true), true);
+
+  const been = await beenFor(fan.id);
+  assert.deepEqual(been.gigs.map((g) => g.title), ["Went", "Paid On The Door", "Went Earlier"], "newest first");
+  assert.deepEqual(been.stats, { gigs: 3, artists: 2, venues: 1 });
+  const [first, door, last] = been.gigs;
+  assert.deepEqual(first.with, ["Sam Mate"]);
+  assert.deepEqual(first.artists.map((a) => a.name), ["The Headliners", "Opening Act"], "in billing order");
+  assert.equal(first.venue?.name, "The Small Room");
+  assert.equal(first.listed, true);
+  assert.equal(first.wasThere, false, "holding a ticket never marks you as there in public");
+  assert.ok(first.bookingId);
+  assert.equal(door.wasThere, true);
+  assert.equal(door.bookingId, null, "no way in to someone else's booking");
+  assert.equal(last.listed, false, "a gig whose only booking is hidden has no public page");
+  assert.equal(setlistSearchUrl(first), "https://www.setlist.fm/search?query=The%20Headliners%20The%20Small%20Room");
+
+  // Praise: from the fixed list only, for gigs on your own list only, and yours alone.
+  assert.equal(await setPraise(fan.id, went.id, "great_sound", true), true);
+  assert.equal(await setPraise(fan.id, went.id, "great_sound", true), true, "tapping twice is harmless");
+  assert.equal(await setPraise(fan.id, went.id, "see_again", true), true);
+  assert.equal(await setPraise(fan.id, went.id, "terrible_sound", true), false, "there is nothing negative to pick");
+  assert.equal(await setPraise(host.id, went.id, "great_sound", true), false, "not a gig the host went to");
+  assert.equal(await setPraise(fan.id, older.id, "proper_crowd", true), true);
+  assert.deepEqual((await beenFor(fan.id)).gigs[0].praise.sort(), ["great_sound", "see_again"]);
+  assert.equal(await setPraise(fan.id, went.id, "great_sound", false), true);
+  assert.deepEqual((await beenFor(fan.id)).gigs[0].praise, ["see_again"]);
+  assert.equal((await db.select().from(schema.gigPraise)).length, 2);
+});
+
 console.log(`\n${passed} passed`);
 process.exit(0);

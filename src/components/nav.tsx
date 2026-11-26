@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 
 const ITEMS = [
   ["/dashboard", "Gigs"],
+  ["/been", "Been"],
   ["/todo", "To do"],
   ["/money", "Money"],
   ["/people", "People"],
@@ -24,7 +25,7 @@ const PLACEMENT = {
    */
   bar: {
     nav:
-      "sticky top-0 z-20 -mx-4 mb-6 grid grid-cols-5 border-b border-line bg-concrete/95 px-2 backdrop-blur sm:hidden " +
+      "sticky top-0 z-20 -mx-4 mb-6 grid grid-cols-6 border-b border-line bg-concrete/95 px-2 backdrop-blur sm:hidden " +
       "standalone:fixed standalone:inset-x-0 standalone:top-auto standalone:bottom-0 standalone:mx-0 standalone:mb-0 " +
       "standalone:border-t standalone:border-b-0 standalone:bg-paper standalone:pb-[env(safe-area-inset-bottom)]",
     link: "border-b-[3px] py-2.5 text-center standalone:border-t-[3px] standalone:border-b-0 standalone:py-3",

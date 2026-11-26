@@ -99,7 +99,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
 
         {past.length > 0 && (
           <details className="mt-10">
-            <summary className="cursor-pointer text-lg font-bold">Been ({past.length})</summary>
+            <summary className="cursor-pointer text-lg font-bold">Past bookings ({past.length})</summary>
             <ul className="mt-3 divide-y divide-line rounded-xl bg-paper">
               {past.map((v) => (
                 <li key={v.booking.id}>
