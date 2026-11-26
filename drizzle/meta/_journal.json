@@ -85,6 +85,13 @@
       "when": 1795698398461,
       "tag": "0011_gig_praise",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1795713958411,
+      "tag": "0012_person_invite",
+      "breakpoints": true
     }
   ]
 }

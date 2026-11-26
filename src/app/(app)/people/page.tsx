@@ -3,7 +3,9 @@ import { getDb, schema } from "@/db";
 import { requireUser } from "@/lib/session";
 import { myPeople } from "@/lib/queries";
 import { ActionForm, Submit } from "@/components/action-form";
-import { addHousehold, addPerson, updatePerson } from "@/app/actions";
+import { InviteLink } from "@/components/invite-link";
+import { BRAND } from "@/lib/brand";
+import { addHousehold, addPerson, makePersonInvite, updatePerson } from "@/app/actions";
 
 export default async function PeoplePage() {
   const user = await requireUser();
@@ -15,8 +17,9 @@ export default async function PeoplePage() {
     <main className="space-y-6">
       <h1 className="text-4xl font-extrabold">People</h1>
       <p className="max-w-2xl text-muted">
-        Everyone you might buy a ticket for. People in your circle are linked to their own accounts, so they see their tickets and what
-        they owe. Everyone else gets calendar invites by email. Put couples in a household so one of them can settle for both.
+        Everyone you might buy a ticket for. A name is enough to give someone a ticket. Invite them when you want them to see it: the
+        link is theirs alone, and their tickets and what they owe come with them. Put couples in a household so one of them can settle for
+        both.
       </p>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
@@ -56,6 +59,19 @@ export default async function PeoplePage() {
                     <Submit className="btn btn-ghost btn-small">Save</Submit>
                   </ActionForm>
                 )}
+                {!person.isSelf &&
+                  (person.linkedUserId ? (
+                    <p className="mt-2 text-sm text-muted">Joined</p>
+                  ) : (
+                    <div className="mt-2">
+                      <InviteLink
+                        make={makePersonInvite.bind(null, person.id)}
+                        label={`Invite ${person.name.split(" ")[0]}`}
+                        shareText={`I'm keeping track of our gig tickets on ${BRAND}. This link is yours:`}
+                        className="btn btn-ghost btn-small"
+                      />
+                    </div>
+                  ))}
               </li>
             ))}
           </ul>
@@ -68,7 +84,7 @@ export default async function PeoplePage() {
             </h2>
             <ActionForm action={addPerson} className="mt-3 space-y-2">
               <input name="name" className="field" placeholder="Name" aria-label="Name" required />
-              <input name="email" type="email" className="field" placeholder="Email, for invites" aria-label="Email" />
+              <input name="email" type="email" className="field" placeholder="Email, optional, for calendar invites" aria-label="Email" />
               <Submit>Add</Submit>
             </ActionForm>
           </section>

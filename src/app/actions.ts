@@ -447,6 +447,16 @@ export async function makeInvite(): Promise<ActionResult> {
   return { ok: true, link: `/invite/${token}` };
 }
 
+/** A link for one guest in your address book. Accepting it makes that guest the friend's own account. */
+export async function makePersonInvite(personId: string): Promise<ActionResult> {
+  const user = await requireUser();
+  const c = await myCircle(user.id);
+  if (!c) return { ok: false };
+  const token = await createInvite(user.id, c.circle.id, String(personId));
+  if (!token) return { ok: false, message: "They have already joined." };
+  return { ok: true, link: `/invite/${token}` };
+}
+
 export async function renameCircle(form: FormData): Promise<ActionResult> {
   const user = await requireUser();
   const c = await myCircle(user.id);
@@ -460,9 +470,12 @@ export async function renameCircle(form: FormData): Promise<ActionResult> {
 
 export async function joinCircle(form: FormData) {
   const user = await requireUser();
-  const r = await acceptInvite(user.id, s(form, "token"));
-  if (!r.ok) redirect(`/invite/${s(form, "token")}?error=1`);
+  const token = s(form, "token");
+  const r = await acceptInvite(user.id, token, { leaveCurrent: s(form, "leave") === "1" });
+  // "own" and "confirm" are explained by the invite page itself; only a dead link gets the expired message.
+  if (!r.ok) redirect(r.reason === "gone" ? `/invite/${token}?error=1` : `/invite/${token}`);
   refresh();
+  revalidatePath("/people");
   // Joining counts as set up: the gigs shared with them are the point, and their own mailbox is optional.
   redirect("/dashboard?joined=1");
 }

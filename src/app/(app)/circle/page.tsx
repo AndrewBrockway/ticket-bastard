@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { requireUser } from "@/lib/session";
 import { myCircle } from "@/lib/circle";
 import { visibleBookings } from "@/lib/queries";
@@ -66,7 +67,7 @@ export default async function CirclePage({ searchParams }: PageProps<"/circle">)
                 ))}
               </div>
             ) : (
-              <p className="text-muted">Nothing shared yet. Once friends join and connect Gmail, their gigs appear here.</p>
+              <p className="text-muted">Nothing shared yet. Once friends join and connect a mailbox, their gigs appear here.</p>
             )}
           </section>
         </section>
@@ -80,7 +81,7 @@ export default async function CirclePage({ searchParams }: PageProps<"/circle">)
               {c?.members.map((m) => (
                 <li key={m.user.id} className="flex justify-between gap-2">
                   <span className="font-semibold">{m.user.id === user.id ? "You" : m.user.name ?? m.user.email}</span>
-                  <span className="text-sm text-muted">{m.user.lastScanAt ? "Gmail connected" : "Not scanned yet"}</span>
+                  {(m.user.lastScanAt || m.user.microsoftLastScanAt) && <span className="text-sm text-muted">Mailbox connected</span>}
                 </li>
               ))}
             </ul>
@@ -90,8 +91,12 @@ export default async function CirclePage({ searchParams }: PageProps<"/circle">)
               Invite a friend
             </h2>
             <p className="mt-2 text-sm text-muted">
-              Send them a link. They sign in with Google, join this circle, and you can see each other&apos;s shared bookings. Links work
-              once and expire after two weeks.
+              Send them a link. They sign in, join this circle, and you can see each other&apos;s shared bookings. Links work once and
+              expire after two weeks. Already given someone a ticket? Invite them from{" "}
+              <Link className="link" href="/people">
+                People
+              </Link>{" "}
+              so it comes with them.
             </p>
             <div className="mt-3">
               <InviteLink make={makeInvite} />
