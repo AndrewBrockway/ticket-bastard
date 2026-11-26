@@ -11,6 +11,7 @@ Working name. "GigTab" is under consideration, so keep brand strings in one plac
 - **No advertising, no PII mining.** Never add analytics, tracking pixels, ad SDKs or third-party scripts that profile users. Collect only the data a feature needs, and say why in the PR.
 - **Email access is minimal and read-only.** Request the narrowest OAuth scopes available. Parse ticket emails only, store the extracted ticket data, and never keep raw email bodies longer than processing needs.
 - **Public pages are opt-in.** Nothing about a user appears on a public gig, venue or artist page unless they actively chose "I was there" or claimed a profile.
+- **Paying never buys a better score.** Ratings, reviews, rankings and listings order are never changed, hidden or softened because a venue, artist or merchant pays us. Paid tools add information; they never edit what fans said.
 - Merchants, artists and venues pay. Fans get a modest premium tier or pay-what-you-can, and a real share of fan income goes to a grassroots venue fund. Don't build anything that contradicts this model.
 
 ## Stack
@@ -73,10 +74,11 @@ Model new features on these objects rather than inventing parallel ones. The sam
 
 ## Current status
 
-Live in production: Google sign-in and Gmail scan, community v1 (public gig, venue and artist pages built from parsed tickets plus opt-in "I was there"), and claimable venue and artist profiles.
+Live in production: Google sign-in and Gmail scan, community v1 (public gig, venue and artist pages built from parsed tickets plus opt-in "I was there"), claimable venue and artist profiles, and email-link sign-in through Postmark (confirmed with iCloud and Outlook.com addresses on 2026-11-26). Postmark's account is registered to `hello@ticket-bastard.com`, because it won't accept a free email address.
+
+Forwarding to a personal address works (confirmed from iCloud and Outlook.com on 2026-11-26), but it still uses Postmark's own `…@inbound.postmarkapp.com` address. A branded `in.ticket-bastard.com` address needs an MX record and the inbound domain set in Postmark. The inbound webhook must point at `https://www.ticket-bastard.com/api/inbound`: the bare domain redirects and drops the webhook password. A Microsoft account created with a non-Microsoft address sends from a hidden `outlook_…@outlook.com` alias, so its forwards are dropped until the user sets the default From address in Outlook (Settings → Mail → Sync email).
 
 Merged but waiting on setup:
-- Email-link sign-in and Postmark forwarding need a Postmark account. Postmark won't accept a free email address for sign-up, so `hello@ticket-bastard.com` exists for this. The "Email me a link" form is visible but fails until `POSTMARK_SERVER_TOKEN` is set.
 - The Microsoft connector stays hidden until `MICROSOFT_CLIENT_ID` is set. It needs the Entra app registration, and publisher verification before most people can use it.
 
 Not built yet: follows, setlists, user-generated content (fan chatter, venue posts such as drink deals), a guide to setting up auto-forwarding in iCloud and Yahoo.
