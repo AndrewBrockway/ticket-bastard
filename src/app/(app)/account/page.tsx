@@ -2,14 +2,12 @@ import Link from "next/link";
 import { requireUser } from "@/lib/session";
 import { signOutEverywhereElse } from "@/app/actions";
 
-const CONTACT = "hello@ticket-bastard.com";
-
 const longDate = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/London" });
 
 /** The account itself, as opposed to its mailboxes: who you are here, where you're signed in, and how to leave. */
 export default async function Account({ searchParams }: PageProps<"/account">) {
   const user = await requireUser();
-  const { signedout } = await searchParams;
+  const { signedout, restored } = await searchParams;
 
   return (
     <main className="mx-auto max-w-2xl space-y-6">
@@ -18,6 +16,11 @@ export default async function Account({ searchParams }: PageProps<"/account">) {
           Back to gigs
         </Link>
         <h1 className="mt-2 text-5xl sm:text-6xl">Account</h1>
+        {restored !== undefined && (
+          <p role="status" className="mt-4 rounded-xl bg-ok-soft px-4 py-3 text-ok">
+            Your account is staying. Connect your mailboxes again from Mailboxes to pick up new tickets.
+          </p>
+        )}
       </div>
 
       <section aria-labelledby="you" className="panel">
@@ -65,13 +68,13 @@ export default async function Account({ searchParams }: PageProps<"/account">) {
           Delete account
         </h2>
         <p className="mt-2 text-muted">
-          To delete your account and everything in it, email{" "}
-          <a href={`mailto:${CONTACT}?subject=Delete%20my%20account`} className="link">
-            {CONTACT}
-          </a>{" "}
-          from <span className="wrap-anywhere">{user.email}</span>.
+          This removes your bookings, tickets, mailbox connections and gig history. Friends keep the tickets they hold and their record of
+          what was owed. You&apos;ll see exactly what goes before anything is deleted.
         </p>
-        <p className="mt-3 text-sm text-muted">
+        <Link href="/account/delete" className="btn btn-danger mt-4 min-h-12 w-full sm:w-auto sm:px-6">
+          Delete my account
+        </Link>
+        <p className="mt-4 text-sm text-muted">
           Just want a break?{" "}
           <Link href="/mailboxes" className="link">
             Disconnect your mailboxes

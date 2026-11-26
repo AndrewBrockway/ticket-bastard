@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { and, eq, inArray } from "drizzle-orm";
 import { getDb, schema } from "@/db";
-import { createSession, requireUser, revokeSessions } from "@/lib/session";
+import { clearSession, createSession, currentUser, requireUser, revokeSessions } from "@/lib/session";
+import { requestDeletion, restoreAccount } from "@/lib/account-deletion";
 import { bookingFor, circleMateIds } from "@/lib/queries";
 import { markPaid, shareOfOrder, syncLedgerForBooking, syncLedgerForTicket } from "@/lib/ledger";
 import { ensureSelfPerson } from "@/lib/users";
@@ -542,4 +543,21 @@ export async function signOutEverywhereElse() {
   await revokeSessions(user.id);
   await createSession(user.id);
   redirect("/account?signedout=1");
+}
+
+/** The confirmation step on /account/delete. The address has to be typed out, so it can't happen by a stray tap. */
+export async function deleteMyAccount(form: FormData) {
+  const user = await requireUser();
+  if (s(form, "email").toLowerCase() !== user.email.toLowerCase()) redirect("/account/delete?error=email");
+  await requestDeletion(user.id);
+  await clearSession();
+  redirect("/?deleted=1");
+}
+
+/** "Keep my account" on /restore, for someone who signed in during the grace period. */
+export async function keepMyAccount() {
+  const user = await currentUser();
+  if (!user) redirect("/");
+  if (user.deletionRequestedAt) await restoreAccount(user.id);
+  redirect("/account?restored=1");
 }
