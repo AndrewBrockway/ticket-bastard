@@ -50,7 +50,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
             </a>
           )}
         </div>
-        <EmailSignIn sent={typeof sent === "string" ? sent : undefined} />
+        <EmailSignIn sent={sent !== undefined} />
         <p className="mt-4 max-w-xl text-sm text-muted">
           Signing in shares only your name and email address. Once you&apos;re in, you choose how your tickets get here: connect Gmail
           or Outlook (read-only, ticket emails only), or forward ticket emails to your own {BRAND} address.
