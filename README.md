@@ -22,7 +22,7 @@ Changes such as postponements move the booking to the new date. A second email a
 
 - Next.js 16 (App Router, server actions), TypeScript, Tailwind 4
 - Postgres via Drizzle ORM. Supabase in production; an embedded PGlite database in `./.data` locally, so you can run it with no database at all
-- Signing in and connecting a mailbox are separate steps. "Continue with Google" asks for name and email only and keeps no tokens; an email link works for any address. Once signed in, "Connect Gmail" on the Mailboxes page asks for `gmail.readonly` and `calendar.events.owned`. Both Google flows return to `/api/auth/callback`. Tokens are encrypted at rest with AES-GCM
+- Signing in and connecting a mailbox are separate steps. "Sign in with Google" asks for name and email only and keeps no tokens; an email link works for any address. Once signed in, "Connect Gmail" on the Mailboxes page asks for `gmail.readonly` and `calendar.events.owned`. Both Google flows return to `/api/auth/callback`. Tokens are encrypted at rest with AES-GCM
 - Claude (Haiku by default) for classification and extraction, using a forced tool call with a strict schema, a confidence score and a list of guessed fields. Low confidence or missing dates flag the booking for a human check
 - Ticket files stay in the buyer's Gmail. The app stores a pointer and streams the file only to the buyer and people holding a ticket on that booking
 
@@ -148,7 +148,7 @@ People on iCloud, Outlook or anything else can sign in with a one-time email lin
 | `INBOUND_ADDRESS` | `tickets@in.yourdomain` (or the Postmark inbound address while testing) |
 | `INBOUND_WEBHOOK_SECRET` | the SECRET from the webhook URL |
 
-5. Run `npm run db:migrate` against Supabase, then redeploy. Until `POSTMARK_SERVER_TOKEN` is set, the "Email me a link" form on the home page fails in production.
+5. Run `npm run db:migrate` against Supabase, then redeploy. Until `POSTMARK_SERVER_TOKEN` is set, the "Email me a sign-in link" form on the home page fails in production.
 
 How it behaves:
 - Sign-in links work once, expire after 15 minutes, and are limited to five an hour per address. The link opens a confirm page, so mail scanners that prefetch links can't use it up.
