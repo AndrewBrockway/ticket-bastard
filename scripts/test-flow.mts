@@ -917,6 +917,34 @@ await test("a sign-in link works once, then not again", async () => {
   assert.equal(await redeemSignInToken("made-up"), null);
 });
 
+await test("after asking for a link, the address is kept in a cookie and never in the URL", async () => {
+  const { NextRequest } = await import("next/server");
+  const { POST } = await import("../src/app/api/auth/email/route");
+  const form = new FormData();
+  form.set("email", "Private.Person@icloud.com");
+  const realLog = console.log;
+  console.log = () => {};
+  let res: Response;
+  try {
+    res = await POST(new NextRequest("http://localhost/api/auth/email", { method: "POST", body: form }));
+  } finally {
+    console.log = realLog;
+  }
+  const location = res.headers.get("location") ?? "";
+  assert.match(location, /\/\?sent=1$/);
+  assert.doesNotMatch(decodeURIComponent(location), /private\.person|icloud/i, "no address in the URL");
+  const cookie = res.headers.get("set-cookie") ?? "";
+  assert.match(decodeURIComponent(cookie), /tb_link_sent=pr•••••@icloud\.com;/, "only a masked address is kept");
+  assert.doesNotMatch(decodeURIComponent(cookie), /private\.person/);
+  assert.match(cookie, /HttpOnly/i);
+  assert.match(cookie, /Max-Age=900/);
+
+  const { maskEmail } = await import("../src/lib/magic");
+  assert.equal(maskEmail("jo@mac.com"), "j•••••@mac.com", "a short name keeps one letter");
+  assert.equal(maskEmail("a@b.co"), "a•••••@b.co");
+  assert.equal(maskEmail("abcdefghijkl@gmail.com"), "ab•••••@gmail.com", "the length isn't given away");
+});
+
 await test("sign-in links are rate limited per address", async () => {
   const { sendSignInLink } = await import("../src/lib/magic");
   const realLog = console.log;

@@ -40,7 +40,7 @@ export default async function InvitePage({ params, searchParams }: PageProps<"/i
                 Continue with Google to join
               </a>
             )}
-            {!user && <EmailSignIn next={`/invite/${token}`} sent={typeof sent === "string" ? sent : undefined} />}
+            {!user && <EmailSignIn next={`/invite/${token}`} sent={sent !== undefined} />}
           </div>
         </>
       )}

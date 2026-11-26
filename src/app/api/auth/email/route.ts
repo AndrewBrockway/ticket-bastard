@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { env } from "@/lib/env";
-import { safeNext, sendSignInLink, validEmail } from "@/lib/magic";
+import { rememberLinkSent, safeNext, sendSignInLink, validEmail } from "@/lib/magic";
 
 /** Emails a one-time sign-in link. For people who don't use Gmail. */
 export async function POST(req: NextRequest) {
@@ -19,5 +19,8 @@ export async function POST(req: NextRequest) {
     console.error("sign-in link failed", e);
     return go("error=send");
   }
-  return go(`sent=${encodeURIComponent(email.toLowerCase())}`);
+  // The address goes in a cookie, not the URL, so it isn't left in the address bar or history.
+  const res = go("sent=1");
+  rememberLinkSent(res, email.toLowerCase());
+  return res;
 }

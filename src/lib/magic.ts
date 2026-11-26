@@ -1,4 +1,6 @@
 import "server-only";
+import { cookies } from "next/headers";
+import type { NextResponse } from "next/server";
 import { and, eq, gt, isNull } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { env } from "./env";
@@ -15,6 +17,36 @@ export const validEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) &&
 
 export function safeNext(v: string | null | undefined) {
   return v && v.startsWith("/") && !v.startsWith("//") ? v : "/dashboard";
+}
+
+/**
+ * Where the last sign-in link went, for the "Check your inbox" note. Only a masked address
+ * (an•••••@icloud.com) is kept, in a short-lived cookie rather than the URL, so the full address
+ * never sits in the address bar, browser history or the browser's cookie store.
+ */
+const SENT_COOKIE = "tb_link_sent";
+
+/** First two letters of the name (one if it's that short), a fixed run of dots so the length isn't given away, then the domain. */
+export function maskEmail(email: string): string {
+  const at = email.lastIndexOf("@");
+  const local = email.slice(0, at);
+  return `${local.slice(0, local.length > 2 ? 2 : 1)}•••••${email.slice(at)}`;
+}
+
+export function rememberLinkSent(res: NextResponse, email: string) {
+  res.cookies.set(SENT_COOKIE, maskEmail(email), {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: TTL_MS / 1000,
+  });
+}
+
+/** The masked address the last link went to, or null once the cookie has gone. */
+export async function linkSentTo(): Promise<string | null> {
+  const v = (await cookies()).get(SENT_COOKIE)?.value;
+  return v && /^[^\s@]{1,2}•••••@[^\s@]+\.[^\s@]+$/.test(v) && v.length <= 260 ? v : null;
 }
 
 /** Creates a one-time sign-in link and emails it. Returns false when the address has asked too often. */

@@ -1,9 +1,15 @@
-/** "Sign in by email link" form, used on the home and invite pages. Posts to /api/auth/email. */
-export function EmailSignIn({ next, sent }: { next?: string; sent?: string }) {
+import { linkSentTo } from "@/lib/magic";
+
+/**
+ * "Sign in by email link" form, used on the home and invite pages. Posts to /api/auth/email.
+ * `sent` is the page's ?sent= flag; the address itself comes from a cookie, never the URL.
+ */
+export async function EmailSignIn({ next, sent }: { next?: string; sent?: boolean }) {
   if (sent) {
+    const to = await linkSentTo();
     return (
       <p role="status" className="mt-6 max-w-xl rounded-xl bg-concrete px-4 py-3">
-        Check {sent} for a sign-in link. It works once and expires in 15 minutes.
+        Check {to ?? "your inbox"} for a sign-in link. It works once and expires in 15 minutes.
       </p>
     );
   }
