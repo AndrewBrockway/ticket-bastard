@@ -71,6 +71,13 @@
       "when": 1795696831285,
       "tag": "0009_session_version",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795697707766,
+      "tag": "0010_account_deletion",
+      "breakpoints": true
     }
   ]
 }

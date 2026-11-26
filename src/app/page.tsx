@@ -1,9 +1,10 @@
 import { redirect } from "next/navigation";
-import { currentUserId } from "@/lib/session";
+import { currentUser } from "@/lib/session";
 import { SignIn } from "@/components/email-signin";
 import { Wordmark } from "@/components/wordmark";
 import { FLYER_COLOURS } from "@/lib/text";
 import { BRAND } from "@/lib/brand";
+import { GRACE_DAYS } from "@/lib/account-deletion";
 import Link from "next/link";
 
 const ERRORS: Record<string, string> = {
@@ -18,8 +19,9 @@ const ERRORS: Record<string, string> = {
 };
 
 export default async function Home({ searchParams }: PageProps<"/">) {
-  if (await currentUserId()) redirect("/dashboard");
-  const { error, sent } = await searchParams;
+  const user = await currentUser();
+  if (user) redirect(user.deletionRequestedAt ? "/restore" : "/dashboard");
+  const { error, sent, deleted } = await searchParams;
   const devLogin = process.env.DEV_LOGIN === "true" && process.env.NODE_ENV !== "production";
 
   return (
@@ -39,6 +41,12 @@ export default async function Home({ searchParams }: PageProps<"/">) {
           {typeof error === "string" && (
             <p role="alert" className="mb-4 max-w-md rounded-xl bg-warn-soft px-4 py-3 text-warn">
               {ERRORS[error] ?? "Sign-in didn't work. Try again."}
+            </p>
+          )}
+          {deleted !== undefined && (
+            <p role="status" className="mb-4 max-w-md rounded-xl bg-concrete px-4 py-3 ring-[1.5px] ring-line ring-inset">
+              You&apos;re signed out everywhere and your mailboxes are disconnected. Your account will be deleted in {GRACE_DAYS} days; we&apos;ve
+              emailed you the date. Sign in before then if you change your mind.
             </p>
           )}
           <SignIn sent={sent !== undefined} />

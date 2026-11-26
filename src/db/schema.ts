@@ -47,6 +47,8 @@ export const users = pgTable("users", {
   onboardedAt: timestamp("onboarded_at", { withTimezone: true }),
   /** Carried in every session cookie. "Sign out everywhere" adds one, which makes every older cookie invalid. */
   sessionVersion: integer("session_version").notNull().default(0),
+  /** When the user asked to delete their account. The daily cron purges it 14 days later; signing in before then can undo it. */
+  deletionRequestedAt: timestamp("deletion_requested_at", { withTimezone: true }),
   createdAt: createdAt(),
 }).enableRLS();
 

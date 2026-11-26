@@ -25,13 +25,19 @@ export async function currentUser(): Promise<SessionUser | null> {
   return userFromToken((await cookies()).get(COOKIE)?.value);
 }
 
-/** Checked against the database like `currentUser`, so a revoked cookie or a deleted account never yields an id. */
+/**
+ * Checked against the database like `currentUser`, so a revoked cookie or a deleted account never yields an id.
+ * An account waiting to be deleted counts as signed out here: it can do nothing until its owner chooses to keep it.
+ */
 export async function currentUserId(): Promise<string | null> {
-  return (await currentUser())?.id ?? null;
+  const u = await currentUser();
+  return u && !u.deletionRequestedAt ? u.id : null;
 }
 
+/** For pages and actions that need a signed-in user. Someone who has asked to delete their account is sent to /restore. */
 export async function requireUser(): Promise<SessionUser> {
   const u = await currentUser();
   if (!u) redirect("/");
+  if (u.deletionRequestedAt) redirect("/restore");
   return u;
 }

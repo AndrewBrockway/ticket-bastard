@@ -4,10 +4,11 @@ import { getDb, schema } from "@/db";
 import { scanUser } from "@/lib/capture";
 import { env } from "@/lib/env";
 import { sweepInbound } from "@/lib/inbound";
+import { purgeDueAccounts } from "@/lib/account-deletion";
 
 export const maxDuration = 300;
 
-/** Called by Vercel Cron. Scans every connected Gmail and Outlook inbox for new ticket emails. */
+/** Called by Vercel Cron. Purges accounts due for deletion, then scans every connected Gmail and Outlook inbox for new ticket emails. */
 export async function GET(req: NextRequest) {
   const secret = env.cronSecret();
   if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) {
@@ -19,6 +20,8 @@ export async function GET(req: NextRequest) {
     .from(schema.users)
     .where(or(isNotNull(schema.users.googleRefreshTokenEnc), isNotNull(schema.users.microsoftRefreshTokenEnc)));
   const results: Record<string, unknown> = {};
+  // Accounts whose owners asked to delete them, once the grace period has run out. First, so a long run of scans can never crowd it out.
+  results.accounts = await purgeDueAccounts();
   for (const u of users) {
     try {
       results[u.id] = await scanUser(u.id);

@@ -1,3 +1,4 @@
+import { GRACE_DAYS } from "@/lib/account-deletion";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BRAND } from "@/lib/brand";
@@ -6,7 +7,7 @@ import { Wordmark } from "@/components/wordmark";
 export const metadata: Metadata = { title: `Privacy policy · ${BRAND}` };
 
 const CONTACT = "hello@ticket-bastard.com";
-const UPDATED = "25 November 2026";
+const UPDATED = "26 November 2026";
 
 /**
  * The privacy policy Google's OAuth verification asks for. It must describe what the code actually does:
@@ -34,7 +35,8 @@ export default function Privacy() {
             <li>No adverts, no tracking, no analytics. We don&apos;t sell or share your data.</li>
             <li>Nothing about you appears on a public page unless you choose it.</li>
             <li>
-              You can disconnect a mailbox at any time, and ask us to delete everything by emailing{" "}
+              You can disconnect a mailbox at any time, and delete your account and everything in it from the Account page. If you
+              can&apos;t sign in, email{" "}
               <a className="link" href={`mailto:${CONTACT}`}>
                 {CONTACT}
               </a>
@@ -186,8 +188,15 @@ export default function Privacy() {
 
         <Section title="How long we keep it">
           <p>
-            We keep your account and bookings until you ask us to delete them. Disconnecting a mailbox deletes its access tokens straight away.
+            We keep your account and bookings until you delete them. Disconnecting a mailbox deletes its access tokens straight away.
             Forwarded email text is deleted as described above.
+          </p>
+          <p>
+            When you delete your account from the Account page, we sign you out everywhere, disconnect your mailboxes, and remove forwarded
+            email and your &ldquo;I was there&rdquo; marks straight away. The rest is deleted {GRACE_DAYS} days later; sign in before then and you
+            can keep it. Friends who hold tickets in your bookings keep those tickets and their record of what was owed, and you stay in their
+            list of people as a name without your email address. Disconnecting Outlook deletes our tokens but doesn&apos;t remove the permission
+            in your Microsoft account, and gigs we added to your Google Calendar stay there.
           </p>
         </Section>
 

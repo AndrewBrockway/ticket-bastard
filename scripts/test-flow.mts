@@ -1494,5 +1494,170 @@ await test("a session is refused once its account is gone, or if it wasn't signe
   assert.equal(await userFromToken("nonsense"), null);
 });
 
+console.log("Deleting an account");
+
+await test("asking to delete cuts off email and sessions at once, keeps the rest for 14 days, and can be undone", async () => {
+  const { requestDeletion, restoreAccount, purgeDueAccounts, purgeDate, GRACE_DAYS } = await import("../src/lib/account-deletion");
+  const { signSessionToken, userFromToken } = await import("../src/lib/session-token");
+  const db = await getDb();
+  const user = await upsertUser({ email: "second-thoughts@example.com", name: "Second Thoughts" });
+  const [gig] = await db.insert(schema.events).values({ title: "Grace Period", eventDate: GIG, eventKey: "grace-period-gig" }).returning();
+  await db
+    .update(schema.users)
+    .set({ microsoftEmail: "st@outlook.com", microsoftRefreshTokenEnc: "enc", microsoftAccessTokenEnc: "enc", inboundAlias: "stalias01" })
+    .where(eq(schema.users.id, user.id));
+  await db.insert(schema.inboundMessages).values({ userId: user.id, fromAddress: user.email, subject: "Fwd: tickets", text: "raw email text" });
+  await db.insert(schema.attendances).values({ userId: user.id, eventId: gig.id });
+  await db.insert(schema.bookings).values({ ownerId: user.id, eventId: gig.id, provider: "DICE", dedupeKey: "st-1", quantity: 1 });
+  const cookie = await signSessionToken(user.id);
+
+  const when = await requestDeletion(user.id);
+  const [after] = await db.select().from(schema.users).where(eq(schema.users.id, user.id));
+  assert.ok(after.deletionRequestedAt);
+  assert.equal(when?.getTime(), purgeDate(after.deletionRequestedAt).getTime());
+  assert.equal(GRACE_DAYS, 14);
+  assert.equal(after.microsoftRefreshTokenEnc, null, "mailbox disconnected");
+  assert.equal(after.inboundAlias, null, "forwarding address gone");
+  assert.equal((await db.select().from(schema.inboundMessages).where(eq(schema.inboundMessages.userId, user.id))).length, 0, "forwarded email gone");
+  assert.equal((await db.select().from(schema.attendances).where(eq(schema.attendances.userId, user.id))).length, 0, "no longer counted on public pages");
+  assert.equal(await userFromToken(cookie), null, "signed out everywhere");
+  assert.equal((await db.select().from(schema.bookings).where(eq(schema.bookings.ownerId, user.id))).length, 1, "bookings wait out the grace period");
+
+  // Asking twice doesn't restart the clock.
+  await requestDeletion(user.id);
+  const [again] = await db.select().from(schema.users).where(eq(schema.users.id, user.id));
+  assert.equal(again.deletionRequestedAt?.getTime(), after.deletionRequestedAt.getTime());
+
+  const day = 86_400_000;
+  assert.deepEqual(await purgeDueAccounts(new Date(Date.now() + 13 * day)), { purged: 0, failed: 0 }, "not before day 14");
+  await restoreAccount(user.id);
+  assert.deepEqual(await purgeDueAccounts(new Date(Date.now() + 30 * day)), { purged: 0, failed: 0 }, "a kept account is never purged");
+  assert.equal((await db.select().from(schema.users).where(eq(schema.users.id, user.id))).length, 1);
+});
+
+await test("purging removes the leaver and hands friends their tickets, debts and circle", async () => {
+  const { deletionImpact, purgeDueAccounts } = await import("../src/lib/account-deletion");
+  const db = await getDb();
+  const leaver = await upsertUser({ email: "leaver@example.com", name: "Lee Ver" });
+  const friend = await upsertUser({ email: "stayer@example.com", name: "Stay Er" });
+  const leaverCircle = (await myCircle(leaver.id))!.circle;
+  const joined = await acceptInvite(friend.id, await createInvite(leaver.id, leaverCircle.id));
+  assert.ok(joined.ok);
+
+  const [gig] = await db.insert(schema.events).values({ title: "Handover Gig", eventDate: GIG, eventKey: "handover-gig" }).returning();
+  const person = async (ownerId: string, linkedUserId: string) =>
+    (await db.select().from(schema.people).where(eq(schema.people.ownerId, ownerId))).find((p) => p.linkedUserId === linkedUserId)!;
+  const book = async (ownerId: string, holders: string[], totalPence: number) => {
+    const [b] = await db
+      .insert(schema.bookings)
+      .values({ ownerId, eventId: gig.id, provider: "DICE", orderRef: "ORDER-1", dedupeKey: `handover-${ownerId}`, quantity: holders.length, totalPence })
+      .returning();
+    for (const [idx, personId] of holders.entries()) {
+      const [t] = await db.insert(schema.tickets).values({ bookingId: b.id, idx }).returning();
+      await db.insert(schema.allocations).values({ ticketId: t.id, personId });
+      await syncLedgerForTicket(t.id);
+    }
+    return b;
+  };
+
+  // The leaver bought three: one each for themself, the friend and a guest without an account.
+  const guest = await findOrCreatePerson(db, leaver.id, "Guest Only");
+  const theirs = await book(leaver.id, [(await person(leaver.id, leaver.id)).id, (await person(leaver.id, friend.id)).id, guest.id], 9000);
+  // The friend bought two for another night's worth: one for themself, one for the leaver.
+  const friendsOwn = await book(friend.id, [(await person(friend.id, friend.id)).id, (await person(friend.id, leaver.id)).id], 5000);
+  await db.insert(schema.loginTokens).values({ tokenHash: "leaver-link", email: leaver.email, expiresAt: new Date(Date.now() + 600_000) });
+
+  const impact = await deletionImpact(leaver.id);
+  assert.equal(impact.friendsHolding, 1);
+  assert.equal(impact.ticketsHeld, 1, "the guest's ticket and the leaver's own don't count");
+  assert.deepEqual(impact.balances, [
+    { name: "Guest Only", netPence: 3000 },
+    { name: "Stay Er", netPence: 3000 - 2500 },
+  ]);
+  assert.deepEqual(impact.circles, [{ name: leaverCircle.name, heir: "Stay Er" }]);
+
+  await db.update(schema.users).set({ deletionRequestedAt: new Date(Date.now() - 15 * 86_400_000) }).where(eq(schema.users.id, leaver.id));
+  assert.deepEqual(await purgeDueAccounts(), { purged: 1, failed: 0 });
+
+  assert.equal((await db.select().from(schema.users).where(eq(schema.users.id, leaver.id))).length, 0, "the account is gone");
+  assert.equal((await db.select().from(schema.bookings).where(eq(schema.bookings.id, theirs.id))).length, 0, "and its bookings");
+  assert.equal((await db.select().from(schema.people).where(eq(schema.people.ownerId, leaver.id))).length, 0, "and its address book");
+  assert.equal((await db.select().from(schema.loginTokens).where(eq(schema.loginTokens.email, leaver.email))).length, 0, "and its sign-in links");
+
+  const friendBookings = await db.select().from(schema.bookings).where(eq(schema.bookings.ownerId, friend.id));
+  const handed = friendBookings.find((b) => b.kind === "transfer_in")!;
+  assert.ok(handed, "the friend has their ticket as one that was sent to them");
+  assert.equal(handed.eventId, gig.id);
+  assert.equal(handed.quantity, 1);
+  assert.equal(handed.transferFromName, "Lee Ver");
+  assert.equal(handed.pricePerTicketPence, 3000);
+  assert.equal(handed.orderRef, null, "the leaver's order reference isn't passed on");
+  const handedTickets = await db.select().from(schema.tickets).where(eq(schema.tickets.bookingId, handed.id));
+  assert.equal(handedTickets.length, 1);
+  const [alloc] = await db.select().from(schema.allocations).where(eq(schema.allocations.ticketId, handedTickets[0].id));
+  assert.equal(alloc.personId, (await person(friend.id, friend.id)).id, "held by the friend themself");
+  assert.equal((await db.select().from(schema.bookings).where(eq(schema.bookings.id, friendsOwn.id))).length, 1, "their own booking is untouched");
+
+  const contact = (await db.select().from(schema.people).where(eq(schema.people.ownerId, friend.id))).find((p) => p.name === "Lee Ver")!;
+  assert.equal(contact.linkedUserId, null);
+  assert.equal(contact.email, null, "kept as a name, without the email address");
+
+  const balances = await balancesFor(friend.id);
+  assert.equal(balances.length, 1, "both directions land on the one contact");
+  assert.equal(balances[0].party.name, "Lee Ver");
+  assert.equal(balances[0].netPence, 2500 - 3000, "what the leaver owed, less what the friend owed them");
+
+  // Looking at the handed-over ticket again must not wipe the debt, as it would for a ticket-linked entry on a transfer.
+  await syncLedgerForTicket(handedTickets[0].id);
+  assert.equal((await balancesFor(friend.id))[0].netPence, -500);
+
+  const [circle] = await db.select().from(schema.circles).where(eq(schema.circles.id, leaverCircle.id));
+  assert.equal(circle.ownerId, friend.id, "the circle passes to its other member");
+  assert.equal((await myCircle(friend.id))?.members.length, 1);
+  assert.deepEqual(await purgeDueAccounts(), { purged: 0, failed: 0 });
+});
+
+await test("keeping an account beats a purge already under way, and two friends leaving together don't strand each other", async () => {
+  const { purgeAccount, purgeDueAccounts, restoreAccount, GRACE_DAYS } = await import("../src/lib/account-deletion");
+  const db = await getDb();
+  const day = 86_400_000;
+  const first = await upsertUser({ email: "first-out@example.com", name: "First Out" });
+  const second = await upsertUser({ email: "second-out@example.com", name: "Second Out" });
+  const circle = (await myCircle(first.id))!.circle;
+  assert.ok((await acceptInvite(second.id, await createInvite(first.id, circle.id))).ok);
+  const [gig] = await db.insert(schema.events).values({ title: "Leaving Do", eventDate: GIG, eventKey: "leaving-do" }).returning();
+  const [b] = await db
+    .insert(schema.bookings)
+    .values({ ownerId: first.id, eventId: gig.id, provider: "DICE", dedupeKey: "leaving-do", quantity: 1, totalPence: 2000 })
+    .returning();
+  const [t] = await db.insert(schema.tickets).values({ bookingId: b.id, idx: 0 }).returning();
+  const secondInFirstsBook = (await db.select().from(schema.people).where(eq(schema.people.ownerId, first.id))).find((p) => p.linkedUserId === second.id)!;
+  await db.insert(schema.allocations).values({ ticketId: t.id, personId: secondInFirstsBook.id });
+  await syncLedgerForTicket(t.id);
+  const copies = async () => (await db.select().from(schema.bookings).where(eq(schema.bookings.ownerId, second.id))).filter((x) => x.kind === "transfer_in");
+
+  // The cron picked this account as due, but its owner pressed "Keep my account" before the purge got to it.
+  const cutoff = new Date(Date.now() - GRACE_DAYS * day);
+  await db.update(schema.users).set({ deletionRequestedAt: new Date(Date.now() - 20 * day) }).where(eq(schema.users.id, first.id));
+  await restoreAccount(first.id);
+  await assert.rejects(purgeAccount(first.id, cutoff));
+  assert.equal((await db.select().from(schema.users).where(eq(schema.users.id, first.id))).length, 1, "the account is kept");
+  assert.equal((await copies()).length, 0, "and nothing was handed over: the whole purge rolled back");
+  assert.equal((await db.select().from(schema.bookings).where(eq(schema.bookings.id, b.id))).length, 1);
+
+  // Both ask to leave. The first is purged while the second is still in their grace period.
+  await db.update(schema.users).set({ deletionRequestedAt: new Date(Date.now() - 20 * day) }).where(eq(schema.users.id, first.id));
+  await db.update(schema.users).set({ deletionRequestedAt: new Date(Date.now() - 2 * day) }).where(eq(schema.users.id, second.id));
+  assert.deepEqual(await purgeDueAccounts(), { purged: 1, failed: 0 });
+  assert.equal((await db.select().from(schema.users).where(eq(schema.users.id, second.id))).length, 1);
+
+  // The second changes their mind, and has lost nothing.
+  await restoreAccount(second.id);
+  assert.equal((await copies()).length, 1, "their ticket came over although they were leaving too");
+  const [kept] = await db.select().from(schema.circles).where(eq(schema.circles.id, circle.id));
+  assert.equal(kept.ownerId, second.id, "and so did the circle");
+  assert.equal((await balancesFor(second.id))[0].netPence, -2000);
+});
+
 console.log(`\n${passed} passed`);
 process.exit(0);
