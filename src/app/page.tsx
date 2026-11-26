@@ -1,7 +1,6 @@
-import type { CSSProperties } from "react";
 import { redirect } from "next/navigation";
 import { currentUserId } from "@/lib/session";
-import { EmailSignIn } from "@/components/email-signin";
+import { SignIn } from "@/components/email-signin";
 import { Wordmark } from "@/components/wordmark";
 import { FLYER_COLOURS } from "@/lib/text";
 import { BRAND } from "@/lib/brand";
@@ -29,46 +28,40 @@ export default async function Home({ searchParams }: PageProps<"/">) {
         <Wordmark className="text-3xl" />
       </header>
 
-      <section className="flex flex-1 flex-col justify-center py-16">
-        <h1 className="max-w-3xl text-5xl font-extrabold sm:text-7xl">Who bought the tickets, who&apos;s going, and who still owes.</h1>
-        <p className="mt-6 max-w-xl text-lg text-muted">
-          Connect your mailbox and every gig you&apos;ve booked turns up in one place, from whichever site you bought it. Assign tickets to
-          friends, see who&apos;s paid, get everyone a calendar invite, and sell the spares while there&apos;s still time.
-        </p>
-        {typeof error === "string" && (
-          <p role="alert" className="mt-6 max-w-xl rounded-xl bg-warn-soft px-4 py-3 text-warn">
-            {ERRORS[error] ?? "Sign-in didn't work. Try again."}
+      <section className="grid flex-1 items-center gap-8 py-10 lg:grid-cols-[1fr_auto] lg:gap-12 lg:py-16">
+        <div>
+          <h1 className="max-w-2xl text-4xl font-extrabold sm:text-6xl">Who bought the tickets, who&apos;s going, and who still owes.</h1>
+          <p className="mt-4 max-w-xl text-lg text-muted">
+            Connect your mailbox and every gig you&apos;ve booked turns up in one place. See who&apos;s going and who owes.
           </p>
-        )}
-        <div className="mt-8 flex flex-wrap items-center gap-4">
-          <a href="/api/auth/google" className="btn btn-pink px-6 py-3 text-base">
-            Continue with Google
-          </a>
+        </div>
+        <div className="w-full lg:w-[26rem]">
+          {typeof error === "string" && (
+            <p role="alert" className="mb-4 max-w-md rounded-xl bg-warn-soft px-4 py-3 text-warn">
+              {ERRORS[error] ?? "Sign-in didn't work. Try again."}
+            </p>
+          )}
+          <SignIn sent={sent !== undefined} />
           {devLogin && (
-            <a href="/api/auth/dev?email=andy@example.com&name=Andy%20Brockway" className="btn btn-ghost">
+            <a href="/api/auth/dev?email=andy@example.com&name=Andy%20Brockway" className="btn btn-ghost mt-4">
               Local test sign-in
             </a>
           )}
         </div>
-        <EmailSignIn sent={sent !== undefined} />
-        <p className="mt-4 max-w-xl text-sm text-muted">
-          Signing in shares only your name and email address. Once you&apos;re in, you choose how your tickets get here: connect Gmail
-          or Outlook (read-only, ticket emails only), or forward ticket emails to your own {BRAND} address.
-        </p>
       </section>
 
-      <section className="grid gap-4 pb-8 sm:grid-cols-3">
+      <ul className="grid gap-5 pb-10 sm:grid-cols-3 sm:gap-8">
         {[
-          ["It finds the tickets", "Receipts from Ticketmaster, See Tickets, Gigantic, DICE, venue box offices and more, read as they land."],
-          ["It keeps score", "Assign seats to friends and it works out who owes whom, across every gig, with one running balance."],
-          ["It gets you there", "Calendar invites, a still-going check two weeks out, directions, parking and the weather on the night."],
+          ["It finds the tickets", "From Ticketmaster, See Tickets, DICE, venue box offices and more."],
+          ["It keeps score", "Who's going, who's paid, and one running balance between friends."],
+          ["It gets you there", "Calendar invites, directions, and a still-going check two weeks out."],
         ].map(([t, d], i) => (
-          <div key={t} className="panel flyer" style={{ "--flyer": FLYER_COLOURS[i + 1] } as CSSProperties}>
-            <h2 className="text-2xl">{t}</h2>
-            <p className="mt-2 text-muted">{d}</p>
-          </div>
+          <li key={t} className="border-l-[3px] pl-4" style={{ borderColor: FLYER_COLOURS[i] }}>
+            <strong className="block">{t}</strong>
+            <span className="mt-1 block text-muted">{d}</span>
+          </li>
         ))}
-      </section>
+      </ul>
 
       {/* Google's OAuth verification asks the homepage to say what the app does with Google data and link the privacy policy. */}
       <section aria-labelledby="your-data" className="max-w-3xl border-t border-line py-8">

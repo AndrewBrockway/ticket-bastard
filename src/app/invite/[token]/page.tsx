@@ -1,7 +1,7 @@
 import { currentUser } from "@/lib/session";
 import { inviteInfo } from "@/lib/circle";
 import { joinCircle } from "@/app/actions";
-import { EmailSignIn } from "@/components/email-signin";
+import { SignIn } from "@/components/email-signin";
 import { Wordmark } from "@/components/wordmark";
 
 export default async function InvitePage({ params, searchParams }: PageProps<"/invite/[token]">) {
@@ -36,11 +36,8 @@ export default async function InvitePage({ params, searchParams }: PageProps<"/i
                 <button className="btn btn-pink px-6 py-3 text-base">Join as {user.name ?? user.email}</button>
               </form>
             ) : (
-              <a href={`/api/auth/google?next=${encodeURIComponent(`/invite/${token}`)}`} className="btn btn-pink px-6 py-3 text-base">
-                Continue with Google to join
-              </a>
+              <SignIn next={`/invite/${token}`} sent={sent !== undefined} heading="Sign in or create an account to join" />
             )}
-            {!user && <EmailSignIn next={`/invite/${token}`} sent={sent !== undefined} />}
           </div>
         </>
       )}
