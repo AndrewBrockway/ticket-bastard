@@ -252,6 +252,19 @@ h3,
   background: var(--flyer, #ff4f9a);
 }
 
+/* A mailbox provider row: the chevron turns when it opens. */
+.mailbox-row-go {
+  transition: transform 160ms ease;
+}
+.mailbox-row[open] .mailbox-row-go {
+  transform: rotate(90deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .mailbox-row-go {
+    transition: none;
+  }
+}
+
 .link {
   color: var(--color-cobalt);
   text-decoration: underline;

@@ -1,27 +1,26 @@
 import { ActionForm, Submit } from "@/components/action-form";
 import { disconnectOutlook } from "@/app/actions";
 
-/** Connect or disconnect an Outlook, Hotmail, Live or Microsoft 365 mailbox as a source of ticket emails. */
-export function OutlookConnection({ mailbox }: { mailbox: string | null }) {
-  if (!mailbox) {
+/** The inside of the Outlook row once the Microsoft connector is switched on: connect, or disconnect. */
+export function OutlookConnection({ connected }: { connected: boolean }) {
+  if (!connected) {
     return (
       <div>
-        <h2 className="font-bold">Tickets in Outlook, Hotmail or a work Microsoft 365 inbox?</h2>
-        <p className="mt-1 text-sm text-muted">
-          Connect it and we&apos;ll find ticket emails there too. Read-only: we never send, move or delete anything.
+        <p className="text-sm text-muted">
+          Works with Outlook.com, Hotmail, Live and work Microsoft 365 inboxes. Read-only: we never send, move or delete anything.
         </p>
-        <a href="/api/auth/microsoft" className="btn btn-ghost btn-small mt-2">
+        <a href="/api/auth/microsoft" className="btn btn-ghost mt-3 min-h-11">
           Connect Outlook
         </a>
       </div>
     );
   }
   return (
-    <ActionForm action={disconnectOutlook} className="flex flex-wrap items-center gap-3 text-sm">
+    <ActionForm action={disconnectOutlook} className="flex flex-col gap-3 text-sm">
+      <p className="text-muted">Read-only. We look for ticket emails every morning.</p>
       <span>
-        Outlook connected: <strong className="break-all">{mailbox}</strong>
+        <Submit className="btn btn-ghost min-h-11">Disconnect</Submit>
       </span>
-      <Submit className="btn btn-ghost btn-small">Disconnect</Submit>
     </ActionForm>
   );
 }
