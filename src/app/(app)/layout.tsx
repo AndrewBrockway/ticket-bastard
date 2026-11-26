@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/session";
+import { AccountMenu } from "@/components/account-menu";
 import { Nav } from "@/components/nav";
 import { Wordmark } from "@/components/wordmark";
 import { todoFor } from "@/lib/todo";
@@ -23,18 +24,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <Wordmark />
         </Link>
         <Nav todoCount={count} placement="header" />
-        <div className="flex items-center gap-3 text-sm">
-          {/* Mailboxes and sign out live behind the account button, so a phone's header stays clear. */}
-          <Link href="/mailboxes" className="flex items-center gap-2" aria-label="Mailboxes and account">
-            <span className="hidden text-muted sm:inline">{user.name ?? user.email}</span>
-            <span aria-hidden className="grid h-9 w-9 place-items-center rounded-full bg-paper text-xs font-extrabold ring-[1.5px] ring-line ring-inset">
-              {initials}
-            </span>
-          </Link>
-          <form action="/api/auth/logout" method="post" className="hidden sm:block">
-            <button className="btn btn-ghost btn-small">Sign out</button>
-          </form>
-        </div>
+        {/* Mailboxes and sign out live behind the avatar, so the header stays clear at every width. */}
+        <AccountMenu name={user.name} email={user.email} initials={initials} />
       </header>
       <Nav todoCount={count} placement="bar" />
       {children}
