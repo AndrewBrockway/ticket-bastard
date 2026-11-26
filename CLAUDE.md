@@ -21,7 +21,7 @@ Working name. "GigTab" is under consideration, so keep brand strings in one plac
 - **Framework:** Next.js 16 (App Router, server actions), React 19, TypeScript, Tailwind 4. This Next.js has breaking changes from older versions: check `node_modules/next/dist/docs/` before writing Next-specific code (see AGENTS.md)
 - **Package manager:** npm (`package-lock.json`)
 - **Database:** Postgres via Drizzle ORM (`src/db/schema.ts`). Supabase Postgres in production; an embedded PGlite database in `./.data` locally when `DATABASE_URL` is empty
-- **Auth:** the app's own sessions (signed with `jose` using `APP_SECRET`), not Supabase Auth. Signing in is separate from connecting a mailbox. Sign in with Google (name and email only, no tokens kept) or an email link; accounts are matched by email address. Gmail (`gmail.readonly`, `calendar.events.owned`) and Microsoft (`Mail.Read`) are mail connections made from the Mailboxes page (`/mailboxes`) afterwards, with tokens encrypted at rest (AES-GCM, `src/lib/crypto.ts`). Microsoft is never a way to sign in
+- **Auth:** the app's own sessions (signed with `jose` using `APP_SECRET`), not Supabase Auth. Signing in is separate from connecting a mailbox. Sign in with Google (name and email only, no tokens kept) or an email link; accounts are matched by email address. Gmail (`gmail.readonly`, `calendar.events.owned`) and Microsoft (`Mail.Read`) are mail connections made from the Mailboxes page (`/mailboxes`) afterwards, with tokens encrypted at rest (AES-GCM, `src/lib/crypto.ts`). Microsoft is never a way to sign in. Every session check reads the user row (`src/lib/session-token.ts`): the cookie carries `users.session_version`, which "Sign out everywhere else" bumps to revoke older cookies, and an account waiting to be deleted (`deletion_requested_at`) counts as signed out everywhere except `/restore`
 - **Ticket extraction:** Claude via `@anthropic-ai/sdk` (Haiku by default, `ANTHROPIC_MODEL` to override), forced tool call with a strict schema (`src/lib/extract.ts`)
 - **Transactional and inbound email:** Postmark. Users without Gmail forward ticket emails to a personal TB address
 - **Repo:** github.com/AndrewBrockway/ticket-bastard
@@ -40,7 +40,7 @@ db:generate: npm run db:generate  # new SQL migration in drizzle/ from schema.ts
 db:migrate:  npm run db:migrate   # apply pending migrations to DATABASE_URL (the only way production is migrated)
 ```
 
-Before calling any task done, run the build, lint, typecheck and tests, and fix any failures.
+Before calling any task done, run the build, lint, typecheck and tests, and fix any failures. GitHub Actions runs the same four on every pull request and on `main` (`.github/workflows/ci.yml`).
 
 Env vars are listed in `.env.example`. Copy it to `.env.local`.
 
@@ -53,7 +53,7 @@ Core objects: **fan (user), artist, venue, tour, gig, ticket, merch, setlist**.
 - A **circle** is a trusted group of users who share gigs and track who owes what.
 - **Venue and artist profiles** can be claimed by the real venue or artist.
 
-In code (`src/db/schema.ts`) a gig is an `events` row and a purchase is a `bookings` row holding `tickets`, with `allocations` (who holds which ticket), `people`, `circles`, `households` and `ledger_entries`.
+In code (`src/db/schema.ts`) a gig is an `events` row and a purchase is a `bookings` row holding `tickets`, with `allocations` (who holds which ticket), `people`, `circles`, `households` and `ledger_entries`. `attendances` is the opt-in "I was there", and `gig_praise` holds what a fan liked about a gig they went to.
 
 Model new features on these objects rather than inventing parallel ones. The same pattern is meant to extend later to sport and cinema, so keep music-specific assumptions out of generic tables where it costs little.
 
@@ -78,7 +78,14 @@ Live in production: Google sign-in and Gmail scan, community v1 (public gig, ven
 
 Forwarding to a personal address works (confirmed from iCloud and Outlook.com on 2026-11-26). Since 2026-11-26 the address is `tickets+<alias>@in.ticket-bastard.com`: `INBOUND_ADDRESS` is `tickets@in.ticket-bastard.com`, the `in` MX record in Cloudflare points at `inbound.postmarkapp.com`, and `in.ticket-bastard.com` is the inbound domain in Postmark. Older `…+<alias>@inbound.postmarkapp.com` addresses still work, because the alias after "+" is all the app reads. The inbound webhook must point at `https://www.ticket-bastard.com/api/inbound`: the bare domain redirects and drops the webhook password. A Microsoft account created with a non-Microsoft address sends from a hidden `outlook_…@outlook.com` alias, so its forwards are dropped until the user sets the default From address in Outlook (Settings → Mail → Sync email).
 
+Merged to `main` on 2026-11-26 (merging deploys; not yet checked on the live site), with migrations `0009`–`0011`:
+- **Sign-in:** one "Sign in or create an account" panel on the home and invite pages, with a white "Sign in with Google" button (Google's branding rules) and an email-link form. The first sign-in by either route creates the account; there is no separate sign-up.
+- **Account menu:** the avatar opens a menu (bottom sheet on phones, dropdown from `sm` up) with Mailboxes, Account and Sign out. Add new "me" pages to `ITEMS` in `src/components/account-menu.tsx`.
+- **Account page (`/account`):** member-since date, "Sign out everywhere else", and delete. No device count, by decision.
+- **Account deletion (`src/lib/account-deletion.ts`):** self-serve with a 14-day grace period. Asking disconnects mailboxes, removes forwarded email and "I was there" marks, and signs out everywhere. Signing in during the 14 days lands on `/restore`. The daily cron then purges the account, before it scans mailboxes. The rule is that everything of yours goes and nothing of your friends' does: friends keep tickets they hold in the leaver's bookings as a `transfer_in` booking with what they owed, an owned circle passes to its longest-standing other member, and the leaver stays in friends' address books as a name without the email address. Known limits are listed in the description of PR 27.
+- **Been (`/been`, in the main nav):** the gigs a fan went to, by year. A gig counts if they held a ticket marked as going or pressed "I was there". Ratings are positive only, by decision: four fixed tags, no stars, no free text, private to the fan. Setlists are a plain search link out to setlist.fm, because its API is free for non-commercial use only.
+
 Merged but waiting on setup:
 - The Microsoft connector stays hidden until `MICROSOFT_CLIENT_ID` is set. It needs the Entra app registration, and publisher verification before most people can use it.
 
-Not built yet: follows, setlists, user-generated content (fan chatter, venue posts such as drink deals), a guide to setting up auto-forwarding in iCloud and Yahoo.
+Not built yet: follows, stored setlists, public counts of the Been tags on gig, venue and artist pages, a definition of a grassroots venue (and the "grassroots venues supported" figure that needs it), user-generated content (fan chatter, venue posts such as drink deals), a guide to setting up auto-forwarding in iCloud and Yahoo.
