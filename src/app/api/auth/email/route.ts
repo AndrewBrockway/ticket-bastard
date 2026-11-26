@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { env } from "@/lib/env";
+import { describeError } from "@/lib/log";
 import { rememberLinkSent, safeNext, sendSignInLink, validEmail } from "@/lib/magic";
 
 /** Emails a one-time sign-in link. For people who don't use Gmail. */
@@ -16,7 +17,8 @@ export async function POST(req: NextRequest) {
     const ok = await sendSignInLink(email, next);
     if (!ok) return go("error=too_many");
   } catch (e) {
-    console.error("sign-in link failed", e);
+    // The type and any status only: the message can quote the address the link was for.
+    console.error(`sign-in link failed: ${describeError(e)}`);
     return go("error=send");
   }
   // The address goes in a cookie, not the URL, so it isn't left in the address bar or history.

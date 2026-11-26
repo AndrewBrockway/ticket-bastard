@@ -16,6 +16,8 @@ export const env = {
   scanLookbackDays: () => Number(process.env.SCAN_LOOKBACK_DAYS ?? 365),
   scanMaxMessages: () => Number(process.env.SCAN_MAX_MESSAGES ?? 60),
   cronSecret: () => process.env.CRON_SECRET,
+  /** Ping address of the outside watchdog for the daily cron (Healthchecks.io or similar). A secret. Unset: no pings. */
+  heartbeatUrl: () => process.env.HEARTBEAT_URL?.replace(/\/$/, "") || undefined,
   contactEmail: () => process.env.CONTACT_EMAIL ?? "ticketbastard@example.com",
   /** People who can approve or reject claims on venue and artist pages. Comma-separated emails. */
   adminEmails: () =>

@@ -1,7 +1,21 @@
 import "server-only";
 import { env } from "./env";
 
-type Mail = { to: string; subject: string; text: string; html: string };
+/**
+ * Postmark refused an email. Carries the HTTP status and Postmark's own error code, and not its message,
+ * which can quote the recipient's address and would end up in the log.
+ */
+export class MailError extends Error {
+  name = "MailError";
+  constructor(
+    readonly status: number,
+    readonly code?: number,
+  ) {
+    super(`Postmark ${status}${code ? `, code ${code}` : ""}`);
+  }
+}
+
+type Mail ={ to: string; subject: string; text: string; html: string };
 
 /** Sends a transactional email through Postmark. Without a token (local), prints it instead. */
 export async function sendMail(m: Mail): Promise<void> {
@@ -25,5 +39,8 @@ export async function sendMail(m: Mail): Promise<void> {
       TrackOpens: false,
     }),
   });
-  if (!res.ok) throw new Error(`Postmark ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  if (!res.ok) {
+    const body = (await res.json().catch(() => null)) as { ErrorCode?: unknown } | null;
+    throw new MailError(res.status, typeof body?.ErrorCode === "number" ? body.ErrorCode : undefined);
+  }
 }

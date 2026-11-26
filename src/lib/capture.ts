@@ -1,5 +1,6 @@
 import "server-only";
 import { and, eq, inArray } from "drizzle-orm";
+import { ZodError } from "zod";
 import { getDb, schema } from "@/db";
 import { env } from "./env";
 import { candidateQuery, listMessageIds, ticketLikeAttachments, type ParsedMessage } from "./gmail";
@@ -9,6 +10,7 @@ import { listOutlookIds } from "./outlook";
 import { extract, looksLikeMarketing, wantsPdfPass, type Extraction, type PdfAttachment } from "./extract";
 import { applyExtraction, type Outcome } from "./persist";
 import { ReauthRequired } from "./google";
+import { noteError, type ErrorKind } from "./scan-stats";
 
 export type ScanSummary = {
   scanned: number;
@@ -160,18 +162,25 @@ export async function processMessage(userId: string, id: string, today = new Dat
   const db = await getDb();
   let result: Outcome;
   let subject = "";
+  // The step under way, so a failure can be filed under what broke.
+  let step: ErrorKind = "fetch";
   try {
     const msg = await getMessage(userId, id);
     subject = msg.subject;
     if (!force && looksLikeMarketing(msg.subject, msg.from)) {
       result = { outcome: "ignored", detail: "Looks like marketing" };
     } else {
+      step = "model";
       const x = await readEmail(userId, msg, today);
+      step = "persist";
       result = await applyExtraction(userId, msg, x);
     }
   } catch (e) {
     if (e instanceof ReauthRequired) return { outcome: "reauth" };
-    result = { outcome: "error", detail: e instanceof Error ? e.message.slice(0, 300) : "Unknown error" };
+    // A ZodError means the model answered, but not in the shape asked for.
+    const errorKind = e instanceof ZodError ? "schema" : step;
+    noteError(errorKind);
+    result = { outcome: "error", detail: e instanceof Error ? e.message.slice(0, 300) : "Unknown error", errorKind };
   }
   await recordOutcome(userId, id, result, subject, db);
   return result;
@@ -183,6 +192,7 @@ export async function recordOutcome(userId: string, id: string, result: Outcome,
   const row = {
     outcome: result.outcome,
     detail: result.detail ?? null,
+    errorKind: result.outcome === "error" ? (result.errorKind ?? null) : null,
     processedAt: new Date(),
     ...(subject !== undefined ? { subject: subject.slice(0, 200) } : {}),
   };
