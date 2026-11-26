@@ -1730,5 +1730,104 @@ await test("Been lists gigs you went to, not ones you only bought for, skipped, 
   assert.equal((await db.select().from(schema.gigPraise)).length, 2);
 });
 
+console.log("Invites made for one guest");
+
+await test("an invite made for a guest links that guest, so their ticket and debt follow them in", async () => {
+  const { invitedGigs, inviteInfo } = await import("../src/lib/circle");
+  const host = await upsertUser({ email: "pi-host@example.com", name: "Pi Host" });
+  const circle = (await myCircle(host.id))!.circle;
+  const x = normalise({
+    kind: "purchase",
+    provider: "DICE",
+    order_ref: "PI-1",
+    event: { title: "Guest List Band", artists: ["Guest List Band"], venue_name: "The Moon", venue_city: "Cardiff", date: futureDate(25) },
+    quantity: 2,
+    total_pence: 3000,
+    confidence: 0.95,
+    uncertain_fields: [],
+  });
+  const booked = await applyExtraction(host.id, msg("pi-1", "tickets@dice.fm", "Your tickets"), x);
+  const ts = (await db.select().from(schema.tickets).where(eq(schema.tickets.bookingId, booked.bookingId!))).sort((a, b) => a.idx - b.idx);
+  // A name and nothing else: no email address to match on later.
+  const dave = await findOrCreatePerson(db, host.id, "Dave");
+  assert.equal(dave.email, null);
+  await db.insert(schema.allocations).values({ ticketId: ts[1].id, personId: dave.id, status: "going" });
+  await syncLedgerForTicket(ts[1].id);
+
+  const token = await createInvite(host.id, circle.id, dave.id);
+  assert.ok(token);
+  assert.equal(await createInvite(host.id, circle.id, dave.id), token, "asking again hands back the live link");
+  assert.equal((await inviteInfo(token!))?.person?.id, dave.id);
+  assert.deepEqual(
+    (await invitedGigs(dave.id)).map((g) => [g.title, g.venue, g.tickets, g.owedPence]),
+    [["Guest List Band", "The Moon", 1, 1500]],
+    "the link shows the gig and Dave's share before he signs in",
+  );
+
+  const stranger = await upsertUser({ email: "pi-stranger@example.com", name: "Stranger" });
+  assert.equal(await createInvite(stranger.id, circle.id, dave.id), null, "only the owner of the address book can invite its guests");
+  const own = await acceptInvite(host.id, token!);
+  assert.equal(own.ok, false, "the host cannot accept their own link");
+  assert.ok((await inviteInfo(token!)), "and trying does not use it up");
+
+  // Dave signs in with an address the host never typed.
+  const realDave = await upsertUser({ email: "dave.real@example.com", name: "David Jones" });
+  const before = (await db.select().from(schema.people).where(eq(schema.people.ownerId, host.id))).length;
+  assert.equal((await acceptInvite(realDave.id, token!)).ok, true);
+
+  const book = await db.select().from(schema.people).where(eq(schema.people.ownerId, host.id));
+  assert.equal(book.length, before, "no second Dave in the host's address book");
+  const linked = book.find((p) => p.id === dave.id)!;
+  assert.equal(linked.linkedUserId, realDave.id);
+  assert.equal(linked.name, "Dave", "the host's name for him is kept");
+  assert.equal(linked.email, "dave.real@example.com", "a blank email is filled from the account");
+
+  const views = await visibleBookings(realDave.id);
+  assert.equal(views.length, 1);
+  assert.equal(views[0].myTicketIds.length, 1, "Dave sees his ticket");
+  const bal = await balancesFor(realDave.id);
+  assert.equal(bal.length, 1);
+  assert.equal(bal[0].party.userId, host.id);
+  assert.equal(bal[0].netPence, -1500, "and what he owes");
+  assert.equal((await db.select().from(schema.attendances).where(eq(schema.attendances.userId, realDave.id))).length, 0, "joining never marks anyone as there");
+  assert.equal(await createInvite(host.id, circle.id, dave.id), null, "nothing to invite once he has joined");
+  assert.equal((await acceptInvite(stranger.id, token!)).ok, false, "the link is spent");
+});
+
+await test("two people opening one invite at once: only one gets in", async () => {
+  const host = await upsertUser({ email: "race-host@example.com", name: "Race Host" });
+  const circle = (await myCircle(host.id))!.circle;
+  const a = await upsertUser({ email: "race-a@example.com", name: "Race A" });
+  const b = await upsertUser({ email: "race-b@example.com", name: "Race B" });
+  const token = await createInvite(host.id, circle.id);
+  const results = await Promise.all([acceptInvite(a.id, token), acceptInvite(b.id, token)]);
+  assert.equal(results.filter((r) => r.ok).length, 1);
+  const members = (await myCircle(host.id))!.members.map((m) => m.user.id);
+  assert.equal(members.length, 2, "the host and one joiner");
+});
+
+await test("joining never moves someone out of a shared circle unless they say so", async () => {
+  const { circleLeftBehind, inviteInfo } = await import("../src/lib/circle");
+  const first = await upsertUser({ email: "move-first@example.com", name: "Move First" });
+  const mate = await upsertUser({ email: "move-mate@example.com", name: "Morgan Mate" });
+  const other = await upsertUser({ email: "move-other@example.com", name: "Other Host" });
+  const firstCircle = (await myCircle(first.id))!.circle;
+  const otherCircle = (await myCircle(other.id))!.circle;
+  // A circle of one is nothing to lose, so the first join needs no confirmation.
+  assert.equal(await circleLeftBehind(mate.id, firstCircle.id), null);
+  assert.equal((await acceptInvite(mate.id, await createInvite(first.id, firstCircle.id))).ok, true);
+
+  const token = await createInvite(other.id, otherCircle.id);
+  assert.deepEqual(await circleLeftBehind(mate.id, otherCircle.id), { name: firstCircle.name, others: ["Move"] });
+  const refused = await acceptInvite(mate.id, token);
+  assert.equal(refused.ok, false);
+  assert.equal(!refused.ok && refused.reason, "confirm");
+  assert.equal((await myCircle(mate.id))!.circle.id, firstCircle.id, "still where they were");
+  assert.ok(await inviteInfo(token), "and the link is still good");
+
+  assert.equal((await acceptInvite(mate.id, token, { leaveCurrent: true })).ok, true);
+  assert.equal((await myCircle(mate.id))!.circle.id, otherCircle.id);
+});
+
 console.log(`\n${passed} passed`);
 process.exit(0);

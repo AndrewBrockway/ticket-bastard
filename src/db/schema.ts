@@ -111,6 +111,8 @@ export const circleInvites = pgTable("circle_invites", {
   token: text("token").primaryKey(),
   circleId: uuid("circle_id").notNull().references(() => circles.id, { onDelete: "cascade" }),
   createdBy: uuid("created_by").notNull().references(() => users.id, { onDelete: "cascade" }),
+  /** The guest in the inviter's address book this link is for. Accepting links that row, so their tickets and debts follow. */
+  personId: uuid("person_id").references(() => people.id, { onDelete: "cascade" }),
   acceptedBy: uuid("accepted_by").references(() => users.id, { onDelete: "set null" }),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   createdAt: createdAt(),
