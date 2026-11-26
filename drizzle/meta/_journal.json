@@ -57,6 +57,13 @@
       "when": 1795607115279,
       "tag": "0007_first_run",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795682360735,
+      "tag": "0008_dropped_forward_notice",
+      "breakpoints": true
     }
   ]
 }

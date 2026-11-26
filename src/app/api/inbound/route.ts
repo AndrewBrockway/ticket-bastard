@@ -1,7 +1,7 @@
 import { NextResponse, after, type NextRequest } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import { env } from "@/lib/env";
-import { storeInbound, type PostmarkInbound } from "@/lib/inbound";
+import { noticeDroppedForward, storeInbound, type PostmarkInbound } from "@/lib/inbound";
 import { processMessage } from "@/lib/capture";
 
 export const maxDuration = 300;
@@ -24,6 +24,21 @@ export async function POST(req: NextRequest) {
 
   const result = await storeInbound(payload);
   // Rejections still get a 200: retrying won't change the answer.
+  if (result.status === "rejected") {
+    // The reason only: never the sender or anything from the email.
+    console.warn(`inbound dropped: ${result.reason}`);
+    const wrong = result.wrongSender;
+    if (wrong) {
+      after(async () => {
+        try {
+          await noticeDroppedForward(wrong.userId, wrong.sender);
+        } catch (e) {
+          console.error("inbound notice failed", e);
+        }
+      });
+    }
+    return NextResponse.json({ status: result.status, reason: result.reason });
+  }
   if (result.status !== "stored") return NextResponse.json(result);
 
   after(async () => {

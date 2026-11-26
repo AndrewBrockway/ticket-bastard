@@ -959,6 +959,25 @@ await test("a forwarded email from a mac.com user becomes a booking with its PDF
   assert.deepEqual(await storeInbound({ ...payload, MailboxHash: "nobody", ToFull: [] }), { status: "rejected", reason: "Unknown alias" });
   const stranger = await storeInbound({ ...payload, MessageID: "pm-x", From: "random@evil.com", FromFull: { Email: "random@evil.com" } });
   assert.equal(stranger.status, "rejected", "strangers can't post to someone's address");
+  if (stranger.status !== "rejected") return;
+  assert.doesNotMatch(stranger.reason, /evil\.com/, "the reason is safe to log");
+  assert.deepEqual(stranger.wrongSender, { userId: mac.id, sender: "random@evil.com" });
+
+  // The account holder is told, once a day at most, and the sender never is.
+  const { noticeDroppedForward } = await import("../src/lib/inbound");
+  const notices: string[] = [];
+  const realLog = console.log;
+  console.log = (...a: unknown[]) => void notices.push(a.join(" "));
+  try {
+    assert.equal(await noticeDroppedForward(mac.id, "random@evil.com"), true);
+    assert.equal(await noticeDroppedForward(mac.id, "random@evil.com"), false, "no second notice the same day");
+    assert.equal(await noticeDroppedForward(mac.id, "random@evil.com", new Date(Date.now() + 25 * 3_600_000)), true);
+  } finally {
+    console.log = realLog;
+  }
+  assert.equal(notices.length, 2);
+  assert.match(notices[0], /\[mail\] to fan@mac\.com/);
+  assert.match(notices[0], /forward it again from fan@mac\.com/);
 
   const stored = await storeInbound(payload);
   assert.equal(stored.status, "stored");
