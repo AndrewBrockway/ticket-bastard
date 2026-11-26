@@ -3,7 +3,7 @@ import { signInUrl } from "@/lib/google";
 import { randomToken } from "@/lib/crypto";
 import { safeNext } from "@/lib/magic";
 
-/** Starts "Continue with Google". Asks for name and email only: connecting Gmail is a separate step, /api/auth/google/connect. */
+/** Starts "Sign in with Google". Asks for name and email only: connecting Gmail is a separate step, /api/auth/google/connect. */
 export async function GET(req: NextRequest) {
   const next = safeNext(req.nextUrl.searchParams.get("next"));
   const state = randomToken(16);

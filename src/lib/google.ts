@@ -28,7 +28,7 @@ const authUrl = (params: Record<string, string>) =>
     ...params,
   })}`;
 
-/** "Continue with Google": name and email only, no tokens kept. */
+/** "Sign in with Google": name and email only, no tokens kept. */
 export const signInUrl = (state: string) => authUrl({ scope: SIGNIN_SCOPES.join(" "), prompt: "select_account", state });
 
 /** "Connect Gmail": read-only mail and calendar events for someone already signed in. */

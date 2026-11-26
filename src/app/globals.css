@@ -221,6 +221,16 @@ h3,
 .btn-ghost:hover {
   background: color-mix(in srgb, var(--color-ink) 10%, transparent);
 }
+/* Google's branding guidelines fix this one: white fill, #747775 stroke, #1f1f1f text, in both themes. */
+.btn-google {
+  gap: 0.6rem;
+  background: #fff;
+  color: #1f1f1f;
+  box-shadow: inset 0 0 0 1px #747775;
+}
+.btn-google:hover {
+  filter: brightness(0.94);
+}
 .btn-small {
   padding: 0.3rem 0.7rem;
   font-size: 0.8rem;

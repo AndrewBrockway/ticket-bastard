@@ -7,7 +7,7 @@ import { env } from "@/lib/env";
 
 /**
  * Google sends people back here from both flows, told apart by which cookie holds the returned state:
- * "Continue with Google" (tb_oauth) signs in and keeps no tokens; "Connect Gmail" (tb_gmail_oauth) stores
+ * "Sign in with Google" (tb_oauth) signs in and keeps no tokens; "Connect Gmail" (tb_gmail_oauth) stores
  * the mailbox's tokens against the person already signed in.
  */
 export async function GET(req: NextRequest) {
