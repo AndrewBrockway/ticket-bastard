@@ -252,6 +252,39 @@ h3,
   background: var(--flyer, #ff4f9a);
 }
 
+/* The account menu (<dialog>): a bottom sheet on phones, a dropdown under the avatar from `sm` up. */
+.account-menu {
+  position: fixed;
+  inset: auto 0 0 0;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0 0 env(safe-area-inset-bottom);
+  border: 0;
+  border-radius: 20px 20px 0 0;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  box-shadow: 0 -20px 60px rgb(0 0 0 / 0.6);
+}
+.account-menu::backdrop {
+  background: rgb(0 0 0 / 0.55);
+}
+@media (min-width: 40rem) {
+  .account-menu {
+    /* Lines up with the avatar: the app layout is max-w-6xl (72rem) with 2rem of padding. */
+    inset: 4.25rem max(2rem, calc((100vw - 72rem) / 2 + 2rem)) auto auto;
+    width: 17rem;
+    padding: 0;
+    border-radius: 14px;
+    box-shadow:
+      inset 0 0 0 1.5px var(--color-line),
+      0 20px 50px rgb(0 0 0 / 0.5);
+  }
+  .account-menu::backdrop {
+    background: transparent;
+  }
+}
+
 /* A mailbox provider row: the chevron turns when it opens. */
 .mailbox-row-go {
   transition: transform 160ms ease;
