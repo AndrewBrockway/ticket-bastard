@@ -1,0 +1,159 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { requireUser } from "@/lib/session";
+import { isAdmin } from "@/lib/claims";
+import { adminStats } from "@/lib/admin-stats";
+
+export const metadata = { title: "Admin" };
+
+const num = (n: number) => n.toLocaleString("en-GB");
+const when = (d: Date) =>
+  d.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" });
+const megabytes = (bytes: number) => `${(bytes / 1_048_576).toLocaleString("en-GB", { maximumFractionDigits: 1 })} MB`;
+const dollars = (usd: number) => (usd > 0 && usd < 0.01 ? "under $0.01" : `$${usd.toFixed(2)}`);
+
+function Stats({ id, title, note, items }: { id: string; title: string; note?: React.ReactNode; items: [string, string][] }) {
+  return (
+    <section aria-labelledby={id} className="panel">
+      <h2 id={id} className="text-2xl">
+        {title}
+      </h2>
+      {note && <p className="mt-1 text-sm text-muted">{note}</p>}
+      <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 lg:grid-cols-5">
+        {items.map(([label, value]) => (
+          <div key={label}>
+            <dt className="text-sm text-muted">{label}</dt>
+            <dd className="text-3xl font-extrabold wrap-anywhere">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+/** How Ticket Bastard is doing, at a glance. Admins only, and counts only: no one is named here. */
+export default async function Admin() {
+  const user = await requireUser();
+  // Not found rather than refused, so the page doesn't advertise itself.
+  if (!isAdmin(user)) notFound();
+  const { people, mailboxes, gigs, scans, costs } = await adminStats();
+  const last = scans.lastCron;
+
+  return (
+    <main className="space-y-6">
+      <div>
+        <Link href="/dashboard" className="link text-sm">
+          Back to gigs
+        </Link>
+        <h1 className="mt-2 text-5xl sm:text-6xl">Admin</h1>
+        <p className="mt-2 text-muted">Counts from the app&apos;s own database, as of now. Nobody is named and nothing here tracks what people do.</p>
+      </div>
+
+      <Stats
+        id="people"
+        title="People"
+        items={[
+          ["Signed up", num(people.total)],
+          ["New in 7 days", num(people.new7)],
+          ["New in 30 days", num(people.new30)],
+          ["With a ticket", num(people.withTickets)],
+          ["Leaving", num(people.leaving)],
+        ]}
+        note="Leaving means they asked to delete their account and are in the 14 days before it goes. Deleted accounts drop out of every count."
+      />
+
+      <Stats
+        id="mailboxes"
+        title="Mailboxes"
+        items={[
+          ["Gmail connected", num(mailboxes.gmail)],
+          ["Outlook connected", num(mailboxes.outlook)],
+          ["Forwarding email", num(mailboxes.forwarding)],
+          ["No mail source", num(mailboxes.none)],
+        ]}
+        note="Forwarding counts people who have forwarded at least one email. One person can appear under more than one source."
+      />
+
+      <Stats
+        id="gigs"
+        title="Gigs"
+        items={[
+          ["Gigs", num(gigs.gigs)],
+          ["Still to come", num(gigs.upcoming)],
+          ["Venues", num(gigs.venues)],
+          ["Artists", num(gigs.artists)],
+          ["Bookings", num(gigs.bookings)],
+          ["Tickets", num(gigs.tickets)],
+          ["Circles of 2 or more", num(gigs.sharedCircles)],
+          ["“I was there” marks", num(gigs.wasThere)],
+          ["Claims waiting", num(gigs.claimsPending)],
+        ]}
+        note={
+          gigs.claimsPending > 0 ? (
+            <>
+              There are claims to check on{" "}
+              <Link href="/claims" className="link">
+                Your pages
+              </Link>
+              .
+            </>
+          ) : undefined
+        }
+      />
+
+      <Stats
+        id="scans"
+        title="Scans, last 30 days"
+        items={[
+          ["Runs", num(scans.runs)],
+          ["Did not finish", num(scans.unfinished)],
+          ["Emails read", num(scans.emailsRead)],
+          ["Emails that failed", num(scans.errors)],
+          ["Claude calls", num(scans.claudeCalls)],
+        ]}
+        note={
+          last ? (
+            <>
+              Last daily run started {when(last.startedAt)}
+              {last.finishedAt ? ` and finished ${when(last.finishedAt)}` : " and did not finish"}: {num(last.usersOk)} scanned, {num(last.usersFailed)} failed,{" "}
+              {num(last.usersReauth)} need to reconnect a mailbox{last.purgeFailed > 0 ? `, ${num(last.purgeFailed)} account deletions failed` : ""}.
+            </>
+          ) : (
+            "No daily run has been recorded yet."
+          )
+        }
+      />
+
+      <section aria-labelledby="costs" className="panel">
+        <h2 id="costs" className="text-2xl">
+          Costs
+        </h2>
+        <dl className="mt-3 grid grid-cols-[1fr_auto] gap-x-6 gap-y-2">
+          <dt className="text-muted">Claude, last 30 days (estimate)</dt>
+          <dd className="text-right font-bold">{costs.claudeUsd === null ? "No price known" : dollars(costs.claudeUsd)}</dd>
+          <dt className="text-muted">Tokens in and out</dt>
+          <dd className="text-right">
+            {num(scans.inputTokens)} / {num(scans.outputTokens)}
+          </dd>
+          {costs.databaseBytes !== null && (
+            <>
+              <dt className="text-muted">Database size</dt>
+              <dd className="text-right">{megabytes(costs.databaseBytes)}</dd>
+            </>
+          )}
+          {costs.fixed.map(([name, amount]) => (
+            <div key={name} className="contents">
+              <dt className="text-muted">{name}</dt>
+              <dd className="text-right wrap-anywhere">{amount}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="mt-3 text-sm text-muted">
+          The Claude figure is tokens from recorded scans at the list price for <span className="wrap-anywhere">{costs.model}</span>. It leaves out emails
+          read as they are forwarded, so the real bill is a little higher.{" "}
+          {costs.fixed.length === 0 && "Hosting and other fixed costs appear here once MONTHLY_COSTS is set."}
+        </p>
+      </section>
+    </main>
+  );
+}

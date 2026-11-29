@@ -1943,5 +1943,59 @@ await test("joining never moves someone out of a shared circle unless they say s
   assert.equal((await myCircle(mate.id))!.circle.id, otherCircle.id);
 });
 
+console.log("Admin dashboard");
+
+await test("the admin dashboard counts people, mailboxes, gigs and scans, and names no one", async () => {
+  const { adminStats, claudeCostUsd } = await import("../src/lib/admin-stats");
+  const db = await getDb();
+  const stats = await adminStats();
+
+  const users = await db.select().from(schema.users);
+  assert.equal(stats.people.total, users.length);
+  assert.equal(stats.people.new7, users.length, "everyone in this run signed up just now");
+  assert.equal(stats.people.leaving, users.filter((u) => u.deletionRequestedAt).length);
+  assert.ok(stats.people.withTickets > 0 && stats.people.withTickets <= users.length);
+  assert.equal(stats.mailboxes.gmail, users.filter((u) => u.googleRefreshTokenEnc).length);
+  assert.equal(stats.mailboxes.outlook, users.filter((u) => u.microsoftRefreshTokenEnc).length);
+  assert.ok(stats.mailboxes.gmail > 0);
+  assert.ok(stats.mailboxes.forwarding > 0, "someone forwarded an email earlier in this run");
+  assert.ok(stats.mailboxes.none > 0 && stats.mailboxes.none < users.length);
+
+  assert.equal(stats.gigs.gigs, (await db.select().from(schema.events)).length);
+  assert.equal(stats.gigs.tickets, (await db.select().from(schema.tickets)).length);
+  assert.ok(stats.gigs.upcoming > 0 && stats.gigs.upcoming <= stats.gigs.gigs);
+  assert.ok(stats.gigs.sharedCircles > 0);
+
+  assert.ok(stats.scans.runs >= 2);
+  assert.ok(stats.scans.unfinished >= 1, "the run that threw shows as unfinished");
+  assert.ok(stats.scans.claudeCalls >= 2);
+  assert.ok(stats.scans.lastCron?.finishedAt, "the last daily run is reported");
+  assert.equal(stats.costs.claudeUsd, claudeCostUsd(stats.costs.model, stats.scans.inputTokens, stats.scans.outputTokens));
+  assert.ok(stats.costs.claudeUsd! > 0);
+
+  const text = JSON.stringify(stats);
+  assert.ok(!text.includes("@"), "no email address");
+  for (const u of users) assert.ok(!text.includes(u.id), "no user id");
+});
+
+await test("Claude cost is worked out from list prices, and left blank for a model with no price", async () => {
+  const { claudeCostUsd } = await import("../src/lib/admin-stats");
+  assert.equal(claudeCostUsd("claude-haiku-5-5", 1_000_000, 1_000_000), 0.6);
+  assert.equal(claudeCostUsd("some-other-model", 1_000_000, 1_000_000), null);
+});
+
+await test("fixed costs are read from MONTHLY_COSTS as written, skipping anything malformed", async () => {
+  const { env } = await import("../src/lib/env");
+  process.env.MONTHLY_COSTS = "Vercel=$0 (Hobby), Domain=£12 a year, nonsense, =5, Empty=";
+  try {
+    assert.deepEqual(env.monthlyCosts(), [
+      ["Vercel", "$0 (Hobby)"],
+      ["Domain", "£12 a year"],
+    ]);
+  } finally {
+    delete process.env.MONTHLY_COSTS;
+  }
+});
+
 console.log(`\n${passed} passed`);
 process.exit(0);
