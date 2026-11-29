@@ -25,6 +25,18 @@ export const env = {
       .split(",")
       .map((e) => e.trim().toLowerCase())
       .filter(Boolean),
+  /**
+   * Fixed monthly costs to show on the admin dashboard, as "Name=amount" pairs separated by commas,
+   * e.g. "Vercel=$0 (Hobby), Supabase=$0 (Free), Domain=£12 a year". Shown as written; nothing is added up.
+   */
+  monthlyCosts: () =>
+    (process.env.MONTHLY_COSTS ?? "")
+      .split(",")
+      .map((pair): [string, string] => {
+        const at = pair.indexOf("=");
+        return at < 0 ? [pair.trim(), ""] : [pair.slice(0, at).trim(), pair.slice(at + 1).trim()];
+      })
+      .filter(([name, amount]) => name && amount),
 
   /** Postmark server token for sending sign-in links. Unset locally: links are printed to the server log instead. */
   postmarkToken: () => process.env.POSTMARK_SERVER_TOKEN,

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/session";
 import { AccountMenu } from "@/components/account-menu";
+import { isAdmin } from "@/lib/claims";
 import { Nav } from "@/components/nav";
 import { Wordmark } from "@/components/wordmark";
 import { todoFor } from "@/lib/todo";
@@ -25,7 +26,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </Link>
         <Nav todoCount={count} placement="header" />
         {/* Mailboxes and sign out live behind the avatar, so the header stays clear at every width. */}
-        <AccountMenu name={user.name} email={user.email} initials={initials} />
+        <AccountMenu name={user.name} email={user.email} initials={initials} admin={isAdmin(user)} />
       </header>
       <Nav todoCount={count} placement="bar" />
       {children}

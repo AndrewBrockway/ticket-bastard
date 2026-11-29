@@ -13,7 +13,8 @@ const ITEMS = [
  * The avatar at the top right and the menu behind it: a bottom sheet on phones, a dropdown under the avatar from `sm` up.
  * A modal <dialog> does the work: it traps focus, closes on Escape and hands focus back to the avatar.
  */
-export function AccountMenu({ name, email, initials }: { name: string | null; email: string; initials: string }) {
+export function AccountMenu({ name, email, initials, admin = false }: { name: string | null; email: string; initials: string; admin?: boolean }) {
+  const items = admin ? [...ITEMS, ["/admin", "Admin"] as const] : ITEMS;
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
   const close = () => dialog.current?.close();
@@ -50,7 +51,7 @@ export function AccountMenu({ name, email, initials }: { name: string | null; em
             <span className={`block break-all ${name ? "text-sm text-muted" : "font-bold"}`}>{email}</span>
           </p>
           <nav aria-label="Account" className="border-b border-line py-1">
-            {ITEMS.map(([href, label]) => (
+            {items.map(([href, label]) => (
               <Link key={href} href={href} onClick={close} className="flex min-h-12 items-center font-semibold hover:text-pink">
                 {label}
               </Link>
