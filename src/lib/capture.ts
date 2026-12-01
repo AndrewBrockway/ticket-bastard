@@ -144,7 +144,7 @@ export async function scanUser(userId: string, opts: { full?: boolean } = {}): P
  * reads it again with up to two of its ticket PDFs.
  */
 export async function readEmail(userId: string, msg: ParsedMessage, today = new Date()): Promise<Extraction> {
-  const first = await extract(msg, today);
+  const first = await extract(msg, today, [], userId);
   if (!wantsPdfPass(first, msg.subject)) return first;
   const pdfs = ticketLikeAttachments(msg.attachments)
     .filter((a) => a.fileName.toLowerCase().endsWith(".pdf") || a.mimeType.includes("pdf"))
@@ -153,7 +153,7 @@ export async function readEmail(userId: string, msg: ParsedMessage, today = new 
   if (!pdfs.length) return first;
   const loaded: PdfAttachment[] = [];
   for (const a of pdfs) loaded.push({ fileName: a.fileName, data: await getAttachment(userId, msg.id, a.attachmentId) });
-  return extract(msg, today, loaded);
+  return extract(msg, today, loaded, userId);
 }
 
 const MAX_PDF_BYTES = 5_000_000;

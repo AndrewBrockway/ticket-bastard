@@ -4,6 +4,7 @@ import { z } from "zod";
 import { env } from "./env";
 import type { ParsedMessage } from "./gmail";
 import { noteClaudeCall } from "./scan-stats";
+import { recordAiUsage } from "./usage";
 
 export const KINDS = [
   "purchase",
@@ -162,7 +163,7 @@ export type PdfAttachment = { fileName: string; data: Buffer };
  * Classifies and extracts one email. When `pdfs` are given (ticket PDFs from the same email),
  * they are sent alongside the text so tickets emailed without details can still be read.
  */
-export async function extract(msg: ParsedMessage, today: Date, pdfs: PdfAttachment[] = []): Promise<Extraction> {
+export async function extract(msg: ParsedMessage, today: Date, pdfs: PdfAttachment[] = [], userId?: string): Promise<Extraction> {
   const body = msg.text.length > 14000 ? `${msg.text.slice(0, 14000)}\n[truncated]` : msg.text;
   const text = `Today is ${today.toISOString().slice(0, 10)}.
 <email>
@@ -188,10 +189,11 @@ ${body}
     { type: "text", text },
   ];
   const started = performance.now();
+  const model = env.anthropicModel();
   let res: Anthropic.Message | undefined;
   try {
     res = await anthropic().messages.create({
-      model: env.anthropicModel(),
+      model,
       max_tokens: 1500,
       system: SYSTEM,
       tools: [TOOL],
@@ -203,7 +205,14 @@ ${body}
     noteClaudeCall(performance.now() - started, res?.usage);
   }
   const block = res.content.find((b) => b.type === "tool_use");
-  if (!block || block.type !== "tool_use") throw new Error("Model returned no extraction");
+  // One row per call, kept whether or not the answer is usable: it was paid for either way.
+  const usage = { userId, purpose: "extract", model, inputTokens: res.usage.input_tokens, outputTokens: res.usage.output_tokens, withPdf: pdfs.length > 0 };
+  if (!block || block.type !== "tool_use") {
+    await recordAiUsage({ ...usage, outcome: "no_result" });
+    throw new Error("Model returned no extraction");
+  }
+  const parsed = extractionSchema.safeParse(block.input);
+  await recordAiUsage({ ...usage, outcome: parsed.success ? parsed.data.kind : "invalid" });
   return normalise(extractionSchema.parse(block.input));
 }
 

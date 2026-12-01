@@ -135,6 +135,20 @@ export default async function Admin() {
           <dd className="text-right">
             {num(scans.inputTokens)} / {num(scans.outputTokens)}
           </dd>
+          {costs.claudeSplit && costs.claudeSplit.calls > 0 && (
+            <>
+              <dt className="text-muted">Spent on emails that weren&rsquo;t tickets</dt>
+              <dd className="text-right">
+                {num(costs.claudeSplit.notTicketCalls)} of {num(costs.claudeSplit.calls)} calls
+                {costs.claudeSplit.notTicketUsd !== null && ` (${dollars(costs.claudeSplit.notTicketUsd)})`}
+              </dd>
+              <dt className="text-muted">Calls that sent ticket PDFs</dt>
+              <dd className="text-right">
+                {num(costs.claudeSplit.pdfCalls)}
+                {costs.claudeSplit.pdfUsd !== null && ` (${dollars(costs.claudeSplit.pdfUsd)})`}
+              </dd>
+            </>
+          )}
           {costs.databaseBytes !== null && (
             <>
               <dt className="text-muted">Database size</dt>

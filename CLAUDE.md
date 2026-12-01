@@ -8,7 +8,7 @@ Working name. "GigTab" is under consideration, so keep brand strings in one plac
 
 ## Principles (non-negotiable)
 
-- **No advertising, no PII mining.** Never add analytics, tracking pixels, ad SDKs or third-party scripts that profile users. Collect only the data a feature needs, and say why in the PR.
+- **No advertising, and user data is never sold.** Never add ad SDKs, tracking pixels or third-party scripts that profile users, and never sell, share or hand user data to third parties for their own purposes. We may use our own data, first-party and in-house, to run the service and to make Ticket Bastard better for the people using it: cost, performance and error tracking, how features are used, and aggregate analysis of what we hold (for example which ticket emails we misread, or which gigs are popular). Prefer aggregates and counts to individual-level data, keep email content out of analytics, and don't build profiles of individuals for anything but serving that person. Public pages stay opt-in. Collect only the data a feature needs, and say why in the PR.
 - **Email access is minimal and read-only.** Request the narrowest OAuth scopes available. Parse ticket emails only, store the extracted ticket data, and never keep raw email bodies longer than processing needs.
 - **Public pages are opt-in.** Nothing about a user appears on a public gig, venue or artist page unless they actively chose "I was there" or claimed a profile.
 - **Paying never buys a better score.** Ratings, reviews, rankings and listings order are never changed, hidden or softened because a venue, artist or merchant pays us. Paid tools add information; they never edit what fans said.
