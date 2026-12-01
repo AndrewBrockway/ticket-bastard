@@ -680,6 +680,13 @@ await test("a scan reads Gmail, skips marketing, asks Claude, and stores the boo
     const [v] = await visibleBookings(nic.id);
     assert.equal(v.event.title, "Big Night Out");
     assert.equal(v.files.length, 1);
+    const usage = await db.select().from(schema.aiUsage).where(eq(schema.aiUsage.userId, nic.id));
+    assert.equal(usage.length, 1, "one Claude call, one usage row");
+    assert.deepEqual(
+      { purpose: usage[0].purpose, inputTokens: usage[0].inputTokens, outputTokens: usage[0].outputTokens, withPdf: usage[0].withPdf, outcome: usage[0].outcome },
+      { purpose: "extract", inputTokens: 10, outputTokens: 10, withPdf: false, outcome: "purchase" },
+      "usage records token counts and the classification, nothing from the email",
+    );
     const again = await scanUser(nic.id);
     assert.equal(again.scanned, 0, "processed emails are never read twice");
   } finally {
@@ -1972,6 +1979,7 @@ await test("the admin dashboard counts people, mailboxes, gigs and scans, and na
   assert.ok(stats.scans.lastCron?.finishedAt, "the last daily run is reported");
   assert.equal(stats.costs.claudeUsd, claudeCostUsd(stats.costs.model, stats.scans.inputTokens, stats.scans.outputTokens));
   assert.ok(stats.costs.claudeUsd! > 0);
+  assert.ok(stats.costs.claudeSplit && stats.costs.claudeSplit.calls > 0, "per-call usage rolls up into the cost split");
 
   const text = JSON.stringify(stats);
   assert.ok(!text.includes("@"), "no email address");

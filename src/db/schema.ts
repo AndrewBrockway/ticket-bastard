@@ -421,3 +421,28 @@ export const inboundAttachments = pgTable("inbound_attachments", {
   dataB64: text("data_b64").notNull(),
   createdAt: createdAt(),
 }).enableRLS();
+
+/* ---------- Running costs ---------- */
+
+/**
+ * One row per Claude call, so we can see what the service costs to run. Token counts and the outcome only:
+ * never email text, subjects, addresses or extracted ticket data. The user link is dropped, not deleted,
+ * when an account is purged, so the cost history survives without identifying anyone.
+ */
+export const aiUsage = pgTable(
+  "ai_usage",
+  {
+    id: id(),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+    purpose: text("purpose").notNull(),
+    model: text("model").notNull(),
+    inputTokens: integer("input_tokens").notNull().default(0),
+    outputTokens: integer("output_tokens").notNull().default(0),
+    /** The email's ticket PDFs were sent too, which costs far more input tokens. */
+    withPdf: boolean("with_pdf").notNull().default(false),
+    /** The classification the model gave (purchase, not_a_ticket, ...). Lets us see how much is spent on non-tickets. */
+    outcome: text("outcome"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("ai_usage_created_idx").on(t.createdAt)],
+).enableRLS();

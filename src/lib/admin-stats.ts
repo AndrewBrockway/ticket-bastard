@@ -38,6 +38,8 @@ export type AdminStats = {
     model: string;
     /** Estimate for the last 30 days at list price, or null when the model's price isn't known here. */
     claudeUsd: number | null;
+    /** From ai_usage, last 30 days: where the Claude spend goes. Aggregates only. */
+    claudeSplit: { calls: number; notTicketCalls: number; notTicketUsd: number | null; pdfCalls: number; pdfUsd: number | null } | null;
     databaseBytes: number | null;
     /** Whatever MONTHLY_COSTS lists, shown as written. */
     fixed: [string, string][];
@@ -119,6 +121,21 @@ export async function adminStats(now = new Date()): Promise<AdminStats> {
   }
 
   const model = env.anthropicModel();
+  const split = await one<{ calls: number; ntCalls: number; ntIn: string | number; ntOut: string | number; pdfCalls: number; pdfIn: string | number; pdfOut: string | number }>(
+    db,
+    sql`
+      select
+        count(*)::int as "calls",
+        (count(*) filter (where outcome = 'not_a_ticket'))::int as "ntCalls",
+        coalesce(sum(input_tokens) filter (where outcome = 'not_a_ticket'), 0) as "ntIn",
+        coalesce(sum(output_tokens) filter (where outcome = 'not_a_ticket'), 0) as "ntOut",
+        (count(*) filter (where with_pdf))::int as "pdfCalls",
+        coalesce(sum(input_tokens) filter (where with_pdf), 0) as "pdfIn",
+        coalesce(sum(output_tokens) filter (where with_pdf), 0) as "pdfOut"
+      from ai_usage
+      where created_at >= ${d30}::timestamptz
+    `,
+  ).catch(() => null);
   return {
     people: { total: people.total, new7: people.new7, new30: people.new30, withTickets: people.withTickets, leaving: people.leaving },
     mailboxes: { gmail: people.gmail, outlook: people.outlook, forwarding: people.forwarding, none: people.none },
@@ -142,6 +159,20 @@ export async function adminStats(now = new Date()): Promise<AdminStats> {
       inputTokens,
       outputTokens,
     },
-    costs: { model, claudeUsd: claudeCostUsd(model, inputTokens, outputTokens), databaseBytes, fixed: env.monthlyCosts() },
+    costs: {
+      model,
+      claudeUsd: claudeCostUsd(model, inputTokens, outputTokens),
+      claudeSplit: split
+        ? {
+            calls: split.calls,
+            notTicketCalls: split.ntCalls,
+            notTicketUsd: claudeCostUsd(model, Number(split.ntIn), Number(split.ntOut)),
+            pdfCalls: split.pdfCalls,
+            pdfUsd: claudeCostUsd(model, Number(split.pdfIn), Number(split.pdfOut)),
+          }
+        : null,
+      databaseBytes,
+      fixed: env.monthlyCosts(),
+    },
   };
 }
