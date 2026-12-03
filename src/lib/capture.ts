@@ -7,7 +7,7 @@ import { candidateQuery, listMessageIds, ticketLikeAttachments, type ParsedMessa
 import { getAttachment, getMessage } from "./mail";
 import { releaseInbound } from "./inbound";
 import { listOutlookIds } from "./outlook";
-import { extract, looksLikeMarketing, wantsPdfPass, type Extraction, type PdfAttachment } from "./extract";
+import { extract, looksLikeMarketing, looksLikeTravel, wantsPdfPass, type Extraction, type PdfAttachment } from "./extract";
 import { applyExtraction, type Outcome } from "./persist";
 import { ReauthRequired } from "./google";
 import { noteError, type ErrorKind } from "./scan-stats";
@@ -145,7 +145,7 @@ export async function scanUser(userId: string, opts: { full?: boolean } = {}): P
  */
 export async function readEmail(userId: string, msg: ParsedMessage, today = new Date()): Promise<Extraction> {
   const first = await extract(msg, today, [], userId);
-  if (!wantsPdfPass(first, msg.subject)) return first;
+  if (!wantsPdfPass(first, msg.subject, msg.from)) return first;
   const pdfs = ticketLikeAttachments(msg.attachments)
     .filter((a) => a.fileName.toLowerCase().endsWith(".pdf") || a.mimeType.includes("pdf"))
     .filter((a) => a.size <= MAX_PDF_BYTES)
@@ -169,6 +169,8 @@ export async function processMessage(userId: string, id: string, today = new Dat
     subject = msg.subject;
     if (!force && looksLikeMarketing(msg.subject, msg.from)) {
       result = { outcome: "ignored", detail: "Looks like marketing" };
+    } else if (!force && looksLikeTravel(msg.subject, msg.from)) {
+      result = { outcome: "ignored", detail: "Looks like travel, not a gig" };
     } else {
       step = "model";
       const x = await readEmail(userId, msg, today);
