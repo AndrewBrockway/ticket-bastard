@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Anton, Figtree } from "next/font/google";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 import { BRAND } from "@/lib/brand";
 import "./globals.css";
 
@@ -21,7 +22,10 @@ export const viewport: Viewport = { themeColor: "#111216", viewportFit: "cover" 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en-GB" className={`${anton.variable} ${figtree.variable}`}>
-      <body className="min-h-dvh">{children}</body>
+      <body className="min-h-dvh">
+        {children}
+        <SpeedInsights />
+      </body>
     </html>
   );
 }
