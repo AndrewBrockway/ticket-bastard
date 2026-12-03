@@ -14,7 +14,7 @@ process.env.APP_SECRET = "test";
 const { getDb, schema } = await import("../src/db");
 const { upsertUser, ensureSelfPerson } = await import("../src/lib/users");
 const { applyExtraction, findOrCreatePerson } = await import("../src/lib/persist");
-const { normalise, looksLikeMarketing, needsReview } = await import("../src/lib/extract");
+const { normalise, looksLikeMarketing, looksLikeTravel, needsReview } = await import("../src/lib/extract");
 const { htmlToText } = await import("../src/lib/gmail");
 const { syncLedgerForTicket, balancesFor, markPaid } = await import("../src/lib/ledger");
 const { createInvite, acceptInvite, myCircle } = await import("../src/lib/circle");
@@ -50,6 +50,27 @@ await test("marketing filter catches promos, keeps real ticket mail", () => {
     assert.equal(looksLikeMarketing(s), true, s);
   for (const s of ["Important: Your Ticket Has Sold [0013M24X6]", "Your tickets are ready", "The History of Jungle - E-Ticket Order 127640415", "Your Panic Shack (Matinee 14+) tickets, order 8999-1922-4724"])
     assert.equal(looksLikeMarketing(s), false, s);
+});
+
+await test("travel filter catches rail, coach, air and parking, keeps gigs by bands called Train or Journey", () => {
+  const travel: [string, string][] = [
+    ["Your eTickets for your journey to Birmingham New Street", "auto-confirm@info.thetrainline.com"],
+    ["Booking confirmation", "noreply@lner.co.uk"],
+    ["Your tickets", "Avanti West Coast <tickets@avantiwestcoast.co.uk>"],
+    ["Your coach tickets", "bookings@nationalexpress.com"],
+    ["Fwd: Your journey on 4 November", "andy@example.com"],
+    ["Your boarding pass", "andy@example.com"],
+    ["Your parking booking at NEC", "andy@example.com"],
+  ];
+  for (const [s, f] of travel) assert.equal(looksLikeTravel(s, f), true, `${s} / ${f}`);
+  const gigs: [string, string][] = [
+    ["Train - Your ticket confirmation", "no-reply@email.ticketmaster.co.uk"],
+    ["Journey: Freedom Tour 2027 tickets", "orders@seetickets.com"],
+    ["Journey to the Centre of the Earth tickets", "boxoffice@symphonyhall.co.uk"],
+    ["Simple things Tickets x3", "andy@example.com"],
+    ["Your tickets are ready", "noreply@dice.fm"],
+  ];
+  for (const [s, f] of gigs) assert.equal(looksLikeTravel(s, f), false, `${s} / ${f}`);
 });
 
 await test("provider names are canonical across forwards and resellers", () => {
@@ -586,6 +607,9 @@ await test("PDF pass is only asked for when the text had no date or dismissed a 
   assert.equal(wantsPdfPass(normalise({ kind: "purchase", event: { title: "X", artists: [] }, confidence: 0.5, uncertain_fields: [] }), "Simple things Tickets x3"), true);
   assert.equal(wantsPdfPass(normalise({ kind: "not_a_ticket", confidence: 0.5, uncertain_fields: [] }), "Simple Thing After Party x2"), true);
   assert.equal(wantsPdfPass(normalise({ kind: "not_a_ticket", confidence: 0.9, uncertain_fields: [] }), "Your Amazon order"), false);
+  // A train e-ticket dismissed on the first read must not be re-read from its PDF and turned into a gig.
+  assert.equal(wantsPdfPass(normalise({ kind: "not_a_ticket", confidence: 0.9, uncertain_fields: [] }), "Your e-tickets", "tickets@avantiwestcoast.co.uk"), false);
+  assert.equal(wantsPdfPass(normalise({ kind: "not_a_ticket", confidence: 0.9, uncertain_fields: [] }), "Fwd: Your eTickets for your journey to Birmingham", "andy@example.com"), false);
   assert.equal(
     wantsPdfPass(normalise({ kind: "purchase", event: { title: "X", artists: [], date: ST }, confidence: 0.9, uncertain_fields: [] }), "Your tickets"),
     false,
