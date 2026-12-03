@@ -16,6 +16,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^1.1.0",
     "@electric-sql/pglite": "^0.5.11",
+    "@vercel/analytics": "^2.0.1",
     "@vercel/speed-insights": "^2.1.1",
     "drizzle-orm": "^0.45.4",
     "jose": "^6.2.13",
