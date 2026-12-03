@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Anton, Figtree } from "next/font/google";
 import { SpeedInsights } from "@vercel/speed-insights/next";
+import { Analytics } from "@vercel/analytics/next";
 import { BRAND } from "@/lib/brand";
 import "./globals.css";
 
@@ -25,6 +26,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body className="min-h-dvh">
         {children}
         <SpeedInsights />
+        <Analytics />
       </body>
     </html>
   );
