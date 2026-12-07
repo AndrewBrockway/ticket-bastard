@@ -83,6 +83,42 @@ export function eventKey(date: string, vKey: string, title: string) {
   return `${date}|${vKey}|${norm(title)}`;
 }
 
+/** The name part of a venue key: "clwb ifor bach|cardiff" and "clwb ifor bach|" are the same room. */
+const venueName = (vKey: string) => vKey.split("|")[0];
+/** Keep in step with TBC in persist.ts. */
+const TBC_NAME = norm("Venue to be confirmed");
+
+/** An event a listing might be: one on the same date. `venueKey` is its venue's name_key, null if it has none. */
+export type ListingCandidate = { id: string; title: string; venueKey: string | null; headliner: string | null };
+export type ListingMatch = { kind: "match"; id: string; score: number } | { kind: "ambiguous"; ids: string[] } | { kind: "none" };
+
+/**
+ * Which existing event, if any, a gig on a venue's listings is. Pure, so it can be tested; the caller passes
+ * every event on the listing's date. A candidate must be at the listing's venue, at a venue of the same name
+ * in another (or no) city, or at no venue yet. It matches when the titles are near-identical, or when the
+ * listing's headliner is the event's headliner or title: venue pages say "Headliner + Support", tickets say "Headliner".
+ * A wrong match is worse than none, so two equally good candidates match nothing (early and late shows, double bills).
+ */
+export function matchListing(
+  listing: { title: string; artists: string[]; venueKey: string },
+  candidates: ListingCandidate[],
+): ListingMatch {
+  const here = venueName(listing.venueKey);
+  const headliner = norm(listing.artists[0] ?? listing.title.split(/\s+(?:\+|with|w\/|support from)\s+/i)[0]);
+  const scored = candidates
+    .filter((c) => !c.venueKey || venueName(c.venueKey) === here || venueName(c.venueKey) === TBC_NAME)
+    .map((c) => {
+      const byTitle = titleMatch(listing.title, c.title);
+      const byHeadliner = headliner && (headliner === norm(c.headliner) || headliner === norm(c.title)) ? 0.95 : 0;
+      return { id: c.id, score: Math.max(byTitle, byHeadliner) };
+    })
+    .filter((c) => c.score >= 0.9);
+  if (!scored.length) return { kind: "none" };
+  const best = Math.max(...scored.map((c) => c.score));
+  const top = scored.filter((c) => c.score === best);
+  return top.length === 1 ? { kind: "match", id: top[0].id, score: best } : { kind: "ambiguous", ids: top.map((c) => c.id) };
+}
+
 export function formatPence(p: number | null | undefined, currency = "GBP"): string {
   if (p == null) return "-";
   return new Intl.NumberFormat("en-GB", { style: "currency", currency }).format(p / 100);

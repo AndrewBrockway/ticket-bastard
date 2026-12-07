@@ -147,8 +147,10 @@ export const venues = pgTable("venues", {
   websiteUrl: text("website_url"),
   capacity: integer("capacity"),
   nameKey: text("name_key").notNull().unique(),
+  /** Slug of the What's on area this venue is listed in ("cardiff"). Null: in no area. Not music-specific. */
+  area: text("area"),
   createdAt: createdAt(),
-}).enableRLS();
+}, (t) => [index("venues_area_idx").on(t.area)]).enableRLS();
 
 export const events = pgTable(
   "events",
@@ -160,9 +162,20 @@ export const events = pgTable(
     doorsTime: text("doors_time"),
     startTime: text("start_time"),
     eventKey: text("event_key").notNull().unique(),
+    /**
+     * scheduled | cancelled | postponed. Set only by a listing source or (later) the venue's manager,
+     * never by a fan's email and never because a gig stopped being listed.
+     */
+    status: text("status").notNull().default("scheduled"),
+    /** Describes the tickets, not whether the gig is happening, so it's separate from status. */
+    soldOut: boolean("sold_out").notNull().default(false),
+    /** The date it was on before it moved. Shown as "Moved from Fri 5 Dec". */
+    movedFrom: date("moved_from"),
+    /** Set when every source that listed it stopped listing it. Shown as "Not confirmed"; never becomes cancelled by itself. */
+    unconfirmedSince: timestamp("unconfirmed_since", { withTimezone: true }),
     createdAt: createdAt(),
   },
-  (t) => [index("events_date_idx").on(t.eventDate)],
+  (t) => [index("events_date_idx").on(t.eventDate), index("events_venue_date_idx").on(t.venueId, t.eventDate)],
 ).enableRLS();
 
 export const eventArtists = pgTable(
@@ -386,6 +399,88 @@ export const scanRuns = pgTable(
     inboundCleared: integer("inbound_cleared").notNull().default(0),
   },
   (t) => [index("scan_runs_started_idx").on(t.startedAt)],
+).enableRLS();
+
+/* ---------- What's on: venue listings ---------- */
+
+/**
+ * Where a venue's listings are read from. A venue is on What's on, and gigs made from fans' tickets there may show,
+ * only while it has an enabled source with permission recorded. The importer skips any source without permission.
+ * kind: tribe_api (The Events Calendar REST API) | page (Claude reads the listings page) | manual (the claimed venue adds its own; never read).
+ */
+export const listingSources = pgTable(
+  "listing_sources",
+  {
+    id: id(),
+    venueId: uuid("venue_id").notNull().references(() => venues.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    url: text("url"),
+    /** When the venue agreed to be listed, and how ("agreed by email"). Never a contact's name. */
+    permissionAt: timestamp("permission_at", { withTimezone: true }),
+    permissionNote: text("permission_note"),
+    enabled: boolean("enabled").notNull().default(true),
+    /** sha256 of the page's readable text, not the raw HTML. Unchanged means no Claude call. */
+    contentHash: text("content_hash"),
+    etag: text("etag"),
+    lastModified: text("last_modified"),
+    lastAttemptAt: timestamp("last_attempt_at", { withTimezone: true }),
+    lastSuccessAt: timestamp("last_success_at", { withTimezone: true }),
+    /** How many gigs the last good read found. A read far below it is treated as broken, not as gigs gone. */
+    lastGigCount: integer("last_gig_count"),
+    /** Kind only (fetch, http, robots, model, schema, empty, timeout). Never page text. */
+    lastError: text("last_error"),
+    failures: integer("failures").notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("listing_sources_venue_kind_idx").on(t.venueId, t.kind)],
+).enableRLS();
+
+/** One gig as one source lists it. A gig can come from several sources. */
+export const eventSources = pgTable(
+  "event_sources",
+  {
+    id: id(),
+    eventId: uuid("event_id").notNull().references(() => events.id, { onDelete: "cascade" }),
+    sourceId: uuid("source_id").notNull().references(() => listingSources.id, { onDelete: "cascade" }),
+    /** The source's own id, else the gig's detail URL, else `${date}|${norm(title)}`. A stable id is what lets a move be spotted. */
+    externalId: text("external_id").notNull(),
+    listedTitle: text("listed_title").notNull(),
+    listedDate: date("listed_date").notNull(),
+    ticketUrl: text("ticket_url"),
+    promoter: text("promoter"),
+    /** What the source said: on_sale | sold_out | cancelled | postponed | unknown. */
+    status: text("status").notNull().default("unknown"),
+    firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).notNull().defaultNow(),
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("event_sources_source_ext_idx").on(t.sourceId, t.externalId), index("event_sources_event_idx").on(t.eventId)],
+).enableRLS();
+
+/**
+ * One row per listings import, counts only, like scan_runs. Written before the work and finished after it,
+ * so a row with no finished_at threw or timed out. trigger: cron | manual.
+ */
+export const listingRuns = pgTable(
+  "listing_runs",
+  {
+    id: id(),
+    trigger: text("trigger").notNull(),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+    sourcesOk: integer("sources_ok").notNull().default(0),
+    sourcesUnchanged: integer("sources_unchanged").notNull().default(0),
+    sourcesFailed: integer("sources_failed").notNull().default(0),
+    /** Not reached within the run's time budget. */
+    sourcesSkipped: integer("sources_skipped").notNull().default(0),
+    /** gigsSeen, created, matched, moved, unconfirmed, reconfirmed, ambiguous, rejected. */
+    outcomes: jsonb("outcomes").$type<Record<string, number>>().notNull().default({}),
+    errorKinds: jsonb("error_kinds").$type<Record<string, number>>().notNull().default({}),
+    claudeCalls: integer("claude_calls").notNull().default(0),
+    inputTokens: integer("input_tokens").notNull().default(0),
+    outputTokens: integer("output_tokens").notNull().default(0),
+    claudeMs: integer("claude_ms").notNull().default(0),
+  },
+  (t) => [index("listing_runs_started_idx").on(t.startedAt)],
 ).enableRLS();
 
 /* ---------- Forwarded email ---------- */

@@ -111,15 +111,32 @@ async function upsertArtist(db: DB, name: string) {
  */
 export async function upsertEvent(db: DB, ev: NonNullable<Extraction["event"]>, date: string) {
   const venue = await upsertVenue(db, ev);
-  const key = eventKey(date, venue.nameKey, ev.title);
+  return findOrCreateEvent(db, venue, {
+    title: ev.title,
+    date,
+    doorsTime: ev.doors_time ?? null,
+    startTime: ev.start_time ?? null,
+    artists: ev.artists ?? [],
+  });
+}
+
+export type GigFacts = { title: string; date: string; doorsTime: string | null; startTime: string | null; artists: string[] };
+
+/**
+ * Finds the event for a gig at a known venue, or creates it. Tickets (through upsertEvent) and venue listings
+ * both come through here, so a gig seen both ways is one event. Exact key first, then the same title on the
+ * same night at any venue; an event with no real venue yet takes this one.
+ */
+export async function findOrCreateEvent(db: DB, venue: typeof venues.$inferSelect, gig: GigFacts) {
+  const key = eventKey(gig.date, venue.nameKey, gig.title);
   let [event] = await db.select().from(events).where(eq(events.eventKey, key));
   if (!event) {
     const sameNight = await db
       .select({ event: events, venue: venues })
       .from(events)
       .leftJoin(venues, eq(venues.id, events.venueId))
-      .where(eq(events.eventDate, date));
-    const same = sameNight.find((r) => titleMatch(r.event.title, ev.title) === 1);
+      .where(eq(events.eventDate, gig.date));
+    const same = sameNight.find((r) => titleMatch(r.event.title, gig.title) === 1);
     if (same) {
       if ((!same.venue || same.venue.name === TBC) && venue.name !== TBC) {
         await db.update(events).set({ venueId: venue.id }).where(eq(events.id, same.event.id));
@@ -131,25 +148,25 @@ export async function upsertEvent(db: DB, ev: NonNullable<Extraction["event"]>, 
     [event] = await db
       .insert(events)
       .values({
-        title: ev.title,
+        title: gig.title,
         venueId: venue.id,
-        eventDate: date,
-        doorsTime: ev.doors_time ?? null,
-        startTime: ev.start_time ?? null,
+        eventDate: gig.date,
+        doorsTime: gig.doorsTime,
+        startTime: gig.startTime,
         eventKey: key,
       })
       .onConflictDoNothing()
       .returning();
     event ??= (await db.select().from(events).where(eq(events.eventKey, key)))[0];
     let billing = 0;
-    for (const name of ev.artists ?? []) {
+    for (const name of gig.artists) {
       const a = await upsertArtist(db, name);
       await db.insert(eventArtists).values({ eventId: event.id, artistId: a.id, billing: billing++ }).onConflictDoNothing();
     }
-  } else if ((!event.doorsTime && ev.doors_time) || (!event.startTime && ev.start_time)) {
+  } else if ((!event.doorsTime && gig.doorsTime) || (!event.startTime && gig.startTime)) {
     await db
       .update(events)
-      .set({ doorsTime: event.doorsTime ?? ev.doors_time ?? null, startTime: event.startTime ?? ev.start_time ?? null })
+      .set({ doorsTime: event.doorsTime ?? gig.doorsTime, startTime: event.startTime ?? gig.startTime })
       .where(eq(events.id, event.id));
   }
   return event;
