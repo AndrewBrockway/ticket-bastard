@@ -1,6 +1,7 @@
 import "server-only";
 import { and, eq, exists, gte, inArray, or, sql, type SQL } from "drizzle-orm";
 import { getDb, schema, type DB } from "@/db";
+import { sellerName } from "./text";
 
 const { events, venues, artists, eventArtists, bookings, attendances, claims, eventSources, listingSources } = schema;
 
@@ -95,7 +96,35 @@ export async function gigPage(id: string, userId: string | null) {
   const mine = userId
     ? (await db.select().from(attendances).where(and(eq(attendances.eventId, id), eq(attendances.userId, userId)))).length > 0
     : false;
-  return { gig, artists: lineUp, mine };
+  const [row] = await db
+    .select({ event: events, area: venues.area })
+    .from(events)
+    .leftJoin(venues, eq(venues.id, events.venueId))
+    .where(eq(events.id, id));
+  // Ticket links from venues that agreed to be listed, each seller once, alphabetically: no seller is placed first.
+  const listings = await db
+    .select({ ticketUrl: eventSources.ticketUrl, venue: venues.name, lastSuccessAt: listingSources.lastSuccessAt, kind: listingSources.kind })
+    .from(eventSources)
+    .innerJoin(listingSources, eq(listingSources.id, eventSources.sourceId))
+    .innerJoin(venues, eq(venues.id, listingSources.venueId))
+    .where(and(eq(eventSources.eventId, id), eq(listingSources.enabled, true), sql`${listingSources.permissionAt} is not null`));
+  const sellers = new Map<string, string>();
+  for (const l of listings) if (l.ticketUrl) sellers.set(sellerName(l.ticketUrl, l.venue), l.ticketUrl);
+  const read = listings.filter((l) => l.kind !== "manual").sort((a, b) => (b.lastSuccessAt?.getTime() ?? 0) - (a.lastSuccessAt?.getTime() ?? 0))[0];
+  return {
+    gig,
+    artists: lineUp,
+    mine,
+    status: (row.event.status === "cancelled" || row.event.status === "postponed" ? row.event.status : "scheduled") as "scheduled" | "cancelled" | "postponed",
+    soldOut: row.event.soldOut,
+    movedFrom: row.event.movedFrom,
+    unconfirmed: !!row.event.unconfirmedSince,
+    startTime: row.event.startTime,
+    area: row.area,
+    sellers: [...sellers].map(([name, url]) => ({ name, url })).sort((a, b) => a.name.localeCompare(b.name)),
+    /** Whose listings this gig came from, and when they were last read. Null for a gig known only from tickets. */
+    source: read ? { venue: read.venue, lastReadAt: read.lastSuccessAt } : null,
+  };
 }
 
 /** True when an admin has approved at least one claim on this page. */

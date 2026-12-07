@@ -1305,6 +1305,59 @@ console.log("Venue listings for What's on");
     assert.equal(coverageLine({ venues: 8, stale: ["Porter's", "Fuel Rock Club"] }).stale, "Porter's and Fuel Rock Club's are out of date.");
     assert.equal(weeksWords(8), "the next eight weeks");
   });
+
+  await test("a listed gig's page names each seller once, alphabetically, and says whose listings it came from", async () => {
+    const { gigPage } = await import("../src/lib/catalogue");
+    const { sellerName } = await import("../src/lib/text");
+    const db = await getDb();
+    const id = async (title: string) => (await db.select().from(schema.events).where(eq(schema.events.title, title)))[0].id;
+
+    const salt = (await gigPage(await id("Salt Marsh Choir"), null))!;
+    assert.deepEqual(salt.sellers, [{ name: "See Tickets", url: "https://depotcardiff.seetickets.com/event/salt" }]);
+    assert.equal(salt.soldOut, true);
+    assert.equal(salt.area, "cardiff");
+    assert.equal(salt.source?.venue, "DEPOT");
+    const swans = (await gigPage(await id("Concrete Swans"), null))!;
+    assert.deepEqual(swans.sellers.map((s) => s.name), ["Gigantic"]);
+    const peril = (await gigPage(await id("Mild Peril"), null))!;
+    assert.equal(peril.movedFrom, futureDate(74));
+    assert.equal((await gigPage(await id("Pylon Kids"), null))!.unconfirmed, true);
+    const ghost = (await gigPage(await id("Ghost Signal"), null))!;
+    assert.deepEqual([ghost.sellers, ghost.source], [[], null], "a gig known only from a fan's ticket shows no seller and no source");
+    assert.doesNotMatch(JSON.stringify(await gigPage(await id("Concrete Swans"), null)), /Listings Fan|@/, "the public page data holds no person");
+
+    assert.equal(sellerName("https://clwbiforbach.seetickets.com/event/x", "Clwb Ifor Bach"), "See Tickets");
+    assert.equal(sellerName("https://dice.fm/event/x", "Clwb Ifor Bach"), "DICE");
+    assert.equal(sellerName("https://tixr.com/groups/tramshed", "Tramshed"), "Tixr");
+    assert.equal(sellerName("https://fuelrockclub.co.uk/events/x", "Fuel Rock Club"), "Fuel Rock Club", "the venue's own site is the venue");
+    assert.equal(sellerName("https://thegate.org.uk/whats-on/x", "The Gate"), "The Gate");
+    assert.equal(sellerName("https://tickets.example.org/x", "The Gate"), "tickets.example.org", "an unknown seller is named by its address");
+  });
+
+  await test("the gig page answers in one sentence for every state", async () => {
+    const { gigAnswer, readWhen } = await import("../src/lib/gig-answer");
+    type Input = Parameters<typeof gigAnswer>[0];
+    const base: Input = { signedIn: true, past: false, status: "scheduled", soldOut: false, movedFrom: null, unconfirmed: false, holding: false, you: false, names: [], count: 0, source: "Tramshed" };
+    const say = (o: Partial<Input>) => gigAnswer({ ...base, ...o }).say?.map((p) => p.text).join("") ?? null;
+    assert.equal(say({ names: ["Sam", "Jo"] }), "Sam and Jo are going. You haven't got a ticket.");
+    assert.equal(say({}), "Nobody you know has a ticket yet.");
+    assert.equal(say({ holding: true, you: true, names: ["Sam"] }), "You're going, with Sam.");
+    assert.equal(say({ soldOut: true, names: ["Priya"] }), "Sold out. Priya is going.");
+    assert.equal(say({ movedFrom: "Wed 16 Dec", names: ["Sam"] }), "Moved from Wed 16 Dec. Sam is going.");
+    assert.equal(say({ status: "cancelled", holding: true }), "Cancelled. You had tickets.");
+    assert.equal(gigAnswer({ ...base, status: "cancelled", holding: true }).say![1].tone, "warn");
+    assert.equal(say({ unconfirmed: true }), "Not confirmed.");
+    assert.equal(gigAnswer({ ...base, unconfirmed: true }).note, "It's no longer on Tramshed's listings. Check with the venue before you go.");
+    assert.equal(say({ past: true, you: true, names: ["Sam", "Jo"] }), "You were there, and Sam and Jo were there.");
+    assert.equal(say({ past: true }), "Were you there?");
+    // Signed out: no friends, no "you", and no sentence unless the gig itself changed.
+    assert.equal(say({ signedIn: false, names: ["Sam"] }), null);
+    assert.equal(say({ signedIn: false, soldOut: true, names: ["Sam"] }), "Sold out.");
+    assert.equal(gigAnswer({ ...base, count: 12 }).count, "12 people say they're going.");
+    assert.equal(gigAnswer({ ...base, past: true, count: 1 }).count, "1 person says they were there.");
+    const now = new Date("2026-12-07T10:00:00Z");
+    assert.deepEqual([new Date("2026-12-07T06:00:00Z"), new Date("2026-12-06T06:00:00Z"), new Date("2026-12-03T06:00:00Z")].map((d) => readWhen(d, now)), ["today", "yesterday", "4 days ago"]);
+  });
 }
 
 console.log("Community catalogue");
