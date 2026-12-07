@@ -15,6 +15,8 @@ type TribeEvent = {
   start_date?: string;
   status?: string;
   categories?: { name?: string; slug?: string }[];
+  /** Where it's on. DEPOT also lists shows it runs at Cardiff Castle and Blackweir Fields. */
+  venue?: { venue?: string } | unknown[];
   organizer?: { organizer?: string }[] | Record<string, never>;
 };
 type TribePage = { events?: TribeEvent[]; next_rest_url?: string };
@@ -63,5 +65,6 @@ function toListing(e: TribeEvent): RawListing {
     status: cancelled ? "cancelled" : postponed ? "postponed" : sold ? "sold_out" : "on_sale",
     category: "gig",
     promoter: organisers[0] ?? null,
+    venue_name: e.venue && !Array.isArray(e.venue) && e.venue.venue ? tidy(e.venue.venue) : null,
   };
 }

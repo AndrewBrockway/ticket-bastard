@@ -73,6 +73,48 @@ export async function previewListings(s: { kind: "page" | "tribe_api"; url: stri
   }
 }
 
+/* ---------- Admin ---------- */
+
+/** Every venue source, for the admin page. Venues are reference data; nothing here is about a person. */
+export async function listingSourcesForAdmin() {
+  const db = await getDb();
+  return db
+    .select({
+      id: listingSources.id,
+      venue: venues.name,
+      area: venues.area,
+      kind: listingSources.kind,
+      url: listingSources.url,
+      enabled: listingSources.enabled,
+      permissionAt: listingSources.permissionAt,
+      permissionNote: listingSources.permissionNote,
+      lastSuccessAt: listingSources.lastSuccessAt,
+      lastError: listingSources.lastError,
+      lastGigCount: listingSources.lastGigCount,
+    })
+    .from(listingSources)
+    .innerJoin(venues, eq(venues.id, listingSources.venueId))
+    .orderBy(venues.area, venues.name);
+}
+
+/** How a venue agreed to be listed. Stored as one of these, never a person's name. */
+export const AGREED_HOW = ["by email", "by phone", "in person", "on their claimed page"] as const;
+
+/** Records that the venue agreed, which switches its source on for the next run. */
+export async function recordListingPermission(sourceId: string, how: (typeof AGREED_HOW)[number], now = new Date()) {
+  const db = await getDb();
+  await db
+    .update(listingSources)
+    .set({ permissionAt: now, permissionNote: `Agreed ${how}`, enabled: true })
+    .where(eq(listingSources.id, sourceId));
+}
+
+/** Switches a source off or back on. Off, its gigs stop counting as listed by it, and it isn't read. */
+export async function setListingEnabled(sourceId: string, enabled: boolean) {
+  const db = await getDb();
+  await db.update(listingSources).set({ enabled }).where(eq(listingSources.id, sourceId));
+}
+
 /* ---------- The run ---------- */
 
 /**

@@ -4,6 +4,9 @@ import { requireUser } from "@/lib/session";
 import { isAdmin } from "@/lib/claims";
 import { adminStats } from "@/lib/admin-stats";
 import { ListingPreview } from "./listing-preview";
+import { agreeListing, toggleListing } from "./actions";
+import { ActionForm, Submit } from "@/components/action-form";
+import { AGREED_HOW, listingSourcesForAdmin } from "@/lib/listings";
 
 export const metadata = { title: "Admin" };
 
@@ -37,7 +40,7 @@ export default async function Admin() {
   const user = await requireUser();
   // Not found rather than refused, so the page doesn't advertise itself.
   if (!isAdmin(user)) notFound();
-  const { people, mailboxes, gigs, scans, listings, costs } = await adminStats();
+  const [{ people, mailboxes, gigs, scans, listings, costs }, sources] = await Promise.all([adminStats(), listingSourcesForAdmin()]);
   const last = scans.lastCron;
 
   return (
@@ -145,6 +148,58 @@ export default async function Admin() {
             </div>
           ))}
         </dl>
+        <h3 className="mt-6 font-bold">Venues</h3>
+        {sources.length === 0 ? (
+          <p className="mt-1 text-sm text-muted">No venue sources yet.</p>
+        ) : (
+          <ul className="mt-2 divide-y divide-line">
+            {sources.map((s) => (
+              <li key={s.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
+                <div className="min-w-0">
+                  <p className="font-bold">
+                    {s.venue} <span className="text-sm font-normal text-muted">{s.kind === "tribe_api" ? "API" : "page"}</span>
+                  </p>
+                  <p className="text-sm text-muted">
+                    {!s.permissionAt
+                      ? "Not agreed yet, so not read"
+                      : !s.enabled
+                        ? "Switched off"
+                        : s.lastError
+                          ? `Last read failed (${s.lastError})`
+                          : s.lastSuccessAt
+                            ? `Read ${when(s.lastSuccessAt)}, ${num(s.lastGigCount ?? 0)} gigs`
+                            : "Agreed; read in the next daily run"}
+                    {s.permissionNote ? ` · ${s.permissionNote}` : ""}
+                  </p>
+                </div>
+                {!s.permissionAt ? (
+                  <ActionForm action={agreeListing} className="flex items-center gap-2" feedback={false}>
+                    <input type="hidden" name="source" value={s.id} />
+                    <select name="how" className="field" aria-label={`How ${s.venue} agreed`} defaultValue="by email">
+                      {AGREED_HOW.map((h) => (
+                        <option key={h} value={h}>
+                          Agreed {h}
+                        </option>
+                      ))}
+                    </select>
+                    <Submit className="btn btn-ghost btn-small" pendingText="Saving">
+                      Record
+                    </Submit>
+                  </ActionForm>
+                ) : (
+                  <ActionForm action={toggleListing} feedback={false}>
+                    <input type="hidden" name="source" value={s.id} />
+                    <input type="hidden" name="on" value={s.enabled ? "0" : "1"} />
+                    <Submit className="btn btn-ghost btn-small" pendingText="Saving">
+                      {s.enabled ? "Switch off" : "Switch on"}
+                    </Submit>
+                  </ActionForm>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+
         <h3 className="mt-6 font-bold">Try a venue</h3>
         <p className="mt-1 text-sm text-muted">Reads the page once and shows what we&apos;d list. Nothing is stored, so check a venue here before switching it on.</p>
         <ListingPreview />

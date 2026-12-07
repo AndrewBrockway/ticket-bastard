@@ -1,8 +1,36 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
+import type { ActionResult } from "@/app/actions";
 import { requireUser } from "@/lib/session";
 import { isAdmin } from "@/lib/claims";
-import { previewListings } from "@/lib/listings";
+import { AGREED_HOW, previewListings, recordListingPermission, setListingEnabled } from "@/lib/listings";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** A venue agreed to be listed: record how, and the next daily run reads it. Admins only. */
+export async function agreeListing(form: FormData): Promise<ActionResult> {
+  const user = await requireUser();
+  if (!isAdmin(user)) return { ok: false, message: "Admins only." };
+  const id = String(form.get("source") ?? "");
+  const how = AGREED_HOW.find((h) => h === form.get("how"));
+  if (!UUID.test(id) || !how) return { ok: false, message: "Pick how they agreed." };
+  await recordListingPermission(id, how);
+  revalidatePath("/admin");
+  return { ok: true, message: "Recorded. It's read in the next daily run." };
+}
+
+/** Switches a venue's source off, or back on. Admins only. */
+export async function toggleListing(form: FormData): Promise<ActionResult> {
+  const user = await requireUser();
+  if (!isAdmin(user)) return { ok: false, message: "Admins only." };
+  const id = String(form.get("source") ?? "");
+  if (!UUID.test(id)) return { ok: false, message: "Unknown source." };
+  const on = form.get("on") === "1";
+  await setListingEnabled(id, on);
+  revalidatePath("/admin");
+  return { ok: true, message: on ? "Switched on." : "Switched off." };
+}
 
 export type PreviewResult =
   | { ok: true; gigs: { date: string; title: string; time: string | null; status: string; ticketUrl: string | null }[]; total: number; dropped: Record<string, number> }
