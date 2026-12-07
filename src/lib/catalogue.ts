@@ -1,8 +1,8 @@
 import "server-only";
-import { and, eq, exists, inArray, sql, type SQL } from "drizzle-orm";
+import { and, eq, exists, gte, inArray, or, sql, type SQL } from "drizzle-orm";
 import { getDb, schema, type DB } from "@/db";
 
-const { events, venues, artists, eventArtists, bookings, attendances, claims } = schema;
+const { events, venues, artists, eventArtists, bookings, attendances, claims, eventSources, listingSources } = schema;
 
 /**
  * The public catalogue: gig, venue and artist pages built from what ticket capture already recorded.
@@ -10,7 +10,8 @@ const { events, venues, artists, eventArtists, bookings, attendances, claims } =
  * The line between public and private:
  * - Public: the gig's title, date, doors, venue and artists, and how many fans chose to say they were there.
  * - Never public: who bought, who holds a ticket, prices, order references, or who pressed "I was there".
- * - A gig is listed only while at least one booking for it is shared. Hide every booking and the page goes.
+ * - A gig is listed while at least one booking for it is shared, or while a venue that agreed to be listed lists it
+ *   (What's on). Hide every booking of a gig no venue lists and the page goes.
  * - Venue and artist pages show "verified" and the profile their managers wrote, never who the managers are.
  */
 
@@ -20,11 +21,20 @@ export const isUuid = (s: string) => UUID.test(s);
 export const VENUE_TBC = "Venue to be confirmed";
 
 const listed = (db: DB) =>
-  exists(
-    db
-      .select({ one: sql`1` })
-      .from(bookings)
-      .where(and(eq(bookings.eventId, events.id), eq(bookings.shared, true))),
+  or(
+    exists(
+      db
+        .select({ one: sql`1` })
+        .from(bookings)
+        .where(and(eq(bookings.eventId, events.id), eq(bookings.shared, true))),
+    ),
+    exists(
+      db
+        .select({ one: sql`1` })
+        .from(eventSources)
+        .innerJoin(listingSources, eq(listingSources.id, eventSources.sourceId))
+        .where(and(eq(eventSources.eventId, events.id), eq(listingSources.enabled, true), sql`${listingSources.permissionAt} is not null`)),
+    ),
   );
 
 export type GigSummary = {
@@ -103,7 +113,11 @@ export async function venuePage(id: string) {
   const db = await getDb();
   const [venue] = await db.select().from(venues).where(eq(venues.id, id));
   if (!venue || venue.name === VENUE_TBC) return null;
-  const gigs = await gigSummaries(db, eq(events.venueId, id));
+  // Upcoming gigs and the last year's: a venue whose listings we read would otherwise list every gig it ever had.
+  const since = new Date(Date.now() - 365 * 86_400_000).toISOString().slice(0, 10);
+  // A venue whose gigs are all older keeps its page and shows them.
+  const recent = await gigSummaries(db, and(eq(events.venueId, id), gte(events.eventDate, since)));
+  const gigs = recent.length ? recent : await gigSummaries(db, eq(events.venueId, id));
   if (!gigs.length) return null;
   const played = distinct(await artistsFor(db, gigs.map((g) => g.id))).sort((a, b) => a.name.localeCompare(b.name));
   return {

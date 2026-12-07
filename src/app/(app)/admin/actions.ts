@@ -1,10 +1,11 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import type { ActionResult } from "@/app/actions";
 import { requireUser } from "@/lib/session";
 import { isAdmin } from "@/lib/claims";
 import { AGREED_HOW, previewListings, recordListingPermission, setListingEnabled } from "@/lib/listings";
+import { WHATS_ON_TAG } from "@/lib/whats-on-cache";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -17,6 +18,7 @@ export async function agreeListing(form: FormData): Promise<ActionResult> {
   if (!UUID.test(id) || !how) return { ok: false, message: "Pick how they agreed." };
   await recordListingPermission(id, how);
   revalidatePath("/admin");
+  revalidateTag(WHATS_ON_TAG, "max");
   return { ok: true, message: "Recorded. It's read in the next daily run." };
 }
 
@@ -29,6 +31,7 @@ export async function toggleListing(form: FormData): Promise<ActionResult> {
   const on = form.get("on") === "1";
   await setListingEnabled(id, on);
   revalidatePath("/admin");
+  revalidateTag(WHATS_ON_TAG, "max");
   return { ok: true, message: on ? "Switched on." : "Switched off." };
 }
 
