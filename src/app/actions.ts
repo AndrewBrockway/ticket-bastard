@@ -46,7 +46,7 @@ function refresh(bookingId?: string) {
   revalidatePath("/dashboard");
   revalidatePath("/todo");
   revalidatePath("/money");
-  revalidatePath("/circle");
+  revalidatePath("/people");
   if (bookingId) revalidatePath(`/bookings/${bookingId}`);
 }
 
@@ -464,7 +464,7 @@ export async function renameCircle(form: FormData): Promise<ActionResult> {
   if (!c || !name) return { ok: false };
   const db = await getDb();
   await db.update(schema.circles).set({ name }).where(eq(schema.circles.id, c.circle.id));
-  revalidatePath("/circle");
+  revalidatePath("/people");
   return { ok: true };
 }
 

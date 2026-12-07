@@ -2,28 +2,39 @@ import Link from "next/link";
 import { requireUser } from "@/lib/session";
 import { visibleBookingsOnce } from "@/lib/queries";
 import { todoFor } from "@/lib/todo";
-import { formatEventDate } from "@/lib/text";
+import { formatEventDate, formatPence } from "@/lib/text";
+import { shareOfOrder } from "@/lib/ledger";
 import { NextGig, GigLine } from "@/components/next-gig";
+import { GigsSwitch } from "@/components/gigs-switch";
+import { ActionForm, Submit } from "@/components/action-form";
 import { mailboxStatus } from "@/lib/mailboxes";
+import { claimSpare } from "@/app/actions";
 
-/** The Gigs home: what's on. Chores live on the To do page, money on Money, mail setup on Mailboxes. */
+/**
+ * Gigs, coming up. The question: what's next, and is it sorted?
+ * Been is the other view of this tab (/been). To do is one line here rather than a place of its own; its page
+ * opens from that line. Spare tickets from your circle sit here, next to the gigs they're for.
+ */
 export default async function Dashboard({ searchParams }: PageProps<"/dashboard">) {
   const user = await requireUser();
   const { joined } = await searchParams;
   const views = await visibleBookingsOnce(user.id);
   const upcoming = views.filter((v) => v.stage !== "done");
-  const past = views.filter((v) => v.stage === "done").reverse();
-  const { todos } = await todoFor(user.id);
+  const { todos, count } = await todoFor(user.id);
+  const spares = upcoming.filter((v) => !v.isOwner).flatMap((v) => v.tickets.filter((t) => t.status === "spare").map((t) => ({ v, t })));
 
   const mail = mailboxStatus(user);
   const [next, ...later] = upcoming;
   const toSort = next ? todos.filter((t) => t.bookingId === next.booking.id && t.tone === "act").length : 0;
 
   return (
-    <main className="mx-auto max-w-3xl space-y-10">
+    <main className="mx-auto max-w-3xl">
+      <h1 className="text-5xl sm:text-6xl">Gigs</h1>
+      <GigsSwitch current="upcoming" />
+
       {/* Someone who joined through an invite lands here: their own mailbox is an offer, never a gate. */}
       {joined && (
-        <div role="status" className="rounded-xl bg-ok-soft px-4 py-3 text-ok">
+        <div role="status" className="mt-4 rounded-xl bg-ok-soft px-4 py-3 text-ok">
           <p className="font-semibold">You&apos;re in. Gigs your circle shares with you show up here.</p>
           {!mail.connected && (
             <p className="mt-1 text-sm">
@@ -37,24 +48,53 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
         </div>
       )}
 
+      {count > 0 && (
+        <Link href="/todo" className="mt-3 flex min-h-13 items-center justify-between border-b border-line font-bold text-warn">
+          <span>
+            {count} {count === 1 ? "thing needs" : "things need"} you
+          </span>
+          <span className="text-muted">›</span>
+        </Link>
+      )}
+
       {next && (
-        <section aria-label="Next gig">
+        <section aria-label="Next gig" className="mt-6">
           <NextGig v={next} toSort={toSort} />
         </section>
       )}
 
-      <section aria-labelledby="upcoming">
+      {spares.length > 0 && (
+        <section aria-labelledby="spares" className="mt-8">
+          <h2 id="spares" className="kicker border-b border-line pb-2 text-muted">
+            Spare from your circle
+          </h2>
+          <ul className="divide-y divide-line">
+            {spares.map(({ v, t }) => (
+              <li key={t.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                <Link href={`/bookings/${v.booking.id}`} className="min-w-0">
+                  <span className="block font-bold break-words">{v.event.title}</span>
+                  <span className="block text-sm text-muted">
+                    {formatEventDate(v.event.eventDate)}
+                    {v.venue ? `, ${v.venue.name}` : ""} · from {v.ownerName.split(" ")[0]}
+                  </span>
+                </Link>
+                <ActionForm action={claimSpare} feedback={false}>
+                  <input type="hidden" name="ticketId" value={t.id} />
+                  <Submit className="btn btn-ghost btn-small" pendingText="Saving">
+                    Take it, {formatPence(shareOfOrder(v.booking))}
+                  </Submit>
+                </ActionForm>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section aria-labelledby="later" className="mt-8">
         <div className="mb-2 flex flex-wrap items-end justify-between gap-3">
-          {/* The next gig's card carries the page's main heading when there is one. */}
-          {next ? (
-            <h2 id="upcoming" className="text-3xl sm:text-4xl">
-              After that
-            </h2>
-          ) : (
-            <h1 id="upcoming" className="text-5xl sm:text-6xl">
-              Your gigs
-            </h1>
-          )}
+          <h2 id="later" className={next ? "text-3xl sm:text-4xl" : "sr-only"}>
+            {next ? "After that" : "Coming up"}
+          </h2>
           <Link href="/bookings/new" className="btn btn-ghost btn-small">
             Add a gig
           </Link>
@@ -69,7 +109,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
           <p className="text-muted">Nothing else booked yet.</p>
         ) : (
           <div className="panel">
-            <p className="text-lg font-semibold">No gigs yet.</p>
+            <p className="text-lg font-semibold">No gigs coming up.</p>
             <p className="mt-1 text-muted">
               {mail.connected
                 ? "Check your mailbox for tickets and your bookings appear here. Bookings your circle shares with you turn up too."
@@ -95,22 +135,6 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
               Mailboxes
             </Link>
           </p>
-        )}
-
-        {past.length > 0 && (
-          <details className="mt-10">
-            <summary className="cursor-pointer text-lg font-bold">Past bookings ({past.length})</summary>
-            <ul className="mt-3 divide-y divide-line rounded-xl bg-paper">
-              {past.map((v) => (
-                <li key={v.booking.id}>
-                  <Link href={`/bookings/${v.booking.id}`} className="flex justify-between gap-4 px-4 py-3 hover:bg-line">
-                    <span className="font-semibold">{v.event.title}</span>
-                    <span className="shrink-0 text-sm text-muted">{formatEventDate(v.event.eventDate)}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </details>
         )}
       </section>
     </main>
