@@ -3,13 +3,15 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+/**
+ * Four places, by what people come to do (goal.md, decided 2026-12-07). Been and To do live inside Gigs,
+ * Circle inside People. `under` lists the other paths that light a tab up.
+ */
 const ITEMS = [
-  ["/dashboard", "Gigs"],
-  ["/been", "Been"],
-  ["/todo", "To do"],
-  ["/money", "Money"],
-  ["/people", "People"],
-  ["/circle", "Circle"],
+  { href: "/dashboard", label: "Gigs", under: ["/bookings", "/been", "/todo"] },
+  { href: "/whats-on", label: "What's on", under: ["/whats-on/"] },
+  { href: "/money", label: "Money", under: [] },
+  { href: "/people", label: "People", under: ["/circle"] },
 ] as const;
 
 const PLACEMENT = {
@@ -25,7 +27,7 @@ const PLACEMENT = {
    */
   bar: {
     nav:
-      "sticky top-0 z-20 -mx-4 mb-6 grid grid-cols-6 border-b border-line bg-concrete/95 px-2 backdrop-blur sm:hidden " +
+      "sticky top-0 z-20 -mx-4 mb-6 grid grid-cols-4 border-b border-line bg-concrete/95 px-2 backdrop-blur sm:hidden " +
       "standalone:fixed standalone:inset-x-0 standalone:top-auto standalone:bottom-0 standalone:mx-0 standalone:mb-0 " +
       "standalone:border-t standalone:border-b-0 standalone:bg-paper standalone:pb-[env(safe-area-inset-bottom)]",
     link: "border-b-[3px] py-2.5 text-center standalone:border-t-[3px] standalone:border-b-0 standalone:py-3",
@@ -38,8 +40,8 @@ export function Nav({ todoCount = 0, placement }: { todoCount?: number; placemen
   const p = PLACEMENT[placement];
   return (
     <nav aria-label="Main" className={p.nav}>
-      {ITEMS.map(([href, label]) => {
-        const active = path === href || (href === "/dashboard" && path.startsWith("/bookings"));
+      {ITEMS.map(({ href, label, under }) => {
+        const active = path === href || under.some((u) => path.startsWith(u));
         return (
           <Link
             key={href}
@@ -48,7 +50,7 @@ export function Nav({ todoCount = 0, placement }: { todoCount?: number; placemen
             className={`${p.link} text-sm font-bold ${active ? "border-pink text-ink" : "border-transparent text-muted hover:text-ink"}`}
           >
             {label}
-            {href === "/todo" && todoCount > 0 && (
+            {href === "/dashboard" && todoCount > 0 && (
               <span className="ml-1 inline-block min-w-5 rounded-full bg-pink px-1 text-xs text-concrete">
                 {todoCount}
                 <span className="sr-only"> need you</span>

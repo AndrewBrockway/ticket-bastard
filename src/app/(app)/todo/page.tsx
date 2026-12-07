@@ -17,7 +17,10 @@ export default async function TodoPage() {
   return (
     <main className="mx-auto max-w-2xl space-y-8">
       <div>
-        <h1 className="text-5xl sm:text-6xl">To do</h1>
+        <Link href="/dashboard" className="text-muted hover:text-ink">
+          ‹ Gigs
+        </Link>
+        <h1 className="mt-1 text-5xl sm:text-6xl">To do</h1>
         <p className="mt-2 text-muted">Everything that needs you, soonest gig first.</p>
       </div>
 

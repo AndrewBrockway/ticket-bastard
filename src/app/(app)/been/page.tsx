@@ -3,6 +3,9 @@ import { requireUser } from "@/lib/session";
 import { beenFor, PRAISE, setlistSearchUrl, type BeenGig } from "@/lib/been";
 import { praiseGig, toggleAttendance } from "@/app/actions";
 import { ActionForm, Submit } from "@/components/action-form";
+import { GigsSwitch } from "@/components/gigs-switch";
+import { visibleBookingsOnce } from "@/lib/queries";
+import { formatEventDate } from "@/lib/text";
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
@@ -14,15 +17,20 @@ function dateParts(iso: string) {
   return { weekday: part({ weekday: "short" }), day: part({ day: "numeric" }), month: part({ month: "short" }) };
 }
 
-/** Been: the gigs you went to, newest first. Private. The public record of a gig is its own page. */
+/**
+ * Been, the second view of Gigs: the gigs you went to, newest first. Private. The public record of a gig is its own page.
+ * Every past booking, including ones nobody went to, is listed once at the foot.
+ */
 export default async function BeenPage() {
   const user = await requireUser();
   const { gigs, stats } = await beenFor(user.id);
   const years = [...new Set(gigs.map((g) => g.eventDate.slice(0, 4)))];
+  const past = (await visibleBookingsOnce(user.id)).filter((v) => v.stage === "done").reverse();
 
   return (
     <main className="mx-auto max-w-2xl">
-      <h1 className="text-5xl sm:text-6xl">Been</h1>
+      <h1 className="text-5xl sm:text-6xl">Gigs</h1>
+      <GigsSwitch current="been" />
 
       {gigs.length === 0 ? (
         <div className="panel mt-6">
@@ -60,6 +68,22 @@ export default async function BeenPage() {
             );
           })}
         </>
+      )}
+
+      {past.length > 0 && (
+        <details className="mt-10">
+          <summary className="cursor-pointer text-lg font-bold">All past bookings ({past.length})</summary>
+          <ul className="mt-3 divide-y divide-line border-y border-line">
+            {past.map((v) => (
+              <li key={v.booking.id}>
+                <Link href={`/bookings/${v.booking.id}`} className="flex justify-between gap-4 py-3 hover:bg-paper sm:px-3">
+                  <span className="font-semibold">{v.event.title}</span>
+                  <span className="shrink-0 text-sm text-muted">{formatEventDate(v.event.eventDate)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
     </main>
   );

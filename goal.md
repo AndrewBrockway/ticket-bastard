@@ -21,7 +21,7 @@ It is a way of working, not a look to copy. A white page with a system font woul
 
 Ticket Bastard has a character already. The discipline above is applied to it, not instead of it.
 
-- **The ticket stub.** The perforated stub with the date on the tear-off (`src/components/event-stub.tsx`) is the one object in the app with a point of view. It is the product's signature. A gig is always shown as a ticket.
+- **The ticket stub.** The perforated stub with the date on the tear-off (`src/components/event-stub.tsx`) is the one object in the app with a point of view. It is the product's signature. A gig you hold a ticket for is always shown as a ticket. A gig you don't hold one for, such as a listing on What's on, is a poster on a wall: a plain row with its flyer colour, not a stub.
 - **The dark room.** Near-black background, off-white ink. It is a venue with the lights down, and it makes the ticket the brightest thing on screen.
 - **Flyer colour.** The six flyer colours belong to gigs, the way a poster belongs to a night. They are not decoration for buttons, panels or headings.
 - **The voice.** Short, dry, British, on the fan's side. Anton in capitals for the few things that deserve shouting.
@@ -98,7 +98,7 @@ Use Fox for a second pair of eyes on a design, and say so when you disagree with
 In this order, each as its own piece of work with a mockup first:
 
 1. **The gig page.** It is the heart of the product and the busiest screen. Lead with the ticket, show who has each ticket as people rather than dropdowns, and make it change with time.
-2. **Navigation.** Get from six items to four or fewer. To do is a state of Gigs, not a place. People and Circle are the same idea seen twice.
+2. **Navigation.** Get from six items to four: Gigs, What's on, Money, People (decided 2026-12-07). Been folds into Gigs as past gigs. To do is a state of Gigs, not a place. People and Circle are the same idea seen twice. What's on lands with this change, never as a seventh item.
 3. **The foundations.** One type scale, one spacing scale, one set of radii, the colour meanings above, and a small set of motion primitives, all in `src/app/globals.css`. Then remove what they replace.
 4. **Money.** One number per friend, and one tap to settle.
 5. **People.** Probably not a destination at all: you meet it when you give someone a ticket.
