@@ -1047,8 +1047,15 @@ console.log("Venue listings for What's on");
       .onConflictDoUpdate({ target: schema.venues.nameKey, set: { area: "cardiff" } })
       .returning();
     const agreed = new Date();
-    const [gateSource] = await db.insert(schema.listingSources).values({ venueId: gate.venues.id, kind: "page", url: "https://thegate.test/whats-on", permissionAt: agreed }).returning();
-    await db.insert(schema.listingSources).values({ venueId: depot.id, kind: "tribe_api", url: "https://depot.test/wp-json/tribe/events/v1/events?categories=live-music", permissionAt: agreed });
+    // Migration 0016 already added both sources, without permission; point them at test addresses and record that the venues agreed.
+    const source = (venueId: string, kind: string, url: string) =>
+      db
+        .insert(schema.listingSources)
+        .values({ venueId, kind, url, permissionAt: agreed })
+        .onConflictDoUpdate({ target: [schema.listingSources.venueId, schema.listingSources.kind], set: { url, permissionAt: agreed } })
+        .returning();
+    const [gateSource] = await source(gate.venues.id, "page", "https://thegate.test/whats-on");
+    await source(depot.id, "tribe_api", "https://depot.test/wp-json/tribe/events/v1/events?categories=live-music");
     // A venue that hasn't agreed is never read.
     await db.insert(schema.listingSources).values({ venueId: depot.id, kind: "page", url: "https://depot.test/events/" });
 
@@ -1163,6 +1170,78 @@ console.log("Venue listings for What's on");
       delete process.env.VERCEL_ENV;
       globalThis.fetch = realFetch;
     }
+  });
+
+  await test("Cardiff's venues and sources are in, and none is read until an admin records that the venue agreed", async () => {
+    const { listingSourcesForAdmin, recordListingPermission, setListingEnabled } = await import("../src/lib/listings");
+    const db = await getDb();
+    const cardiff = await db.select().from(schema.venues).where(eq(schema.venues.area, "cardiff"));
+    for (const name of ["Clwb Ifor Bach", "Fuel Rock Club", "The Gate", "Acapela Studio", "DEPOT", "Tramshed", "Chapter", "The Globe", "Porter's"])
+      assert.ok(cardiff.some((v) => v.name === name), name);
+    const sources = await listingSourcesForAdmin();
+    const clwb = sources.find((s) => s.venue === "Clwb Ifor Bach")!;
+    assert.deepEqual([clwb.kind, clwb.url, clwb.permissionAt], ["page", "https://clwb.net/whats-on/", null]);
+    assert.equal(sources.filter((s) => s.url === "https://www.cardiffstudents.com/whatson/live-music/").length, 2, "one page, read once for each Students' Union room");
+    assert.ok(!sources.some((s) => s.venue === "The Globe"), "a venue with no listings page has no source");
+
+    await recordListingPermission(clwb.id, "by email");
+    const [agreed] = await db.select().from(schema.listingSources).where(eq(schema.listingSources.id, clwb.id));
+    assert.ok(agreed.permissionAt);
+    assert.equal(agreed.permissionNote, "Agreed by email", "how, never who");
+    await setListingEnabled(clwb.id, false);
+    const [off] = await db.select().from(schema.listingSources).where(eq(schema.listingSources.id, clwb.id));
+    assert.equal(off.enabled, false);
+  });
+
+  await test("folding 'Tramshed Cardiff' into 'Tramshed' moves its gigs, and stops if both hold the same gig", async () => {
+    const { sql } = await import("drizzle-orm");
+    const { readFileSync } = await import("node:fs");
+    const merge = readFileSync("drizzle/0016_cardiff_listings.sql", "utf8").split("--> statement-breakpoint")[0];
+    const db = await getDb();
+    const [keep] = await db.select().from(schema.venues).where(eq(schema.venues.nameKey, "tramshed|cardiff"));
+    const [dup] = await db.insert(schema.venues).values({ name: "Tramshed Cardiff", city: "Cardiff", nameKey: "tramshed cardiff|cardiff" }).returning();
+    const [gig] = await db.insert(schema.events).values({ title: "Second Lock", venueId: dup.id, eventDate: futureDate(90), eventKey: `x|second lock|${futureDate(90)}` }).returning();
+    await db.execute(sql.raw(merge));
+    const [moved] = await db.select().from(schema.events).where(eq(schema.events.id, gig.id));
+    assert.equal(moved.venueId, keep.id);
+    assert.equal((await db.select().from(schema.venues).where(eq(schema.venues.id, dup.id))).length, 0);
+    assert.equal((await db.select().from(schema.venues).where(eq(schema.venues.id, keep.id)))[0].name, "Tramshed");
+
+    // The same gig at both rows: refuse rather than guess whose bookings win.
+    const [dup2] = await db.insert(schema.venues).values({ name: "Tramshed Cardiff", city: "Cardiff", nameKey: "tramshed cardiff|cardiff" }).returning();
+    await db.insert(schema.events).values({ title: "Second Lock", venueId: dup2.id, eventDate: futureDate(90), eventKey: `y|second lock|${futureDate(90)}` });
+    await assert.rejects(db.execute(sql.raw(merge)), /same gig/);
+    await db.delete(schema.venues).where(eq(schema.venues.id, dup2.id));
+  });
+
+  await test("a ticket finds the venue it names, even with the city in the name or no city at all", async () => {
+    const db = await getDb();
+    const venueOf = async (id: string, venue_name: string, venue_city: string | null) => {
+      const x = normalise({
+        kind: "purchase", provider: "Skiddle", order_ref: `VEN-${id}`,
+        event: { title: `Venue Test ${id}`, artists: [], venue_name, venue_city, date: futureDate(95) },
+        quantity: 1, total_pence: 1000, confidence: 0.95, uncertain_fields: [],
+      });
+      const r = await applyExtraction(andy.id, msg(`ven-${id}`, "tickets@skiddle.com", "Your tickets"), x);
+      const [b] = await db.select({ venueId: schema.events.venueId }).from(schema.bookings).innerJoin(schema.events, eq(schema.events.id, schema.bookings.eventId)).where(eq(schema.bookings.id, r.bookingId!));
+      return b.venueId!;
+    };
+    const tramshed = (await db.select().from(schema.venues).where(eq(schema.venues.nameKey, "tramshed|cardiff")))[0].id;
+    assert.equal(await venueOf("a", "Tramshed Cardiff", "Cardiff"), tramshed, "the city written into the name");
+    assert.equal(await venueOf("b", "TramShed", null), tramshed, "no city, and only one Tramshed");
+    assert.equal(await venueOf("c", "Fuel Rock Club", null), (await db.select().from(schema.venues).where(eq(schema.venues.nameKey, "fuel rock club|cardiff")))[0].id);
+
+    // A room first seen with no city takes the city when a ticket gives one, rather than splitting in two.
+    const moon = await venueOf("d", "Moon Club", null);
+    assert.equal(await venueOf("e", "Moon Club", "Cardiff"), moon);
+    const [filled] = await db.select().from(schema.venues).where(eq(schema.venues.id, moon));
+    assert.deepEqual([filled.city, filled.nameKey], ["Cardiff", "moon club|cardiff"]);
+
+    // Two rooms of the same name in different cities: a ticket with no city doesn't guess.
+    const bristol = await venueOf("f", "The Crown", "Bristol");
+    const london = await venueOf("g", "The Crown", "London");
+    const unsure = await venueOf("h", "The Crown", null);
+    assert.ok(unsure !== bristol && unsure !== london);
   });
 }
 

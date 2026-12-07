@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, inArray, ne } from "drizzle-orm";
+import { and, eq, inArray, like, ne } from "drizzle-orm";
 import { getDb, schema, type DB } from "@/db";
 import type { Extraction } from "./extract";
 import { needsReview } from "./extract";
@@ -69,10 +69,38 @@ async function loadMatch(db: DB, userId: string, bookingId: string): Promise<Mat
 
 /* ---------- Reference data ---------- */
 
+/**
+ * The venue row a ticket names, when its key isn't an exact hit, so a room isn't stored twice:
+ * - the city written into the name ("Tramshed Cardiff" in Cardiff is Tramshed);
+ * - no city on the ticket, and exactly one room of that name;
+ * - a city on the ticket, and the only room of that name has none yet (the city is filled in).
+ */
+async function sameRoom(db: DB, name: string, city: string | null | undefined) {
+  const room = norm(name);
+  const town = norm(city);
+  if (!room || room === norm(TBC)) return undefined;
+  if (town && room.endsWith(` ${town}`)) {
+    const [hit] = await db.select().from(venues).where(eq(venues.nameKey, venueKey(room.slice(0, -town.length - 1), city)));
+    if (hit) return hit;
+  }
+  const named = await db.select().from(venues).where(like(venues.nameKey, `${room.replace(/[\\%_]/g, "\\$&")}|%`));
+  if (!town) return named.length === 1 ? named[0] : undefined;
+  if (named.length === 1 && named[0].nameKey === `${room}|`) {
+    const [filled] = await db
+      .update(venues)
+      .set({ city: city ?? null, nameKey: venueKey(name, city) })
+      .where(eq(venues.id, named[0].id))
+      .returning();
+    return filled;
+  }
+  return undefined;
+}
+
 async function upsertVenue(db: DB, ev: NonNullable<Extraction["event"]>) {
   const name = ev.venue_name?.trim() || TBC;
   const key = venueKey(name, ev.venue_city);
-  const [found] = await db.select().from(venues).where(eq(venues.nameKey, key));
+  const [exact] = await db.select().from(venues).where(eq(venues.nameKey, key));
+  const found = exact ?? (await sameRoom(db, name, ev.venue_city));
   if (found) {
     if ((!found.address && ev.venue_address) || (!found.postcode && ev.venue_postcode)) {
       await db
