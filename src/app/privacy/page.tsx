@@ -7,7 +7,7 @@ import { Wordmark } from "@/components/wordmark";
 export const metadata: Metadata = { title: `Privacy policy · ${BRAND}` };
 
 const CONTACT = "hello@ticket-bastard.com";
-const UPDATED = "26 November 2026";
+const UPDATED = "7 December 2026";
 
 /**
  * The privacy policy Google's OAuth verification asks for. It must describe what the code actually does:
@@ -32,7 +32,7 @@ export default function Privacy() {
           <ul>
             <li>We read ticket emails to work out which gigs you&apos;ve booked. Nothing else in your inbox.</li>
             <li>Mailbox access is read-only. We never send, move or delete your email.</li>
-            <li>No adverts, no tracking, no analytics. We don&apos;t sell or share your data.</li>
+            <li>No adverts and no tracking. We count page views and measure page speed in total, without cookies. We don&apos;t sell or share your data.</li>
             <li>Nothing about you appears on a public page unless you choose it.</li>
             <li>
               You can disconnect a mailbox at any time, and delete your account and everything in it from the Account page. If you
@@ -160,7 +160,7 @@ export default function Privacy() {
               <strong>Supabase</strong>: hosts our database.
             </li>
             <li>
-              <strong>Vercel</strong>: hosts the app.
+              <strong>Vercel</strong>: hosts the app, and counts page views and page speed for us without cookies or identifying you.
             </li>
             <li>
               <strong>Postmark</strong>: sends sign-in links and receives emails you forward to us.
@@ -181,8 +181,8 @@ export default function Privacy() {
 
         <Section title="Cookies">
           <p>
-            We use one cookie to keep you signed in, and short-lived ones while you connect a mailbox. No advertising or tracking cookies, and
-            no analytics.
+            We use one cookie to keep you signed in, and short-lived ones while you connect a mailbox. No advertising, tracking or analytics
+            cookies.
           </p>
         </Section>
 
