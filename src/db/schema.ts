@@ -457,6 +457,25 @@ export const eventSources = pgTable(
 ).enableRLS();
 
 /**
+ * Every add, change and cancel a venue's manager makes to the venue's own gigs, with who made it. Never shown publicly:
+ * it's there so a wrong listing can be traced and put right. `changes` is { field: [before, after] }.
+ */
+export const eventEdits = pgTable(
+  "event_edits",
+  {
+    id: id(),
+    eventId: uuid("event_id").notNull().references(() => events.id, { onDelete: "cascade" }),
+    venueId: uuid("venue_id").notNull().references(() => venues.id, { onDelete: "cascade" }),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+    /** added | changed | cancelled | restored */
+    action: text("action").notNull(),
+    changes: jsonb("changes").$type<Record<string, [unknown, unknown]>>().notNull().default({}),
+    createdAt: createdAt(),
+  },
+  (t) => [index("event_edits_event_idx").on(t.eventId)],
+).enableRLS();
+
+/**
  * One row per listings import, counts only, like scan_runs. Written before the work and finished after it,
  * so a row with no finished_at threw or timed out. trigger: cron | manual.
  */

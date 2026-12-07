@@ -258,7 +258,16 @@ async function applyListings(db: DB, source: Source, venue: Venue, gigs: ListedG
 
     const [before] = await db.select({ unconfirmedSince: events.unconfirmedSince }).from(events).where(eq(events.id, eventId));
     if (before?.unconfirmedSince) counts.reconfirmed++;
-    await db.update(events).set(statusPatch(g)).where(eq(events.id, eventId));
+    // A venue's manager cancelling it here outranks their website still listing it.
+    const [managerCancelled] = await db
+      .select({ id: eventSources.id })
+      .from(eventSources)
+      .innerJoin(listingSources, eq(listingSources.id, eventSources.sourceId))
+      .where(and(eq(eventSources.eventId, eventId), eq(listingSources.kind, "manual"), eq(eventSources.status, "cancelled")))
+      .limit(1);
+    const patch = statusPatch(g);
+    if (managerCancelled) delete patch.status;
+    await db.update(events).set(patch).where(eq(events.id, eventId));
     if (leftBehind) await deleteIfOrphan(db, leftBehind);
   }
   return counts;
@@ -282,7 +291,7 @@ function statusPatch(g: ListedGig) {
 }
 
 /** The events on the listing's night that it might be, with their venue and headliner, through matchListing. */
-async function matchOnDate(db: DB, venue: Venue, g: ListedGig, except?: string): Promise<ListingMatch> {
+export async function matchOnDate(db: DB, venue: Venue, g: Pick<ListedGig, "title" | "artists" | "date">, except?: string): Promise<ListingMatch> {
   const night = await db
     .select({ id: events.id, title: events.title, venueKey: venues.nameKey })
     .from(events)

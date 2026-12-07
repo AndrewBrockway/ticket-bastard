@@ -147,7 +147,9 @@ export async function venuePage(id: string) {
   // A venue whose gigs are all older keeps its page and shows them.
   const recent = await gigSummaries(db, and(eq(events.venueId, id), gte(events.eventDate, since)));
   const gigs = recent.length ? recent : await gigSummaries(db, eq(events.venueId, id));
-  if (!gigs.length) return null;
+  // A venue What's on covers, or one with a verified manager, has its page before it has gigs, so it can be claimed and add them.
+  const verified = await isVerified(db, "venue", id);
+  if (!gigs.length && !venue.area && !verified) return null;
   const played = distinct(await artistsFor(db, gigs.map((g) => g.id))).sort((a, b) => a.name.localeCompare(b.name));
   return {
     venue: {
@@ -158,8 +160,10 @@ export async function venuePage(id: string) {
       bio: venue.bio,
       websiteUrl: venue.websiteUrl,
       capacity: venue.capacity,
-      verified: await isVerified(db, "venue", id),
+      verified,
     },
+    /** The What's on area it's listed in, if any. */
+    area: venue.area,
     gigs,
     artists: played,
   };

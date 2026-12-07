@@ -6,7 +6,7 @@
  * Run: npm test
  */
 import assert from "node:assert/strict";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 process.env.PGLITE_DIR = "memory://";
 process.env.APP_SECRET = "test";
@@ -1498,6 +1498,98 @@ console.log("Claimable pages");
   });
 }
 
+console.log("A claimed venue adds its own gigs");
+
+{
+  process.env.ADMIN_EMAILS = "andy@example.com";
+  const { requestClaim, decideClaim, allClaims } = await import("../src/lib/claims");
+  const { addVenueGig, changeVenueGig, setVenueGigCancelled, manualEventIds, checkGig } = await import("../src/lib/venue-gigs");
+  const { venuePage, gigPage } = await import("../src/lib/catalogue");
+  const { listingFor } = await import("../src/lib/whats-on");
+  const { importListings } = await import("../src/lib/listings");
+  const db = await getDb();
+  const [porters] = await db.select().from(schema.venues).where(eq(schema.venues.nameKey, "porter s|cardiff"));
+  const manager = await upsertUser({ email: "porters-manager@example.com", name: "Porter's Manager" });
+  const stranger = await upsertUser({ email: "stranger@example.com", name: "Someone Else" });
+  const gig = (o: Partial<Parameters<typeof addVenueGig>[2]> = {}) => ({ headliner: "Cormorant", support: "Small Hours, Bramble", date: futureDate(50), doors: "19:30", ticketUrl: "https://www.skiddle.com/e/999?utm_source=x", ...o });
+  let eventId = "";
+
+  await test("a venue in an area has a page before its first gig, so it can be claimed", async () => {
+    const page = await venuePage(porters.id);
+    assert.ok(page);
+    assert.deepEqual(page.gigs, []);
+    await requestClaim(manager.id, "venue", porters.id, "Manager", "I run Porter's, see porterscardiff.example");
+    const claim = (await allClaims()).find((c) => c.claimant.email === "porters-manager@example.com")!;
+    assert.equal((await decideClaim(andy, claim.id, true)).ok, true);
+  });
+
+  await test("only the venue's managers can add its gigs, and what they type is checked", async () => {
+    assert.equal((await addVenueGig(stranger.id, porters.id, gig())).ok, false, "not a manager");
+    assert.deepEqual(checkGig(gig({ headliner: " " }), futureDate(0)), { ok: false, message: "Say who's on." });
+    assert.deepEqual(checkGig(gig({ date: futureDate(-1) }), futureDate(0)), { ok: false, message: "That date has passed." });
+    assert.deepEqual(checkGig(gig({ doors: "half seven" }), futureDate(0)), { ok: false, message: "Doors needs a time, like 19:30." });
+    assert.deepEqual(checkGig(gig({ ticketUrl: "javascript:alert(1)" }), futureDate(0)), { ok: false, message: "The ticket link needs to be a web address." });
+  });
+
+  await test("a manager's gig is live at once on What's on and its gig page, and the edit is recorded with who", async () => {
+    const r = await addVenueGig(manager.id, porters.id, gig());
+    assert.ok(r.ok);
+    eventId = r.eventId;
+    const listed = await listingFor("cardiff", futureDate(0), futureDate(100));
+    const row = listed.find((g) => g.id === eventId)!;
+    assert.ok(row, "on What's on straight away, with no daily read needed");
+    assert.deepEqual(row.support, ["Small Hours", "Bramble"]);
+    assert.equal(row.time, "19:30");
+    const page = (await gigPage(eventId, null))!;
+    assert.deepEqual(page.sellers, [{ name: "Skiddle", url: "https://www.skiddle.com/e/999" }]);
+    assert.deepEqual([...(await manualEventIds(porters.id, [eventId]))], [eventId]);
+    const [edit] = await db.select().from(schema.eventEdits).where(eq(schema.eventEdits.eventId, eventId));
+    assert.deepEqual([edit.action, edit.userId, edit.venueId], ["added", manager.id, porters.id]);
+  });
+
+  await test("a manager corrects and cancels only their own venue's gigs, and can take a cancellation back", async () => {
+    assert.equal((await changeVenueGig(stranger.id, eventId, gig({ headliner: "Hijacked" }))).ok, false);
+    assert.equal((await setVenueGigCancelled(stranger.id, eventId, true)).ok, false);
+    // A gig read from another venue's listings isn't theirs to change here.
+    const swans = (await db.select().from(schema.events).where(eq(schema.events.title, "Concrete Swans")))[0];
+    assert.equal((await changeVenueGig(manager.id, swans.id, gig())).ok, false);
+
+    assert.ok((await changeVenueGig(manager.id, eventId, gig({ date: futureDate(52), doors: "20:00", support: "" }))).ok);
+    const [moved] = await db.select().from(schema.events).where(eq(schema.events.id, eventId));
+    assert.deepEqual([moved.eventDate, moved.movedFrom, moved.doorsTime], [futureDate(52), futureDate(50), "20:00"]);
+    const billed = await db.select().from(schema.eventArtists).where(eq(schema.eventArtists.eventId, eventId));
+    assert.equal(billed.length, 1, "support taken off");
+
+    assert.ok((await setVenueGigCancelled(manager.id, eventId, true)).ok);
+    assert.equal((await db.select().from(schema.events).where(eq(schema.events.id, eventId)))[0].status, "cancelled");
+    assert.ok((await setVenueGigCancelled(manager.id, eventId, false)).ok);
+    assert.equal((await db.select().from(schema.events).where(eq(schema.events.id, eventId)))[0].status, "scheduled");
+    const edits = await db.select().from(schema.eventEdits).where(eq(schema.eventEdits.eventId, eventId)).orderBy(schema.eventEdits.createdAt);
+    assert.deepEqual(edits.map((e) => e.action), ["added", "changed", "cancelled", "restored"]);
+    assert.deepEqual(edits[1].changes.date, [futureDate(50), futureDate(52)]);
+    assert.ok(edits.every((e) => e.userId === manager.id));
+  });
+
+  await test("a manager's gig is never marked Not confirmed by the daily read", async () => {
+    process.env.ANTHROPIC_API_KEY = "test-key";
+    const realFetch = globalThis.fetch;
+    // Every read source fails (no network in tests): nothing a manager added is touched.
+    globalThis.fetch = (async () => new Response("down", { status: 503 })) as typeof fetch;
+    try {
+      await importListings("cron");
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+    const [still] = await db.select().from(schema.events).where(eq(schema.events.id, eventId));
+    assert.equal(still.unconfirmedSince, null);
+    const [source] = await db
+      .select()
+      .from(schema.listingSources)
+      .where(and(eq(schema.listingSources.venueId, porters.id), eq(schema.listingSources.kind, "manual")));
+    assert.deepEqual([source.permissionNote, source.lastAttemptAt], ["Agreed on their claimed page", null], "the manual source is never read");
+  });
+}
+
 console.log("Email sign-in and forwarding");
 
 await test("a sign-in link works once, then not again", async () => {
@@ -2464,8 +2556,8 @@ await test("the admin dashboard counts people, mailboxes, gigs and scans, and na
   assert.ok(stats.costs.claudeUsd! > 0);
   assert.deepEqual(
     [stats.listings.sources, stats.listings.runs, stats.listings.readsFailed, stats.listings.claudeCalls],
-    [2, 4, 1, 3],
-    "venue listings: two sources with permission, four runs, the empty page as a failed read, three Claude calls",
+    [3, 5, 3, 3],
+    "venue listings: two read sources plus Porter's own, five runs, three failed reads (the empty page, then both sites down), three Claude calls",
   );
   assert.ok(stats.costs.claudeSplit && stats.costs.claudeSplit.calls > 0, "per-call usage rolls up into the cost split");
 

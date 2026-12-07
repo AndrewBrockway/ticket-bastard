@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Mockup: a venue adds its own gigs</title>
+<style>
+  /*
+   * Mockup only. A manager of a claimed venue adds, changes and cancels the venue's own gigs, on the venue's page.
+   * The question for a manager: is our programme right on here?
+   * Controls appear only to the venue's managers. Gigs read from the venue's website are changed on the website.
+   */
+  :root {
+    --concrete: #111216; --paper: #1b1d23; --ink: #f4f1e8; --muted: #9a9ca6; --line: #2b2e36;
+    --pink: #ff4f9a; --ok: #5ee0a8; --warn: #ffb454;
+    --small: .8125rem; --body: 1rem; --lead: 1.25rem;
+    --ease: cubic-bezier(.2, .8, .2, 1);
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: #08090b; color: var(--ink); font: var(--body)/1.4 Figtree, ui-sans-serif, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  button, a, input { font: inherit; color: inherit; }
+  button { border: 0; background: none; cursor: pointer; text-align: left; }
+  a { text-decoration: none; }
+  :focus-visible { outline: 2px solid #8ea2ff; outline-offset: 2px; }
+  .display { font-family: Anton, Impact, "Arial Narrow", sans-serif; font-weight: 400; text-transform: uppercase; letter-spacing: .01em; line-height: 1; }
+  .muted { color: var(--muted); }
+
+  .stage { display: flex; gap: 2.5rem; justify-content: center; align-items: flex-start; padding: 2rem 1rem; }
+  .index { width: 16rem; position: sticky; top: 2rem; }
+  .index .name { font-size: 1.5rem; margin-bottom: .4rem; }
+  .index p { color: var(--muted); font-size: var(--small); margin-bottom: .9rem; }
+  .index .group { margin: 1rem 0 .3rem; font-size: .6875rem; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
+  .index nav button { display: block; width: 100%; padding: .4rem .7rem; border-radius: 8px; color: var(--muted); font-size: .875rem; }
+  .index nav button[aria-current] { background: var(--paper); color: var(--ink); font-weight: 700; }
+  .phone { width: 390px; height: 800px; flex: none; background: var(--concrete); border-radius: 36px; box-shadow: 0 0 0 10px #23252b, 0 30px 80px #000; overflow: hidden; position: relative; }
+  @media (max-width: 720px) {
+    body { background: var(--concrete); }
+    .stage { padding: 0; flex-direction: column-reverse; }
+    .index { width: 100%; position: static; padding: 1rem; }
+    .phone { width: 100%; height: 100dvh; border-radius: 0; box-shadow: none; }
+  }
+
+  .page { height: 100%; overflow-y: auto; padding: 0 20px 120px; }
+  .top { display: flex; justify-content: space-between; align-items: center; height: 56px; }
+  .mark { font-size: var(--lead); }
+  .avatar { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-size: var(--small); font-weight: 800; background: var(--paper); }
+
+  .poster { border-left: 10px solid #8ea2ff; padding: 4px 0 4px 16px; margin-top: 10px; }
+  .poster .k { font-size: var(--small); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+  .poster h1 { font-size: 2.75rem; margin: 8px 0 8px; }
+  .verified { display: inline-block; margin-left: 6px; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: var(--ok); color: #111216; vertical-align: 2px; }
+  .answer { font-size: var(--lead); font-weight: 600; line-height: 1.25; margin-top: 22px; text-wrap: balance; }
+  .sub { margin-top: 4px; color: var(--muted); font-size: var(--small); }
+
+  .sec { margin-top: 26px; font-size: var(--small); font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  .rows { list-style: none; padding: 0; }
+  .rows li { border-bottom: 1px solid var(--line); }
+  .row { display: grid; grid-template-columns: 3rem 1fr auto; gap: 12px; align-items: center; min-height: 64px; padding: 10px 0; width: 100%; }
+  .row .d { text-align: center; }
+  .row .d span { display: block; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .row .d b { display: block; font-size: 1.6rem; }
+  .row .t b { display: block; font-size: 1.05rem; line-height: 1.2; }
+  .row .t span { display: block; font-size: var(--small); color: var(--muted); }
+  .row.off .t b { text-decoration: line-through; color: var(--muted); }
+  .change { min-height: 44px; padding: 0 4px; font-weight: 700; font-size: var(--small); text-decoration: underline; text-underline-offset: 3px; }
+  .from { font-size: 12px; color: var(--muted); text-align: right; max-width: 6.5rem; }
+
+  .dock { position: absolute; left: 0; right: 0; bottom: 0; padding: 28px 20px 22px; background: linear-gradient(to top, var(--concrete) 62%, transparent); pointer-events: none; }
+  .primary { pointer-events: auto; width: 100%; min-height: 54px; border-radius: 999px; background: var(--pink); color: #111216; font-weight: 700; text-align: center; }
+  .toast { position: absolute; left: 20px; right: 20px; bottom: 96px; background: var(--ink); color: #111216; border-radius: 14px; padding: 4px 6px 4px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-weight: 600; opacity: 0; transform: translateY(8px); pointer-events: none; transition: opacity .2s var(--ease), transform .25s var(--ease); }
+  .toast.on { opacity: 1; transform: none; pointer-events: auto; }
+  .toast button { min-height: 44px; padding: 0 12px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+
+  .veil { position: absolute; inset: 0; background: rgb(0 0 0 / .6); opacity: 0; pointer-events: none; transition: opacity .22s var(--ease); }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--paper); border-radius: 22px 22px 0 0; padding: 8px 20px 22px; transform: translateY(102%); transition: transform .26s var(--ease); max-height: 90%; overflow-y: auto; }
+  .open .veil { opacity: 1; pointer-events: auto; }
+  .open .sheet { transform: none; }
+  .sheet .head { display: flex; align-items: center; justify-content: space-between; min-height: 52px; }
+  .sheet h2 { font-size: var(--lead); font-weight: 600; }
+  .sheet .x { min-height: 44px; padding: 0 4px 0 12px; font-weight: 700; color: var(--muted); }
+  .fields { display: grid; gap: 12px; margin-top: 8px; }
+  .fields label span { display: block; font-size: var(--small); color: var(--muted); margin-bottom: 4px; }
+  .fields input { width: 100%; min-height: 48px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--concrete); padding: 0 14px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .save { width: 100%; min-height: 52px; border-radius: 999px; background: var(--ink); color: #111216; font-weight: 700; text-align: center; margin-top: 16px; }
+  .danger { display: block; width: 100%; min-height: 48px; text-align: center; font-weight: 700; color: var(--warn); margin-top: 8px; }
+  .confirm p { margin-top: 6px; }
+  .confirm .save { background: var(--warn); }
+</style>
+</head>
+<body>
+<div class="stage">
+  <aside class="index">
+    <p class="display name">A venue adds its gigs</p>
+    <p>On a claimed venue's page, its managers add, change and cancel the venue's own gigs. They show on What's on and the gig page at once. Gigs read from the venue's website are changed on the website. Made-up gigs; the venue is real.</p>
+    <nav id="scenes" aria-label="Screens"></nav>
+  </aside>
+  <div class="phone" id="phone">
+    <main class="page" id="page"></main>
+    <div class="toast" id="toast" role="status"><span id="toast-text"></span><button id="undo">Undo</button></div>
+    <div class="dock" id="dock"><button class="primary" data-sheet="add">Add a gig</button></div>
+    <div class="veil" data-close></div>
+    <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title"></div>
+  </div>
+</div>
+<script>
+  const GIGS = [
+    { id: 1, d: "Fri", day: "11", title: "Night Ferry", support: "Small Hours", doors: "19:30", link: "https://skiddle.com/e/123", mine: true },
+    { id: 2, d: "Sat", day: "19", title: "Copper Vale", support: "", doors: "20:00", link: "", mine: true },
+    { id: 3, d: "Thu", day: "24", title: "Rhondda Static", support: "Laverbread", doors: "19:00", link: "", mine: false },
+  ];
+  let manager = true, scene = "manager", last = null;
+  const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+
+  function page() {
+    const listed = GIGS.length;
+    return `<div class="top"><span class="display mark">Ticket Bastard</span><span class="avatar">GM</span></div>
+      <div class="poster"><p class="k">Venue</p><h1 class="display">The Globe<span class="verified">Verified</span></h1><p class="muted">Albany Road, Cardiff</p></div>
+      ${manager ? `<p class="answer">${listed} gigs on What's on from you.</p><p class="sub">They show there and on each gig's page as soon as you add them.</p>` : ""}
+      <h2 class="sec">Coming up</h2>
+      <ul class="rows">${GIGS.map((g) => `<li><div class="row ${g.cancelled ? "off" : ""}">
+        <span class="d"><span>${g.d}</span><b class="display">${g.day}</b><span>Dec</span></span>
+        <span class="t"><b>${esc(g.title)}</b><span>${g.cancelled ? "Cancelled" : [g.support && "with " + esc(g.support), g.doors && "Doors " + timeLabel(g.doors)].filter(Boolean).join(" · ")}</span></span>
+        ${!manager ? "" : g.mine ? (g.cancelled ? "" : `<button class="change" data-sheet="change" data-id="${g.id}">Change</button>`) : `<span class="from">From your website</span>`}
+      </div></li>`).join("")}</ul>`;
+  }
+  const timeLabel = (t) => { const [h, m] = t.split(":").map(Number); return m ? `${h % 12 || 12}:${String(m).padStart(2, "0")}` : `${h % 12 || 12}${h >= 12 ? "pm" : "am"}`; };
+
+  function form(g) {
+    return `<div class="fields">
+      <label><span>Headliner</span><input value="${esc(g?.title ?? "")}" placeholder="Who's on"></label>
+      <label><span>Support, if any</span><input value="${esc(g?.support ?? "")}" placeholder="Separate names with commas"></label>
+      <div class="two"><label><span>Date</span><input type="date" value="2026-12-${g?.day ?? "18"}"></label><label><span>Doors</span><input type="time" value="${g?.doors ?? "19:30"}"></label></div>
+      <label><span>Ticket link, if there is one</span><input value="${esc(g?.link ?? "")}" placeholder="https://"></label>
+    </div>`;
+  }
+
+  function sheet(kind, id) {
+    const g = GIGS.find((x) => x.id === id);
+    const s = document.getElementById("sheet");
+    if (kind === "add") s.innerHTML = `<div class="head"><h2 id="sheet-title">Add a gig</h2><button class="x" data-close>Close</button></div>${form()}<button class="save" data-do="add">Add to What's on</button>`;
+    if (kind === "change") s.innerHTML = `<div class="head"><h2 id="sheet-title">Change ${esc(g.title)}</h2><button class="x" data-close>Close</button></div>${form(g)}<button class="save" data-do="save" data-id="${id}">Save</button><button class="danger" data-sheet="cancel" data-id="${id}">Cancel this gig</button>`;
+    if (kind === "cancel") s.innerHTML = `<div class="head confirm"><h2 id="sheet-title">Cancel ${esc(g.title)}?</h2><button class="x" data-close>Keep it</button></div>
+      <div class="confirm"><p class="muted">It stays on its date, struck through, so people who planned to go see what happened. Anyone with tickets is told to check their refund.</p>
+      <button class="save" data-do="cancel" data-id="${id}">Cancel the gig</button></div>`;
+    document.getElementById("phone").classList.add("open");
+  }
+  const close = () => document.getElementById("phone").classList.remove("open");
+  function toast(text, undo) {
+    document.getElementById("toast-text").textContent = text;
+    last = undo;
+    const t = document.getElementById("toast");
+    t.classList.add("on");
+    clearTimeout(toast.t);
+    toast.t = setTimeout(() => t.classList.remove("on"), 4000);
+  }
+
+  const SCENES = [["manager", "You manage The Globe"], ["visitor", "Anyone else"], ["add", "Adding a gig"], ["change", "Changing one"], ["cancel", "Cancelling one"]];
+  function render() {
+    document.getElementById("page").innerHTML = page();
+    document.getElementById("dock").hidden = !manager;
+    document.getElementById("scenes").innerHTML = `<p class="group">Screens</p>` + SCENES.map(([id, l]) => `<button data-scene="${id}" ${scene === id ? 'aria-current="true"' : ""}>${l}</button>`).join("");
+  }
+  function setScene(id) {
+    scene = id; manager = id !== "visitor"; close(); render();
+    if (id === "add") sheet("add");
+    if (id === "change") sheet("change", 1);
+    if (id === "cancel") sheet("cancel", 2);
+  }
+
+  document.addEventListener("click", (e) => {
+    const t = e.target.closest("[data-scene],[data-sheet],[data-close],[data-do],#undo");
+    if (!t) return;
+    if (t.dataset.scene) return setScene(t.dataset.scene);
+    if ("close" in t.dataset) return close();
+    if (t.dataset.sheet) return sheet(t.dataset.sheet, Number(t.dataset.id));
+    const id = Number(t.dataset.id);
+    if (t.dataset.do === "add") { GIGS.splice(1, 0, { id: 9, d: "Fri", day: "18", title: "Gwen Lyre", support: "", doors: "19:30", link: "", mine: true }); close(); render(); toast("Added. It's on What's on now", () => { GIGS.splice(GIGS.findIndex((g) => g.id === 9), 1); render(); }); }
+    if (t.dataset.do === "save") { close(); toast("Saved", null); }
+    if (t.dataset.do === "cancel") { const g = GIGS.find((x) => x.id === id); g.cancelled = true; close(); render(); toast(`${g.title} cancelled`, () => { g.cancelled = false; render(); }); }
+    if (t.id === "undo" && last) { last(); last = null; document.getElementById("toast").classList.remove("on"); }
+  });
+  render();
+</script>
+</body>
+</html>
