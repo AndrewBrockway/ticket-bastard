@@ -40,6 +40,35 @@ const PROVIDERS: [RegExp, string][] = [
 /** Every ticket seller we recognise, by its canonical name. A booking from one of these is a public gig, not a private party. */
 export const KNOWN_SELLERS: readonly string[] = PROVIDERS.map(([, name]) => name);
 
+/** Sellers venues use that tickets rarely come from, so they aren't in PROVIDERS. */
+const MORE_SELLERS: [RegExp, string][] = [
+  [/(^|\.)tixr\./i, "Tixr"],
+  [/(^|\.)universe\.com$/i, "Universe"],
+  [/ticketsolve\./i, "Ticketsolve"],
+  [/tickettailor\./i, "Ticket Tailor"],
+  [/ticketek\./i, "Ticketek"],
+  [/headfirstbristol\./i, "Headfirst Bristol"],
+];
+
+/**
+ * What to call a ticket link on a gig page: the seller ("See Tickets", "DICE"), the venue itself when the link is
+ * the venue's own site ("Fuel Rock Club"), else the site's address. Venues' own shops on a seller
+ * (clwbiforbach.seetickets.com) are called by the seller's name.
+ */
+export function sellerName(url: string, venueName: string): string {
+  let host: string;
+  try {
+    host = new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return venueName;
+  }
+  const seller = canonicalProvider(host);
+  if (KNOWN_SELLERS.includes(seller)) return seller;
+  for (const [re, name] of MORE_SELLERS) if (re.test(host)) return name;
+  const squash = (s: string) => s.toLowerCase().replace(/^the\s+/, "").replace(/[^a-z0-9]/g, "");
+  return squash(host).includes(squash(venueName)) ? venueName : host;
+}
+
 export function canonicalProvider(raw: string | null | undefined, fromHeader = ""): string {
   const hay = `${raw ?? ""} ${fromHeader}`;
   for (const [re, name] of PROVIDERS) if (re.test(hay)) return name;
