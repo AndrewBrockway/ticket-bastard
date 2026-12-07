@@ -1,0 +1,475 @@
+<title>Ticket Bastard Team Book</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Figtree:wght@400;700;800&display=swap">
+<style>
+/* Layout: one calm 42rem column; TB's own dark gig-flyer look (committed single dark theme, from src/app/globals.css). */
+:root{
+  --concrete:#111216; --paper:#1b1d23; --ink:#f4f1e8; --muted:#9a9ca6; --line:#32353e;
+  --pink:#ff4f9a; --pink-soft:#3a1727; --cobalt:#8ea2ff; --cobalt-soft:#1e2547;
+  --ok:#5ee0a8; --ok-soft:#12352a; --warn:#ffb454; --warn-soft:#3a2a10;
+  --yellow:#f6e04a; --orange:#ff8a4c;
+  --display:"Anton","Impact","Arial Narrow",sans-serif;
+  --body:"Figtree",system-ui,-apple-system,"Segoe UI",sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--concrete);color:var(--ink);font:16px/1.55 var(--body);margin:0}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--concrete)}
+a{color:var(--cobalt)}
+a:focus-visible,button:focus-visible{outline:2px solid var(--cobalt);outline-offset:2px}
+h1,h2,h3{font-family:var(--display);font-weight:400;text-transform:uppercase;letter-spacing:.01em;line-height:1.02;text-wrap:balance;margin:0}
+h1{font-size:clamp(2.6rem,9vw,4.2rem)}
+h2{font-size:clamp(1.8rem,6vw,2.5rem)}
+h3{font-size:1.35rem}
+p{margin:0}
+.wrap{max-width:42rem;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.kicker{font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.09em;color:var(--muted)}
+.muted{color:var(--muted)}
+
+/* Top bar */
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--concrete);border-bottom:1px solid var(--line)}
+.bar .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px}
+.brand{font-family:var(--display);font-size:1.25rem;text-transform:uppercase;text-decoration:none;color:var(--ink);white-space:nowrap}
+.brand b{color:var(--pink);font-weight:400}
+.tabs{display:flex;gap:4px}
+.tabs a{display:flex;align-items:center;min-height:44px;padding:0 10px;color:var(--muted);text-decoration:none;font-weight:700;font-size:.95rem;border-bottom:3px solid transparent}
+.tabs a[aria-current="page"]{color:var(--ink);border-bottom-color:var(--pink)}
+
+main{padding-block:2rem 3rem}
+section.view{display:flex;flex-direction:column;gap:2.75rem}
+.sec{display:flex;flex-direction:column;gap:1rem;scroll-margin-top:72px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.chip{flex:none;display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border-radius:999px;background:var(--paper);border:1px solid var(--line);color:var(--ink);text-decoration:none;font-weight:700;font-size:.85rem}
+.panel{background:var(--paper);border-radius:14px;padding:1.1rem 1.2rem}
+.flyer{border-radius:14px;padding:1.6rem 1.3rem;color:#111216;background:var(--flyer,var(--pink))}
+.flyer .kicker{color:#111216;opacity:.7}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:999px;font-weight:800;text-decoration:none;border:2px solid transparent}
+.btn-dark{background:#111216;color:var(--ink)}
+.btn-ghost{border-color:#111216;color:#111216}
+.stamp{display:inline-block;font-size:.7rem;font-weight:800;text-transform:uppercase;letter-spacing:.08em;padding:3px 8px;border-radius:6px;border:1.5px solid currentColor}
+.list{display:flex;flex-direction:column;gap:10px;margin:0;padding:0;list-style:none}
+
+/* Ticket stub */
+.stub{display:grid;grid-template-columns:1fr 6.25rem;background:var(--paper);border-radius:12px;overflow:hidden}
+.stub>div:first-child{padding:1rem 1.1rem;min-width:0}
+.stub .end{border-left:2px dashed var(--line);display:flex;align-items:center;justify-content:center;padding:.5rem;text-align:center;font-family:var(--display);text-transform:uppercase;font-size:1.05rem;color:var(--flyer,var(--pink))}
+@media (min-width:640px){.stub{grid-template-columns:1fr 8rem}}
+.tilt:nth-child(odd){transform:rotate(-.4deg)} .tilt:nth-child(even){transform:rotate(.4deg)}
+@media (prefers-reduced-motion:reduce){.tilt{transform:none!important}}
+
+.pair{display:grid;grid-template-columns:1fr;gap:10px}
+@media (min-width:560px){.pair{grid-template-columns:1fr 1fr}}
+.fact{display:flex;gap:14px;align-items:baseline}
+.fact .n{font-family:var(--display);font-size:2.2rem;color:var(--yellow);min-width:4.5rem;font-variant-numeric:tabular-nums}
+.never li{display:flex;gap:10px}
+.never li::before{content:"✕";color:var(--pink);font-weight:800}
+.gives li{display:flex;gap:10px}
+.gives li::before{content:"✓";color:var(--ok);font-weight:800}
+.src{font-size:.8rem}
+.src a{color:var(--muted)}
+
+/* Journey timeline */
+.timeline{list-style:none;margin:0;padding:0 0 0 22px;border-left:2px solid var(--line);display:flex;flex-direction:column;gap:1.3rem}
+.timeline li{position:relative}
+.timeline li::before{content:"";position:absolute;left:-30px;top:.35rem;width:14px;height:14px;border-radius:50%;background:var(--cobalt)}
+.timeline .when{font-family:var(--display);text-transform:uppercase;font-size:1.15rem;color:var(--cobalt)}
+.state{font-size:.7rem;font-weight:800;text-transform:uppercase;letter-spacing:.08em;margin-left:6px}
+.s-built{color:var(--ok)} .s-part{color:var(--warn)} .s-not{color:var(--muted)}
+
+/* Stack flow */
+.flow{display:flex;flex-direction:column;align-items:stretch}
+.arrow{align-self:center;padding:6px 0;color:var(--muted);font-size:.8rem;font-weight:700;text-align:center}
+.arrow::before{content:"↓";display:block;font-size:1.2rem;color:var(--line)}
+.diagram{overflow-x:auto;background:var(--paper);border-radius:12px;padding:1rem;font:13px/1.35 ui-monospace,Consolas,monospace;color:var(--muted);white-space:pre;margin:0}
+table{border-collapse:collapse;width:100%;font-size:.92rem}
+.tablewrap{overflow-x:auto}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+code{font:.88em ui-monospace,Consolas,monospace;background:var(--concrete);padding:1px 5px;border-radius:5px}
+
+/* Backlog */
+.board{display:grid;grid-template-columns:1fr;gap:2rem}
+.col h2{position:sticky;top:calc(env(safe-area-inset-top,0px) + 56px);background:var(--concrete);padding-block:8px;z-index:2}
+.col h2 small{font-family:var(--body);font-size:.9rem;color:var(--muted);font-weight:700;margin-left:6px}
+.card{background:var(--paper);border-radius:12px;padding:.9rem 1rem;display:flex;flex-direction:column;gap:6px}
+.card .t{font-weight:700}
+.card .meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.size{font-size:.75rem;font-weight:800;padding:2px 8px;border-radius:999px;background:var(--concrete);color:var(--ink)}
+.st-idea{color:var(--muted)} .st-planned{color:var(--cobalt)} .st-building{color:var(--warn)} .st-waiting{color:var(--pink)} .st-done{color:var(--ok)}
+.card.epic{box-shadow:inset 0 0 0 1.5px var(--yellow)}
+.card details summary{cursor:pointer;font-weight:700;font-size:.85rem;color:var(--cobalt);min-height:32px;display:flex;align-items:center}
+.slices{margin:6px 0;padding-left:1.2rem;display:flex;flex-direction:column;gap:4px;font-size:.92rem}
+.risk{font-size:.88rem;color:var(--warn)}
+.legend{display:flex;gap:10px;flex-wrap:wrap}
+footer{border-top:1px solid var(--line);padding-block:1.5rem 2rem;font-size:.85rem;color:var(--muted)}
+footer .wrap{display:flex;flex-direction:column;gap:4px}
+</style>
+
+<header class="bar">
+  <div class="wrap">
+    <a class="brand" href="#why" id="brand"></a>
+    <nav class="tabs" aria-label="Pages">
+      <a href="#why">Why</a>
+      <a href="#handbook">Handbook</a>
+      <a href="#backlog">Backlog</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+<!-- ================= WHY ================= -->
+<section class="view" id="view-why" aria-labelledby="why-h">
+  <div class="flyer" style="--flyer:var(--pink)">
+    <p class="kicker">The pitch</p>
+    <h1 id="why-h" style="margin-top:.5rem">Gigs are better together. Sorting them out isn't.</h1>
+    <p style="margin-top:1rem;font-size:1.1rem;font-weight:700"><span class="bn"></span> sorts out your group's gigs (who's going, who's paid, when you're leaving) and puts real money back into the small venues that keep the scene going.</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:1.3rem">
+      <a class="btn btn-dark" href="#handbook">How it works</a>
+      <a class="btn btn-ghost" href="#backlog">What's next</a>
+    </div>
+  </div>
+
+  <div class="sec">
+    <p class="kicker">For fans</p>
+    <h2>The faff</h2>
+    <p class="muted">Going to gigs with mates is brilliant. Everything around it is admin.</p>
+    <ul class="list">
+      <li class="stub tilt" style="--flyer:var(--yellow)"><div><p class="kicker">Money</p><p style="margin-top:4px">One mate buys six on DICE at 10am on-sale day, then spends six weeks chasing £34.50 from everyone on WhatsApp.</p></div><div class="end">Who owes</div></li>
+      <li class="stub tilt" style="--flyer:var(--cobalt)"><div><p class="kicker">Tickets</p><p style="margin-top:4px">They're spread across three inboxes and two apps, and the one person who has them all is at the bar when you reach the door.</p></div><div class="end">Who's got them</div></li>
+      <li class="stub tilt" style="--flyer:var(--orange)"><div><p class="kicker">Plans</p><p style="margin-top:4px">Someone drops out and their ticket goes to waste. Nobody knows if you're in for the support. The last train to Newport goes before the encore.</p></div><div class="end">Who's going</div></li>
+      <li class="stub tilt" style="--flyer:var(--ok)"><div><p class="kicker">Memory</p><p style="margin-top:4px">"Was that 2019 or 2022?" The band you saw in a 150-cap room is playing arenas now, and you've no record you were there.</p></div><div class="end">I was there</div></li>
+    </ul>
+  </div>
+
+  <div class="sec">
+    <p class="kicker">What we do</p>
+    <h2>The fix</h2>
+    <ul class="list gives">
+      <li><span><strong>Finds your tickets in your email.</strong> Connect Gmail or forward the confirmations, and every gig you've booked turns up in one place, from DICE, See Tickets, Ticketmaster, Skiddle and the rest.</span></li>
+      <li><span><strong>Knows who's got which ticket.</strong> Assign seats to your mates. Invite them and they see the gig too.</span></li>
+      <li><span><strong>Keeps the tab.</strong> Works out who owes whom across every gig, fees shared fairly, with one running balance.</span></li>
+      <li><span><strong>Gets you there.</strong> A countdown, a still-going check, calendar invites for everyone, and one To do list for anything that needs you.</span></li>
+      <li><span><strong>Remembers.</strong> Tap "I was there" and the gig joins your history and the venue's public page. Only if you choose to.</span></li>
+    </ul>
+  </div>
+
+  <div class="sec">
+    <p class="kicker">The scene</p>
+    <h2>Why it matters now</h2>
+    <div class="panel"><ul class="list">
+      <li class="fact"><span class="n">~30</span><span>grassroots venues closed for good in the UK in 2025, and the sector lost around 6,000 jobs.</span></li>
+      <li class="fact"><span class="n">&gt;50%</span><span>of grassroots venues made no profit in 2025.</span></li>
+      <li class="fact"><span class="n">175</span><span>towns and cities with a grassroots venue no longer get regular touring shows.</span></li>
+      <li class="fact"><span class="n">£1</span><span>levy on arena and stadium tickets for grassroots music is still voluntary.</span></li>
+    </ul></div>
+    <p class="src muted">Sources, checked 25 Nov 2026: <a href="https://www.musicvenuetrust.com/2026/01/music-venue-trust-annual-report-2025/" target="_blank" rel="noopener">Music Venue Trust Annual Report 2025</a> · <a href="https://www.rollingstone.co.uk/music/over-half-of-uk-grassroots-music-venues-didnt-make-a-profit-in-2025-57774/" target="_blank" rel="noopener">Rolling Stone UK</a> · <a href="https://www.musicweek.com/public_html/index.php/live/read/music-venue-trust-175-towns-cities-with-grassroots-venues-no-longer-receive-regular-touring-shows/093415" target="_blank" rel="noopener">Music Week</a> · <a href="https://www.musicweek.com/public_html/index.php/live/read/landmark-moment-for-grassroots-music-breaking-down-the-first-500-000-funding-from-ticket-levy/093454" target="_blank" rel="noopener">Music Week on the levy</a></p>
+  </div>
+
+  <div class="flyer" style="--flyer:var(--cobalt)">
+    <p class="kicker">Giving back</p>
+    <h2 style="margin-top:.4rem">Back to the grassroots</h2>
+    <ul class="list" style="margin-top:1rem">
+      <li><strong>A venue fund.</strong> A fixed, published share of everything fans pay goes to grassroots venues, reported every quarter with the amounts and who got them.</li>
+      <li><strong>Free venue and artist pages.</strong> Built from fans who tapped "I was there". Free to claim, support acts credited.</li>
+      <li><strong>No cut on tickets.</strong> No booking fee, no kickback from ticket agents. We're not in the ticketing chain.</li>
+      <li><strong>Insight without surveillance.</strong> Venues see totals, like group sizes, how far people travel by town, and when the crowd turns up. Never names or emails.</li>
+    </ul>
+    <p style="margin-top:1.2rem"><span class="stamp" style="color:#111216">No ads · No data mining</span></p>
+  </div>
+
+  <div class="sec">
+    <p class="kicker">Who pays</p>
+    <h2>The model</h2>
+    <div class="pair">
+      <div class="panel"><p class="kicker">Venues, artists, merchants</p><p style="margin-top:6px">Pay for modest tools: posting door and set times, drink deals, a last-train note. Priced like a pint a week, not a ticketing bill.</p></div>
+      <div class="panel"><p class="kicker">Fans</p><p style="margin-top:6px">Pay what you can, or a modest premium. A real share goes straight to the venue fund.</p></div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <p class="kicker">Our promises</p>
+    <h2>We will never</h2>
+    <ul class="list never panel">
+      <li>Run adverts</li>
+      <li>Sell or share fan data</li>
+      <li>Take a fee on tickets</li>
+      <li>Push resale above face value</li>
+      <li>Show you publicly without your say-so</li>
+      <li>Charge a venue to appear on its own page</li>
+      <li>Let paying change a rating, a review or where a gig is listed</li>
+    </ul>
+  </div>
+
+  <div class="sec">
+    <p class="kicker">Where we start</p>
+    <h2>Cardiff and Bristol</h2>
+    <p>Two dense grassroots scenes 45 minutes apart by train. Tours play both on consecutive nights, and the crowds overlap.</p>
+    <div class="pair">
+      <div class="panel"><h3>Cardiff</h3><p class="muted" style="margin-top:6px">Womanby Street (Clwb Ifor Bach, Fuel), Tramshed, The Globe, the Railway in Splott, Paradise Garden. Still feeling the loss of The Moon.</p></div>
+      <div class="panel"><h3>Bristol</h3><p class="muted" style="margin-top:6px">The Fleece, Thekla, The Exchange, Rough Trade, the Louisiana, Strange Brew, the Lanes, SWX, Trinity. Headfirst is where people find out what's on.</p></div>
+    </div>
+    <div class="panel"><p class="kicker">Venues and artists</p><p style="margin-top:6px">Want to claim your page or talk to us? Email <strong style="user-select:all">hello@ticket-bastard.com</strong></p></div>
+  </div>
+</section>
+
+<!-- ================= HANDBOOK ================= -->
+<section class="view" id="view-handbook" aria-labelledby="hb-h" hidden>
+  <div class="sec">
+    <p class="kicker">Living handbook · 25 Nov 2026</p>
+    <h1 id="hb-h">How it all works</h1>
+    <p class="muted">The business, the fan's journey, and how the app is built. Written by the team for anyone who wants to understand it.</p>
+    <nav class="chips" aria-label="On this page">
+      <a class="chip" href="#hb-team">Team</a><a class="chip" href="#hb-business">Business</a><a class="chip" href="#hb-journey">Fan journey</a><a class="chip" href="#hb-flow">A ticket's journey</a><a class="chip" href="#hb-stack">Stack</a><a class="chip" href="#hb-model">Data</a><a class="chip" href="#hb-release">Releasing</a><a class="chip" href="#hb-risks">Risks</a>
+    </nav>
+  </div>
+
+  <div class="sec" id="hb-team">
+    <p class="kicker">Who's who</p>
+    <h2>The team</h2>
+    <p class="muted">Andy runs <span class="bn"></span> and makes the calls. Four AI advisers, each a Claude agent with one point of view, review the work and wrote much of this book. They advise; they don't change the code.</p>
+    <ul class="list">
+      <li class="stub" style="--flyer:var(--cobalt)"><div><h3>Bob</h3><p class="kicker" style="margin-top:2px">Software and data architect</p><p class="muted" style="margin-top:6px">Cost, privacy, security, scale. Bolshy on purpose: pushes back when product asks for too much, but pragmatic about shipping value.</p></div><div class="end">Builds it right</div></li>
+      <li class="stub" style="--flyer:var(--pink)"><div><h3>Sarah</h3><p class="kicker" style="margin-top:2px">Product lead</p><p class="muted" style="margin-top:6px">Fans first, ruthless about scope. Owns the backlog and the strategy, and treats security and cost as product problems too.</p></div><div class="end">Builds the right thing</div></li>
+      <li class="stub" style="--flyer:var(--yellow)"><div><h3>Fox</h3><p class="kicker" style="margin-top:2px">UX and design</p><p class="muted" style="margin-top:6px">Simple, no frills, phone first. Finds good examples elsewhere and removes before adding. Designed these pages.</p></div><div class="end">Makes it easy</div></li>
+      <li class="stub" style="--flyer:var(--orange)"><div><h3>Gav</h3><p class="kicker" style="margin-top:2px">Music industry insider</p><p class="muted" style="margin-top:6px">At a gig most nights in Cardiff and Bristol. Speaks for venues and artists as much as fans, and checks the facts.</p></div><div class="end">Knows the scene</div></li>
+    </ul>
+  </div>
+
+  <div class="sec" id="hb-business">
+    <p class="kicker">Sarah</p>
+    <h2>Business in brief</h2>
+    <p>Going to gigs with mates is a mess: tickets sit in one person's inbox, nobody knows who's paid, and the venues that make the scene possible are struggling.</p>
+    <div class="pair">
+      <div class="panel"><p class="kicker">Who it's for</p><p style="margin-top:6px"><strong>Fans and their circles.</strong> The one who buys for the group, and the mates who just want their ticket and to know what they owe.</p></div>
+      <div class="panel"><p class="kicker">Who pays</p><p style="margin-top:6px"><strong>Venues, artists and merchants</strong> pay for modest tools. Fans pay what they can or a small premium, with a published share to a grassroots venue fund.</p></div>
+    </div>
+    <div class="panel"><p class="kicker">Principles</p><ul class="list gives" style="margin-top:8px">
+      <li>No adverts, analytics or profiling scripts.</li>
+      <li>Email access is minimal and read-only. Ticket emails only; raw email isn't kept.</li>
+      <li>Public pages are opt-in: only "I was there" or a claimed profile.</li>
+      <li>Collect only what a feature needs, and say why.</li>
+      <li>Paying never buys a better score: ratings and listings are never changed for money.</li>
+    </ul></div>
+  </div>
+
+  <div class="sec" id="hb-journey">
+    <p class="kicker">Sarah</p>
+    <h2>The fan's journey</h2>
+    <ol class="timeline">
+      <li><p class="when">Hear about it</p><p>From a mate's invite or a venue page.<span class="state s-part">Partly</span></p></li>
+      <li><p class="when">Sign in</p><p>Google, or an emailed link. No password.<span class="state s-part">Email link waiting on Postmark</span></p></li>
+      <li><p class="when">Connect a mailbox</p><p>Gmail read-only, or forward ticket emails to your own address.<span class="state s-built">Gmail built</span></p></li>
+      <li><p class="when">First scan</p><p>The welcome screen reads your mailbox straight away and your gigs appear.<span class="state s-part">In review</span></p></li>
+      <li><p class="when">Sort the tickets</p><p>Assign seats to mates; invite them so they see the gig.<span class="state s-built">Built</span></p></li>
+      <li><p class="when">Who owes what</p><p>One running balance across every gig. Mark people as paid.<span class="state s-built">Built</span></p></li>
+      <li><p class="when">T-14 to T-7</p><p>Still going? Calendar invites, getting there, one To do list.<span class="state s-part">Partly</span></p></li>
+      <li><p class="when">On the night</p><p>Doors time, who has which ticket, the last train.<span class="state s-not">Not yet</span></p></li>
+      <li><p class="when">After</p><p>Settle up, tap "I was there", and the gig joins your history and the public pages.<span class="state s-built">Built</span></p></li>
+    </ol>
+    <div class="pair">
+      <div class="panel"><p class="kicker">The invited friend</p><p style="margin-top:6px">Opens a link, signs in, joins the circle and lands on the shared gigs. No mailbox needed.</p></div>
+      <div class="panel"><p class="kicker">A venue</p><p style="margin-top:6px">Finds its public page and claims it; we check the claim by hand. Nothing to do after claiming yet.</p></div>
+    </div>
+  </div>
+
+  <div class="sec" id="hb-flow">
+    <p class="kicker">Bob</p>
+    <h2>A ticket's journey</h2>
+    <p class="muted">From a confirmation email to a gig on your phone.</p>
+    <ol class="timeline">
+      <li><p class="when">Arrives</p><p>The 07:00 daily scan reads connected Gmail or Outlook. Forwarded emails arrive by Postmark. You can also press Check now.</p></li>
+      <li><p class="when">Filtered</p><p>Only emails that look like ticket orders go on. Promotions are skipped, and no email is read twice.</p></li>
+      <li><p class="when">Read</p><p>Claude (Haiku) fills in a fixed form: artist, venue, date, tickets, price. It reads PDF tickets if the text isn't enough.</p></li>
+      <li><p class="when">Saved</p><p>Becomes a new booking, a transfer, a resale, a date change, or "needs you" on To do.</p></li>
+      <li><p class="when">Shared</p><p>Tickets are assigned to people, and the ledger works out who owes the buyer.</p></li>
+      <li><p class="when">Cleared</p><p>Forwarded email text is deleted once handled, or after 30 days at most. We keep pointers to PDFs, not copies.</p></li>
+    </ol>
+  </div>
+
+  <div class="sec" id="hb-stack">
+    <p class="kicker">Bob</p>
+    <h2>The stack</h2>
+    <div class="flow">
+      <div class="stub" style="--flyer:var(--ink)"><div><h3>GitHub</h3><p class="muted" style="margin-top:4px">The code and every change, reviewed as a pull request. Sees code only, never user data.</p></div><div class="end">Code</div></div>
+      <p class="arrow">a merge deploys</p>
+      <div class="stub" style="--flyer:var(--cobalt)"><div><h3>Vercel</h3><p class="muted" style="margin-top:4px">Runs the app at www.ticket-bastard.com, builds a preview of every pull request, and runs the 07:00 daily scan. Holds the secrets.</p></div><div class="end">Host</div></div>
+      <p class="arrow">reads and writes</p>
+      <div class="stub" style="--flyer:var(--ok)"><div><h3>Supabase</h3><p class="muted" style="margin-top:4px">The Postgres database: accounts, gigs, tickets, money. Mailbox access tokens are encrypted. Row-level security on every table.</p></div><div class="end">Data</div></div>
+      <p class="arrow">sends and receives mail</p>
+      <div class="stub" style="--flyer:var(--pink)"><div><h3>Postmark</h3><p class="muted" style="margin-top:4px">Sends sign-in links and receives forwarded ticket emails. Waiting on account approval.</p></div><div class="end">Mail</div></div>
+    </div>
+    <p class="kicker" style="margin-top:.5rem">Plugged in</p>
+    <div class="pair">
+      <div class="panel"><h3>Google</h3><p class="muted" style="margin-top:4px">Sign-in (name and email only). Separately, Gmail read-only and optional Calendar.</p></div>
+      <div class="panel"><h3>Claude</h3><p class="muted" style="margin-top:4px">Reads candidate ticket emails. Our main cost that grows with use: pennies per fan per month.</p></div>
+      <div class="panel"><h3>Cloudflare</h3><p class="muted" style="margin-top:4px">The domain and DNS, and forwards hello@ to the team.</p></div>
+      <div class="panel"><h3>Microsoft</h3><p class="muted" style="margin-top:4px">Outlook and Hotmail, read-only. Built and hidden until registration is done.</p></div>
+    </div>
+    <details class="panel"><summary style="cursor:pointer;font-weight:700">Show the wiring diagram</summary>
+<pre class="diagram" style="margin-top:10px">GitHub ──push──▶ Vercel (Next.js app, previews, cron 07:00)
+                   │          │           │           │
+              SQL  ▼    OAuth ▼     Graph ▼       API ▼
+              Supabase    Google     Microsoft   Claude
+              Postgres    sign-in,   Mail.Read   (Haiku)
+              (RLS)       Gmail,     (hidden)
+                          Calendar
+Cloudflare DNS ──▶ www.ticket-bastard.com ──▶ Vercel
+Cloudflare mail: hello@ ──▶ team inbox
+Postmark: sign-in links ◀── Vercel · forwards ──▶ /api/inbound</pre>
+    </details>
+  </div>
+
+  <div class="sec" id="hb-model">
+    <p class="kicker">Bob</p>
+    <h2>What we store</h2>
+    <div class="tablewrap"><table>
+      <tr><th>Thing</th><th>What it is</th></tr>
+      <tr><td><strong>Account</strong></td><td>You. Signing in is separate from connecting a mailbox.</td></tr>
+      <tr><td><strong>Person</strong></td><td>Anyone a ticket can go to, with or without an account. Couples can be a household.</td></tr>
+      <tr><td><strong>Circle</strong></td><td>A trusted group of mates who share gigs and money.</td></tr>
+      <tr><td><strong>Gig</strong></td><td>One date at one venue, with one or more artists.</td></tr>
+      <tr><td><strong>Booking</strong></td><td>One purchase, holding its tickets and any PDFs.</td></tr>
+      <tr><td><strong>Allocation</strong></td><td>Who holds which ticket.</td></tr>
+      <tr><td><strong>Ledger entry</strong></td><td>Who owes whom, and whether it's paid.</td></tr>
+      <tr><td><strong>Venue, artist</strong></td><td>Shared public records. Can be claimed.</td></tr>
+      <tr><td><strong>"I was there"</strong></td><td>Your opt-in. The only way you appear on a public page.</td></tr>
+    </table></div>
+  </div>
+
+  <div class="sec" id="hb-release">
+    <p class="kicker">Bob</p>
+    <h2>Releasing a change</h2>
+    <ol class="timeline">
+      <li><p class="when">Branch</p><p>Work on a branch off <code>main</code>.</p></li>
+      <li><p class="when">Pull request</p><p>Vercel builds a preview. Build, lint, typecheck and tests must pass.</p></li>
+      <li><p class="when">Migrate</p><p>Database changes ship as SQL in <code>drizzle/</code>, applied to production with <code>npm run db:migrate</code> from the branch, before merging.</p></li>
+      <li><p class="when">Merge</p><p>Merging to <code>main</code> deploys production.</p></li>
+    </ol>
+    <div class="panel"><p class="kicker">Guard rails</p><ul class="list gives" style="margin-top:8px">
+      <li>Secrets live in Vercel and local env files only. Tokens and emails are never logged.</li>
+      <li>Mailbox tokens encrypted at rest (AES-GCM).</li>
+      <li>Narrowest mail scopes: Gmail read-only, Outlook Mail.Read.</li>
+      <li>The daily scan and incoming mail are checked with shared secrets.</li>
+    </ul></div>
+  </div>
+
+  <div class="sec" id="hb-risks">
+    <p class="kicker">Bob</p>
+    <h2>Known risks</h2>
+    <ul class="list">
+      <li class="panel"><strong>The daily scan is one long loop.</strong> <span class="muted">At a few hundred active fans it will run out of time and later fans go unscanned. Split it up before we grow tenfold.</span></li>
+      <li class="panel"><strong>One secret does two jobs.</strong> <span class="muted">The same key signs sessions and encrypts mailbox tokens, so changing it logs everyone out and disconnects every mailbox. Split it.</span></li>
+      <li class="panel"><strong>Forwarded emails can sit for 30 days.</strong> <span class="muted">If processing fails, the text waits for the clean-up. Postmark also keeps its own copy for a while.</span></li>
+      <li class="panel"><strong>Migration history was patched by hand.</strong> <span class="muted">We only ever roll forward, with no tested way back.</span></li>
+      <li class="panel"><strong>Claude spend has no cap per fan.</strong> <span class="muted">A noisy inbox costs more. Add a budget alert.</span></li>
+    </ul>
+  </div>
+</section>
+
+<!-- ================= BACKLOG ================= -->
+<section class="view" id="view-backlog" aria-labelledby="bl-h" hidden>
+  <div class="sec">
+    <p class="kicker">Draft for review · 25 Nov 2026</p>
+    <h1 id="bl-h">Backlog</h1>
+    <p class="muted">What we're building, in order. Now is finishing what exists. Next makes it worth coming back. Later is where venues start paying.</p>
+    <div class="legend">
+      <span class="stamp st-done">Done</span><span class="stamp st-building">Building</span><span class="stamp st-waiting">Waiting on setup</span><span class="stamp st-planned">Planned</span><span class="stamp st-idea">Idea</span>
+      <span class="size">S</span><span class="size">M</span><span class="size">L</span>
+    </div>
+  </div>
+  <div class="board" id="board"></div>
+  <div class="panel"><p class="kicker">Parked on purpose</p><p style="margin-top:6px">An open social feed. Anything that hands an individual fan's data to a venue.</p></div>
+</section>
+
+</main>
+
+<footer><div class="wrap">
+  <span>Last updated 25 Nov 2026. A living document: the team updates it as the product changes.</span>
+  <span>Code: <a href="https://github.com/AndrewBrockway/ticket-bastard" target="_blank" rel="noopener">github.com/AndrewBrockway/ticket-bastard</a> · <span style="user-select:all">hello@ticket-bastard.com</span></span>
+</div></footer>
+
+<script>
+const BRAND = "Ticket Bastard";
+document.getElementById("brand").innerHTML = BRAND.replace(/(\S+)$/, "<b>$1</b>");
+document.querySelectorAll(".bn").forEach(e => e.textContent = BRAND);
+
+const BACKLOG = {
+  Now: [
+    ["Ship the new page flow", "Mailboxes, Countdown Gigs home, To do and the first-run welcome. The first run is the make-or-break moment.", "M", "building"],
+    ["Email sign-in for everyone", "Postmark approval, then test a sign-in link to an outside address. Unblocks people without Gmail.", "S", "waiting"],
+    ["Warn when a mailbox stops working", "Show expired access on To do. A silently dead scan means missing gigs.", "S", "planned"],
+    ["Check DICE receipts", "DICE sells most grassroots shows here, and its emails carry no barcode. Make sure we read them right.", "S", "planned"],
+    ["“Who are the other three?”", "Ask who the spare tickets are for, from the gig itself. The moment that pulls mates in.", "M", "planned"],
+    ["Merge Circle and People", "Two overlapping ideas confuse the main job. Four tabs, not five.", "M", "planned"],
+  ],
+  Next: [
+    ["More than one circle", "Real people have several friend groups. Joining one shouldn't leave another.", "M", "idea"],
+    ["Calendar as its own ask", "Ask for calendar access when the first gig is added, not with Gmail.", "S", "idea"],
+    ["Auto-forward guides", "Step-by-step for iCloud and Yahoo, so non-Gmail fans don't forward by hand.", "S", "idea"],
+    ["“Still going?” the week before", "Catch spare tickets early so they go to a mate, not to waste.", "M", "idea"],
+    ["My gig history and stats", "Your own record of every gig, shown back to you, never mined. Setlists live here.", "L", "idea", {
+      slices: ["Private history from your tickets and “I was there”", "Stats: gigs a year, top venues, most-seen artists", "Year in review you can choose to share", "Setlists on each gig"],
+      risk: "Streaks reward spending. Celebrate variety and local venues, not volume. Private by default. Setlist data licensing needs checking." }],
+    ["Claimed venue v1", "Door times, set times and drink deals on the venue's page. First reason for a venue to care.", "M", "idea"],
+    ["Tonight view", "Doors time, who has which ticket, where you're meeting, the last train.", "M", "idea"],
+    ["What's on in Cardiff and Bristol", "Upcoming gigs, presales, sold-out shows and where to buy at face value. Fans miss presales and pay touts.", "L", "idea", {
+      slices: ["Upcoming gigs from parsed tickets, plus Ticketmaster Discovery for the bigger rooms (no affiliate links)", "Claimed venues paste their DICE, Skiddle or Headfirst link and flag presales and sell-outs themselves", "Sold-out gigs link to face-value resale only: the venue's own page or Twickets", "Skiddle (written approval needed) and a Headfirst partnership, if they agree"],
+      risk: "No public Headfirst feed; Skiddle's API is non-commercial without approval; DICE has no public listings API. No affiliate tags, no exclusivity, no fan data shared back, never link to touts." }],
+  ],
+  "Keep it healthy": [
+    ["Split the daily scan", "One long loop times out at a few hundred fans. Scan in batches before we grow.", "M", "idea"],
+    ["Separate the two secrets", "Signing sessions and encrypting tokens shouldn't share a key.", "S", "idea"],
+    ["Raw email retention audit", "Prove we keep no email bodies or stale tokens longer than needed.", "S", "idea"],
+  ],
+  Later: [
+    ["Rate the gig", "Say it was a blinder. Private first, feeds your history.", "M", "idea", {
+      slices: ["Private 1–5 rating for gigs you held a ticket for", "Opt-in totals on the public gig page, shown from 5 ratings", "Artist rating built up from their gigs"],
+      risk: "Public ratings become reviews: numbers only, no free text yet. Only ticket holders or “I was there” can rate." }],
+    ["Rate the venue", "Sound, access, value, getting home. Good venues deserve the credit.", "M", "idea", {
+      slices: ["Private rating on fixed points, not one star", "Opt-in public totals, same threshold", "Claimed venue sees feedback privately and can reply"],
+      risk: "Venues pay us and will hate bad scores. Rule: paying never changes a score. Check with venues first." }],
+    ["Venue and artist paid tools", "Posts, merch links and totals like group sizes. Never individual fan data.", "L", "idea"],
+    ["Pay what you can, and the fund ledger", "Fan premium plus a public page showing what went to which venue.", "M", "idea"],
+    ["Follow artists and venues", "New-gig alerts by email. No tracking.", "M", "idea"],
+    ["Outlook and Hotmail", "Built and hidden. Lots of Microsoft paperwork; forwarding covers these fans meanwhile.", "M", "waiting"],
+    ["Swap tickets at face value", "Within your circle, and the resale route for sold-out gigs. Needs payments and fraud costing first.", "L", "idea"],
+    ["Fan chatter and venue posts", "User content needs moderation, so it comes last.", "L", "idea"],
+  ],
+};
+const STATUS = {done:"Done", building:"Building", waiting:"Waiting on setup", planned:"Planned", idea:"Idea"};
+const esc = s => s.replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+document.getElementById("board").innerHTML = Object.entries(BACKLOG).map(([col, items]) => `
+  <section class="col" aria-label="${col}">
+    <h2>${col}<small>${items.length}</small></h2>
+    <ul class="list">${items.map(([t, why, size, st, epic]) => `
+      <li class="card${epic ? " epic" : ""}">
+        ${epic ? '<span class="kicker" style="color:var(--yellow)">Epic</span>' : ""}
+        <span class="t">${esc(t)}</span>
+        <span class="muted">${esc(why)}</span>
+        <span class="meta"><span class="size" title="Size">${size}</span><span class="stamp st-${st}">${STATUS[st]}</span></span>
+        ${epic ? `<details><summary>Slices and risks</summary><ol class="slices">${epic.slices.map(s => `<li>${esc(s)}</li>`).join("")}</ol><p class="risk"><strong>Watch out:</strong> ${esc(epic.risk)}</p></details>` : ""}
+      </li>`).join("")}</ul>
+  </section>`).join("");
+
+const VIEWS = ["why", "handbook", "backlog"];
+function show() {
+  const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "why";
+  VIEWS.forEach(n => document.getElementById("view-" + n).hidden = n !== v);
+  document.querySelectorAll(".tabs a").forEach(a => {
+    if (a.getAttribute("href") === "#" + v) a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
+  });
+}
+document.addEventListener("click", e => {
+  const a = e.target.closest("a[href^='#']");
+  if (!a) return;
+  const id = a.getAttribute("href").slice(1);
+  if (!VIEWS.includes(id)) { e.preventDefault(); document.getElementById(id)?.scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"}); return; }
+  setTimeout(() => window.scrollTo(0, 0), 0);
+});
+addEventListener("hashchange", show);
+show();
+</script>

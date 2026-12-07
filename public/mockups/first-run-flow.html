@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Mockup: first-run flow</title>
+<style>
+  /* Mockup only. Colours are the app's tokens; the display face falls back to Impact because the app's Anton is bundled by Next. */
+  :root {
+    --concrete: #111216; --paper: #1b1d23; --ink: #f4f1e8; --muted: #9a9ca6; --line: #32353e;
+    --pink: #ff4f9a; --cobalt: #8ea2ff; --ok: #5ee0a8; --warn: #ffb454; --warn-soft: #3a2a10; --ok-soft: #12352a;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: #08090b; color: var(--ink); font: 16px/1.45 Figtree, ui-sans-serif, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  h1, h2, h3, .display { font-family: Anton, Impact, "Arial Narrow", sans-serif; font-weight: 400; text-transform: uppercase; letter-spacing: .01em; line-height: 1.02; }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--cobalt); outline-offset: 2px; }
+
+  /* Desktop: a phone frame with a screen index beside it. Phone: the frame is the whole screen. */
+  .stage { display: flex; gap: 2.5rem; justify-content: center; align-items: flex-start; padding: 2rem 1rem; }
+  .index { width: 15rem; position: sticky; top: 2rem; }
+  .index h2 { font-size: 1.5rem; margin-bottom: .25rem; }
+  .index p { color: var(--muted); font-size: .85rem; margin-bottom: 1rem; }
+  .index button { display: block; width: 100%; text-align: left; padding: .45rem .7rem; border-radius: 8px; color: var(--muted); font-size: .9rem; }
+  .index button[aria-current] { background: var(--paper); color: var(--ink); font-weight: 700; }
+  .index .group { margin: 1rem 0 .3rem; font-size: .7rem; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
+  .phone { width: 390px; height: 800px; flex: none; background: var(--concrete); border-radius: 36px; box-shadow: 0 0 0 10px #23252b, 0 30px 80px #000; overflow: hidden; position: relative; }
+  @media (max-width: 720px) {
+    body { background: var(--concrete); }
+    .stage { padding: 0; }
+    .index { display: none; }
+    .phone { width: 100vw; height: 100dvh; border-radius: 0; box-shadow: none; }
+  }
+
+  .screen { display: none; flex-direction: column; height: 100%; }
+  .screen.on { display: flex; }
+  .body { flex: 1; overflow-y: auto; padding: 1.25rem 1.25rem 1.5rem; }
+  .foot { padding: .9rem 1.25rem 1.25rem; border-top: 1px solid var(--line); background: var(--concrete); display: grid; gap: .6rem; }
+  .top { display: flex; justify-content: space-between; align-items: center; padding: 1rem 1.25rem .25rem; }
+  .wordmark { font-family: Anton, Impact, sans-serif; text-transform: uppercase; font-size: 1.15rem; }
+  .wordmark b { color: var(--pink); font-weight: 400; }
+  .avatar { width: 2rem; height: 2rem; border-radius: 50%; background: var(--paper); box-shadow: inset 0 0 0 1.5px var(--line); font-size: .75rem; font-weight: 800; }
+
+  .steps { display: flex; gap: 6px; padding: 1rem 1.25rem 0; }
+  .steps i { flex: 1; height: 4px; border-radius: 4px; background: var(--line); }
+  .steps i.done { background: var(--pink); }
+  .kicker { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .09em; color: var(--muted); }
+  .muted { color: var(--muted); }
+  .small { font-size: .85rem; }
+  h1 { font-size: 2.6rem; margin: .35rem 0 .6rem; }
+  h2 { font-size: 1.5rem; }
+
+  .btn { display: flex; align-items: center; justify-content: center; border-radius: 999px; padding: .8rem 1rem; font-weight: 700; width: 100%; min-height: 48px; }
+  .btn-pink { background: var(--pink); color: #111216; }
+  .btn-ink { background: var(--ink); color: #111216; }
+  .btn-ghost { box-shadow: inset 0 0 0 1.5px var(--line); }
+  .btn-small { width: auto; min-height: 36px; padding: .35rem .8rem; font-size: .82rem; }
+  .textlink { color: var(--muted); font-size: .9rem; text-decoration: underline; text-underline-offset: 3px; padding: .5rem; justify-self: center; }
+  .field { width: 100%; border-radius: 10px; border: 1.5px solid var(--line); background: var(--concrete); color: var(--ink); padding: .7rem .8rem; font: inherit; }
+
+  .choice { display: flex; gap: .9rem; align-items: center; width: 100%; text-align: left; background: var(--paper); border-radius: 14px; padding: 1rem; margin-top: .7rem; min-height: 72px; }
+  .choice .mark { width: 2.6rem; height: 2.6rem; border-radius: 10px; flex: none; display: grid; place-items: center; font-family: Anton, Impact, sans-serif; font-size: 1.2rem; color: #111216; }
+  .choice strong { display: block; }
+  .choice span span { color: var(--muted); font-size: .85rem; }
+  .choice .go { margin-left: auto; color: var(--muted); font-size: 1.3rem; }
+
+  .panel { background: var(--paper); border-radius: 14px; padding: 1rem; margin-top: .8rem; }
+  .tick { display: flex; gap: .7rem; margin-top: .7rem; }
+  .tick::before { content: "✓"; color: var(--ok); font-weight: 800; }
+  .tick.no::before { content: "✕"; color: var(--pink); }
+  .address { display: block; background: var(--concrete); border-radius: 10px; padding: .7rem .8rem; font: .85rem ui-monospace, monospace; word-break: break-all; margin: .6rem 0; }
+
+  /* Gig flyer with a tear-off date stub, as in the app. */
+  .flyer { display: grid; grid-template-columns: 1fr 5.2rem; border-radius: 14px; color: #111216; margin-top: .8rem; overflow: hidden; }
+  .flyer > div { padding: .9rem; }
+  .flyer h3 { font-size: 1.35rem; }
+  .flyer p { font-size: .82rem; opacity: .78; margin-top: .25rem; }
+  .flyer .date { border-left: 2px dashed rgb(17 18 22 / .45); text-align: center; display: grid; align-content: center; font-weight: 800; font-size: .7rem; letter-spacing: .06em; }
+  .flyer .date b { font-family: Anton, Impact, sans-serif; font-weight: 400; font-size: 2rem; line-height: 1; }
+  .flyer.big h3 { font-size: 2rem; }
+  .flyer.in { animation: drop .35s ease-out; }
+  @keyframes drop { from { opacity: 0; transform: translateY(-10px) rotate(-1.5deg); } }
+  @media (prefers-reduced-motion: reduce) { .flyer.in { animation: none; } }
+
+  .bar { height: 8px; border-radius: 8px; background: var(--line); overflow: hidden; margin: 1rem 0 .5rem; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--pink); transition: width .5s; }
+
+  .tabs { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--line); background: var(--paper); }
+  .tabs button { padding: .85rem 0 1rem; font-size: .82rem; font-weight: 700; color: var(--muted); border-top: 3px solid transparent; }
+  .tabs button[aria-current] { color: var(--ink); border-color: var(--pink); }
+  .badge { display: inline-block; min-width: 1.15rem; padding: 0 .3rem; margin-left: .2rem; border-radius: 99px; background: var(--pink); color: #111216; font-size: .7rem; }
+
+  .todo { display: flex; gap: .8rem; align-items: flex-start; background: var(--paper); border-radius: 14px; padding: .9rem 1rem; margin-top: .6rem; }
+  .todo .dot { width: .65rem; height: .65rem; border-radius: 50%; background: var(--pink); margin-top: .45rem; flex: none; }
+  .todo .dot.soft { background: var(--line); }
+  .todo strong { display: block; }
+  .todo .acts { display: flex; gap: .4rem; margin-top: .6rem; flex-wrap: wrap; }
+  .group { margin-top: 1.4rem; }
+  .status { display: flex; justify-content: space-between; align-items: center; gap: .6rem; font-size: .82rem; color: var(--muted); margin-top: 1rem; }
+  .pill { font-size: .72rem; font-weight: 800; padding: .15rem .5rem; border-radius: 99px; background: var(--ok-soft); color: var(--ok); }
+  /* Countdown hero and plain gig lines (Gigs), and per-gig chore cards (To do). */
+  .hero { border-radius: 16px; color: #111216; padding: 1.1rem; background: var(--pink); }
+  .hero .count { font-family: Anton, Impact, sans-serif; text-transform: uppercase; font-size: 4rem; line-height: .95; }
+  .hero h3 { font-size: 1.8rem; margin-top: .5rem; }
+  .hero p { font-size: .85rem; opacity: .8; margin-top: .2rem; }
+  .hero .who { display: flex; align-items: center; gap: .3rem; margin-top: .8rem; font-size: .82rem; font-weight: 700; }
+  .hero .avatar { background: rgb(17 18 22 / .14); box-shadow: none; display: grid; place-items: center; }
+  .hero .acts { display: flex; gap: .4rem; flex-wrap: wrap; margin-top: .8rem; }
+  .hero .btn { background: #111216; color: #fff; min-height: 40px; }
+  .hero .btn.alt { background: rgb(17 18 22 / .14); color: #111216; }
+  .line { display: grid; grid-template-columns: 2.8rem 1fr auto; gap: .8rem; align-items: center; padding: .7rem 0; border-bottom: 1px solid var(--line); }
+  .line .d { text-align: center; font-size: .62rem; font-weight: 800; letter-spacing: .06em; color: var(--muted); }
+  .line .d b { display: block; font-family: Anton, Impact, sans-serif; font-weight: 400; font-size: 1.4rem; color: var(--ink); line-height: 1; }
+  .line strong { display: block; line-height: 1.2; }
+  .line .sw { width: .6rem; height: 2.1rem; border-radius: 3px; }
+  .giggroup { border-radius: 14px; overflow: hidden; margin-top: .8rem; background: var(--paper); }
+  .giggroup header { color: #111216; padding: .6rem .9rem; display: flex; justify-content: space-between; align-items: baseline; gap: .6rem; }
+  .giggroup header b { font-family: Anton, Impact, sans-serif; font-weight: 400; text-transform: uppercase; font-size: 1.15rem; }
+  .giggroup header span { font-size: .72rem; font-weight: 800; white-space: nowrap; }
+  .giggroup .item { display: flex; justify-content: space-between; align-items: center; gap: .6rem; padding: .65rem .9rem; border-top: 1px solid var(--line); font-weight: 600; }
+  .giggroup .item:first-of-type { border-top: 0; }
+  .note { background: var(--warn-soft); color: var(--warn); border-radius: 10px; padding: .6rem .8rem; font-size: .85rem; margin-top: .8rem; }
+</style>
+</head>
+<body>
+<div class="stage">
+  <aside class="index" aria-label="Screens">
+    <h2>First-run flow</h2>
+    <p>Phone mockup. Tap through it, or jump to a screen here. Nothing is saved.</p>
+    <div id="index"></div>
+  </aside>
+
+  <main class="phone">
+
+    <!-- 1. Sign in -->
+    <section class="screen" id="signin" data-title="Sign in" data-group="First run">
+      <div class="top"><span class="wordmark">Ticket <b>Bastard</b></span></div>
+      <div class="body" style="display:flex;flex-direction:column;justify-content:center">
+        <h1>Who bought the tickets, who's going, and who still owes.</h1>
+        <p class="muted">Every gig you've booked in one place, from whichever site you bought it.</p>
+      </div>
+      <div class="foot">
+        <button class="btn btn-pink" data-go="mailbox">Continue with Google</button>
+        <input class="field" type="email" placeholder="you@icloud.com" aria-label="Email address">
+        <button class="btn btn-ghost" data-go="mailbox">Email me a sign-in link</button>
+        <p class="small muted" style="text-align:center">Signing in shares only your name and email address.</p>
+      </div>
+    </section>
+
+    <!-- 2. Choose a mailbox -->
+    <section class="screen" id="mailbox" data-title="1. Where tickets land">
+      <div class="steps"><i class="done"></i><i></i><i></i></div>
+      <div class="body">
+        <p class="kicker">Step 1 of 3</p>
+        <h1>Where do your tickets land?</h1>
+        <p class="muted">Pick the inbox your ticket emails arrive in. You can add more later.</p>
+        <button class="choice" data-go="gmail"><span class="mark" style="background:#ff4f9a">G</span><span><strong>Gmail</strong><span>We find them for you, every day</span></span><span class="go">›</span></button>
+        <button class="choice" data-go="gmail" data-provider="Outlook"><span class="mark" style="background:#8ea2ff">O</span><span><strong>Outlook, Hotmail or Microsoft 365</strong><span>We find them for you, every day</span></span><span class="go">›</span></button>
+        <button class="choice" data-go="forward"><span class="mark" style="background:#f6e04a">@</span><span><strong>iCloud, Yahoo or anything else</strong><span>Forward ticket emails to your own address</span></span><span class="go">›</span></button>
+      </div>
+      <div class="foot"><button class="textlink" data-go="circle">Skip for now, I'll add gigs by hand</button></div>
+    </section>
+
+    <!-- 2a. What we'll ask for, before the provider's own consent screen -->
+    <section class="screen" id="gmail" data-title="1a. Before Google asks">
+      <div class="steps"><i class="done"></i><i></i><i></i></div>
+      <div class="body">
+        <p class="kicker">Step 1 of 3</p>
+        <h1>Connect <span data-provider-name>Gmail</span></h1>
+        <p class="muted">You'll be asked to approve this on the next screen. Here is what you're agreeing to.</p>
+        <div class="panel">
+          <p class="tick">We read emails that look like ticket orders, and nothing else.</p>
+          <p class="tick">Read-only. We can't send, move or delete anything.</p>
+          <p class="tick">Calendar access adds gigs and invites the people going. You can untick it.</p>
+          <p class="tick no">No adverts, and we never sell or mine your data.</p>
+        </div>
+        <p class="small muted" style="margin-top:.8rem">You can disconnect at any time from Mailboxes, and we delete our access.</p>
+      </div>
+      <div class="foot">
+        <button class="btn btn-pink" data-go="scan">Continue to <span data-provider-name style="margin-left:.3em">Gmail</span></button>
+        <button class="textlink" data-go="mailbox">Back</button>
+      </div>
+    </section>
+
+    <!-- 2b. Forwarding -->
+    <section class="screen" id="forward" data-title="1b. Forwarding address">
+      <div class="steps"><i class="done"></i><i></i><i></i></div>
+      <div class="body">
+        <p class="kicker">Step 1 of 3</p>
+        <h1>Your ticket address</h1>
+        <p class="muted">Forward any ticket email here and it becomes a gig within a minute.</p>
+        <div class="panel">
+          <code class="address">tickets+k3x9ab2q@in.ticket-bastard.com</code>
+          <button class="btn btn-ink" id="copy">Copy address</button>
+        </div>
+        <div class="panel">
+          <strong>Try it now</strong>
+          <p class="small muted" style="margin-top:.3rem">Find a booking confirmation in your inbox and forward it. We'll wait here.</p>
+          <p class="status" style="margin-top:.7rem"><span id="waiting">Waiting for your first email…</span></p>
+        </div>
+        <p class="small muted" style="margin-top:.8rem">Later you can set a rule so ticket emails forward themselves. We'll show you how for iCloud and Yahoo.</p>
+      </div>
+      <div class="foot">
+        <button class="btn btn-pink" data-go="scan">I've forwarded one</button>
+        <button class="textlink" data-go="mailbox">Back</button>
+      </div>
+    </section>
+
+    <!-- 3. Scan with live progress -->
+    <section class="screen" id="scan" data-title="2. Finding your tickets">
+      <div class="steps"><i class="done"></i><i class="done"></i><i></i></div>
+      <div class="body">
+        <p class="kicker">Step 2 of 3</p>
+        <h1 id="scan-title">Finding your tickets</h1>
+        <p class="muted" id="scan-sub">Reading the past year of ticket emails. Each one takes a few seconds.</p>
+        <div class="bar"><i id="scan-bar"></i></div>
+        <p class="small muted" id="scan-count">Read 0 emails</p>
+        <div id="found"></div>
+      </div>
+      <div class="foot">
+        <button class="btn btn-pink" data-go="circle" id="scan-next">Carry on while it reads</button>
+      </div>
+    </section>
+
+    <!-- 4. Circle -->
+    <section class="screen" id="circle" data-title="3. Who you go with">
+      <div class="steps"><i class="done"></i><i class="done"></i><i class="done"></i></div>
+      <div class="body">
+        <p class="kicker">Step 3 of 3</p>
+        <h1>Who do you go with?</h1>
+        <p class="muted">Send your gig crew a link. They see the gigs you're both going to and who owes whom.</p>
+        <div class="panel">
+          <strong>Andy's gig crew</strong>
+          <code class="address">ticket-bastard.com/invite/7fK2…</code>
+          <button class="btn btn-ink">Share invite link</button>
+        </div>
+        <p class="small muted" style="margin-top:.8rem">The link works once and lasts two weeks. You can make more from Circle.</p>
+      </div>
+      <div class="foot">
+        <button class="btn btn-pink" data-go="gigs">Show me my gigs</button>
+        <button class="textlink" data-go="gigs">Not now</button>
+      </div>
+    </section>
+
+    <!-- 5. Gigs: the slimmed home, "Countdown" layout -->
+    <section class="screen" id="gigs" data-title="Gigs (new home)" data-group="Day to day">
+      <div class="top"><span class="wordmark">Ticket <b>Bastard</b></span><button class="avatar" data-go="mailboxes" aria-label="Account and mailboxes">AB</button></div>
+      <div class="body">
+        <div class="hero">
+          <p class="kicker" style="color:#111216">Next up</p>
+          <div class="count">4 days</div>
+          <h3>The History of Jungle</h3>
+          <p>Sat 28 Nov. DEPOT, Cardiff. Doors 19:00</p>
+          <div class="who"><span class="avatar">AB</span><span class="avatar">+1</span>&nbsp;1 ticket spare</div>
+          <div class="acts"><button class="btn btn-small">Tickets</button><button class="btn btn-small alt">Getting there</button><button class="btn btn-small alt" data-go="todo">2 to sort</button></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:end;margin-top:1.5rem"><p class="kicker">After that</p><button class="btn btn-ghost btn-small">Add a gig</button></div>
+        <div class="line"><span class="d">WED<b>2</b>DEC</span><span><strong>Panic Shack</strong><span class="small muted">Clwb Ifor Bach. 4 going</span></span><span class="sw" style="background:#f6e04a"></span></div>
+        <div class="line"><span class="d">SUN<b>20</b>DEC</span><span><strong>Kruder &amp; Dorfmeister</strong><span class="small muted">Tramshed. 2 going</span></span><span class="sw" style="background:#8ea2ff"></span></div>
+        <div class="line"><span class="d">TUE<b>26</b>JAN</span><span><strong>Metallica</strong><span class="small muted">Principality Stadium. 1 spare</span></span><span class="sw" style="background:#5ee0a8"></span></div>
+        <div class="line"><span class="d">FRI<b>12</b>FEB</span><span><strong>Gruff Rhys</strong><span class="small muted">The Great Hall. 3 going</span></span><span class="sw" style="background:#ff8a4c"></span></div>
+        <p class="status"><span>Gmail checked today, 07:00</span><button class="textlink" style="padding:0" data-go="mailboxes">Mailboxes</button></p>
+        <p class="small muted" style="margin-top:1rem">Been (12) ›</p>
+        <p class="note">When the next gig is more than two weeks off, this card becomes a plain flyer without the day-of buttons.</p>
+      </div>
+      <nav class="tabs" data-tabs="gigs"></nav>
+    </section>
+
+    <!-- 6. To do: every chore in one place, "By gig" layout with non-gig items first -->
+    <section class="screen" id="todo" data-title="To do">
+      <div class="top"><span class="wordmark">Ticket <b>Bastard</b></span><button class="avatar" data-go="mailboxes" aria-label="Account and mailboxes">AB</button></div>
+      <div class="body">
+        <h1 style="font-size:2.2rem">To do</h1>
+        <p class="muted small">Everything that needs you, soonest gig first.</p>
+
+        <p class="kicker group">Not tied to a gig</p>
+        <div class="todo"><span class="dot"></span><div><strong>Email we couldn't place</strong><span class="small muted">"Your order is confirmed #88213" from Gigantic</span><div class="acts"><button class="btn btn-ink btn-small">Attach to a gig</button><button class="btn btn-ghost btn-small">New gig</button><button class="btn btn-ghost btn-small">Dismiss</button></div></div></div>
+
+        <div class="giggroup"><header style="background:#ff4f9a"><b>The History of Jungle</b><span>SAT 28 NOV</span></header>
+          <div class="item"><span>1 ticket not assigned</span><button class="btn btn-ink btn-small">Assign</button></div>
+          <div class="item"><span>Plan the journey</span><button class="btn btn-ghost btn-small">Open</button></div>
+        </div>
+        <div class="giggroup"><header style="background:#f6e04a"><b>Panic Shack</b><span>WED 2 DEC</span></header>
+          <div class="item"><span>Gemma hasn't confirmed</span><button class="btn btn-ink btn-small">Nudge</button></div>
+          <div class="item"><span>Nicola owes you £23.88</span><button class="btn btn-ghost btn-small">Paid</button></div>
+          <div class="item"><span>Gemma owes you £23.88</span><button class="btn btn-ghost btn-small">Paid</button></div>
+        </div>
+        <div class="giggroup"><header style="background:#5ee0a8"><b>Metallica</b><span>TUE 26 JAN</span></header>
+          <div class="item"><span>Check the details we read</span><button class="btn btn-ghost btn-small">Check</button></div>
+        </div>
+      </div>
+      <nav class="tabs" data-tabs="todo"></nav>
+    </section>
+
+    <!-- 7. Circle, with the old People page folded in -->
+    <section class="screen" id="crew" data-title="Circle (with People)">
+      <div class="top"><span class="wordmark">Ticket <b>Bastard</b></span><button class="avatar" data-go="mailboxes" aria-label="Account and mailboxes">AB</button></div>
+      <div class="body">
+        <h1 style="font-size:2.2rem">Andy's gig crew</h1>
+        <p class="muted small">Everyone you go to gigs with.</p>
+        <button class="btn btn-pink" style="margin-top:.9rem">Invite someone</button>
+
+        <p class="kicker group">In your circle</p>
+        <div class="todo"><span class="avatar" style="display:grid;place-items:center;flex:none">JD</span><div><strong>John</strong><span class="small muted">Sees shared gigs and balances. 3 gigs together</span></div></div>
+        <div class="todo"><span class="avatar" style="display:grid;place-items:center;flex:none">NB</span><div><strong>Nicola</strong><span class="small muted">Household with you. 5 gigs together</span></div></div>
+
+        <p class="kicker group">Not on Ticket Bastard yet</p>
+        <div class="todo"><span class="avatar" style="display:grid;place-items:center;flex:none">GE</span><div><strong>Gemma</strong><span class="small muted">gemma@example.com. Gets calendar invites by email</span><div class="acts"><button class="btn btn-ink btn-small">Invite to circle</button><button class="btn btn-ghost btn-small">Edit</button></div></div></div>
+        <div class="todo"><span class="avatar" style="display:grid;place-items:center;flex:none">DA</span><div><strong>Dave</strong><span class="small muted">No email yet</span><div class="acts"><button class="btn btn-ghost btn-small">Add email</button></div></div></div>
+        <button class="btn btn-ghost" style="margin-top:.8rem">Add a person</button>
+
+        <p class="kicker group">Households</p>
+        <div class="todo"><span class="dot soft"></span><div><strong>Andy and Nicola</strong><span class="small muted">Either of you can settle for both</span></div></div>
+      </div>
+      <nav class="tabs" data-tabs="crew"></nav>
+    </section>
+
+    <!-- 8. Mailboxes: the plumbing, out of the way -->
+    <section class="screen" id="mailboxes" data-title="Mailboxes">
+      <div class="top"><button class="textlink" style="padding:0" data-go="gigs">‹ Gigs</button><span class="avatar" style="display:grid;place-items:center">AB</span></div>
+      <div class="body">
+        <h1 style="font-size:2.2rem">Mailboxes</h1>
+        <p class="muted small">Where we look for your tickets.</p>
+
+        <div class="panel">
+          <div style="display:flex;justify-content:space-between;align-items:center"><strong>Gmail</strong><span class="pill">Connected</span></div>
+          <p class="small muted">andy@example.com. Checked today, 07:00</p>
+          <div class="todo" style="padding:0;background:none"><div class="acts"><button class="btn btn-ink btn-small">Check now</button><button class="btn btn-ghost btn-small">Rescan the past year</button><button class="btn btn-ghost btn-small">Disconnect</button></div></div>
+        </div>
+        <div class="panel">
+          <strong>Outlook, Hotmail or Microsoft 365</strong>
+          <p class="small muted">Not connected</p>
+          <div class="todo" style="padding:0;background:none"><div class="acts"><button class="btn btn-ghost btn-small">Connect</button></div></div>
+        </div>
+        <div class="panel">
+          <strong>Forward from anywhere else</strong>
+          <code class="address">tickets+k3x9ab2q@in.ticket-bastard.com</code>
+          <button class="btn btn-ghost btn-small">Copy address</button>
+        </div>
+        <p class="status"><span>214 emails read, 31 gigs found</span><span style="text-decoration:underline">Scan log</span></p>
+        <p class="note">If a mailbox's access expires, it shows here and as an item in To do.</p>
+        <button class="textlink" style="margin-top:1.2rem">Sign out</button>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<script>
+  const screens = [...document.querySelectorAll(".screen")];
+  const index = document.getElementById("index");
+  let timer;
+
+  // Bottom tabs, shared by the day-to-day screens.
+  for (const nav of document.querySelectorAll("[data-tabs]")) {
+    nav.innerHTML = [["gigs", "Gigs"], ["todo", 'To do <span class="badge">3</span>'], ["", "Money"], ["crew", "Circle"]]
+      .map(([id, label]) => `<button ${id ? `data-go="${id}"` : "disabled"} ${id === nav.dataset.tabs ? 'aria-current="page"' : ""}>${label}</button>`).join("");
+  }
+
+  for (const s of screens) {
+    if (s.dataset.group) index.insertAdjacentHTML("beforeend", `<p class="group">${s.dataset.group}</p>`);
+    index.insertAdjacentHTML("beforeend", `<button data-go="${s.id}">${s.dataset.title}</button>`);
+  }
+
+  function show(id) {
+    clearInterval(timer);
+    for (const s of screens) s.classList.toggle("on", s.id === id);
+    for (const b of index.querySelectorAll("button")) b.toggleAttribute("aria-current", b.dataset.go === id);
+    if (id === "scan") runScan();
+    history.replaceState(null, "", "#" + id);
+  }
+
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-go]");
+    if (!b) return;
+    if (b.closest("#mailbox") && b.dataset.go === "gmail") {
+      for (const n of document.querySelectorAll("[data-provider-name]")) n.textContent = b.dataset.provider ?? "Gmail";
+    }
+    show(b.dataset.go);
+  });
+
+  document.getElementById("copy").addEventListener("click", (e) => (e.target.textContent = "Copied"));
+
+  // Fake scan: gigs drop in as they're "found", then the step completes.
+  const GIGS = [
+    ["The History of Jungle", "DEPOT, Cardiff", "SAT", "28", "NOV", "#ff4f9a"],
+    ["Panic Shack", "Clwb Ifor Bach, Cardiff", "WED", "2", "DEC", "#f6e04a"],
+    ["Kruder & Dorfmeister", "Tramshed, Cardiff", "SUN", "20", "DEC", "#8ea2ff"],
+    ["Metallica", "Principality Stadium, Cardiff", "TUE", "26", "JAN", "#5ee0a8"],
+  ];
+  function runScan() {
+    const found = document.getElementById("found");
+    found.innerHTML = "";
+    let read = 0;
+    const set = (t, s, n) => {
+      document.getElementById("scan-title").textContent = t;
+      document.getElementById("scan-sub").textContent = s;
+      document.getElementById("scan-next").textContent = n;
+    };
+    set("Finding your tickets", "Reading the past year of ticket emails. Each one takes a few seconds.", "Carry on while it reads");
+    timer = setInterval(() => {
+      read += 3;
+      document.getElementById("scan-bar").style.width = Math.min(100, (read / 36) * 100) + "%";
+      document.getElementById("scan-count").textContent = `Read ${read} emails`;
+      const g = GIGS[read / 9 - 1];
+      if (g) found.insertAdjacentHTML("afterbegin", `<div class="flyer in" style="background:${g[5]}"><div><h3>${g[0].replace("&", "&amp;")}</h3><p>${g[1]}</p></div><div class="date">${g[2]}<b>${g[3]}</b>${g[4]}</div></div>`);
+      if (read >= 36) {
+        clearInterval(timer);
+        set("4 gigs found", "We'll check again every morning, so new tickets turn up on their own.", "Next");
+      }
+    }, 700);
+  }
+
+  show(location.hash.slice(1) && document.getElementById(location.hash.slice(1)) ? location.hash.slice(1) : "signin");
+</script>
+</body>
+</html>

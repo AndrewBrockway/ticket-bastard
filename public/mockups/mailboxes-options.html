@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Mockup: Mailboxes options</title>
+<style>
+  /* Mockup only. Colours are the app's tokens; the display face falls back to Impact because the app's Anton is bundled by Next. */
+  :root {
+    --concrete: #111216; --paper: #1b1d23; --ink: #f4f1e8; --muted: #9a9ca6; --line: #32353e;
+    --pink: #ff4f9a; --cobalt: #8ea2ff; --ok: #5ee0a8; --warn: #ffb454; --warn-soft: #3a2a10; --ok-soft: #12352a;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: #08090b; color: var(--ink); font: 16px/1.45 Figtree, ui-sans-serif, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  h1, h2, h3 { font-family: Anton, Impact, "Arial Narrow", sans-serif; font-weight: 400; text-transform: uppercase; letter-spacing: .01em; line-height: 1.02; }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--cobalt); outline-offset: 2px; }
+
+  .stage { display: flex; gap: 2.5rem; justify-content: center; align-items: flex-start; padding: 2rem 1rem; }
+  .index { width: 16rem; position: sticky; top: 2rem; }
+  .index h2 { font-size: 1.5rem; margin-bottom: .25rem; }
+  .index p { color: var(--muted); font-size: .85rem; margin-bottom: 1rem; }
+  .index button { display: block; width: 100%; text-align: left; padding: .45rem .7rem; border-radius: 8px; color: var(--muted); font-size: .9rem; }
+  .index button[aria-current] { background: var(--paper); color: var(--ink); font-weight: 700; }
+  .index .group { margin: 1rem 0 .3rem; font-size: .7rem; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
+  .switch { display: flex; gap: .3rem; background: var(--paper); border-radius: 99px; padding: .25rem; margin-bottom: .5rem; }
+  .switch button { flex: 1; text-align: center; border-radius: 99px; padding: .35rem .5rem; font-size: .8rem; }
+  .switch button[aria-pressed="true"] { background: var(--ink); color: #111216; font-weight: 700; }
+  .phone { width: 390px; height: 800px; flex: none; background: var(--concrete); border-radius: 36px; box-shadow: 0 0 0 10px #23252b, 0 30px 80px #000; overflow: hidden; position: relative; }
+  @media (max-width: 720px) {
+    body { background: var(--concrete); }
+    .stage { padding: 0; flex-direction: column-reverse; }
+    .index { width: 100%; position: static; padding: 1rem; }
+    .phone { width: 100vw; height: 100dvh; border-radius: 0; box-shadow: none; }
+  }
+
+  .screen { display: none; flex-direction: column; height: 100%; }
+  .screen.on { display: flex; }
+  .body { flex: 1; overflow-y: auto; padding: 1rem 1.25rem 1.5rem; }
+  .top { display: flex; justify-content: space-between; align-items: center; padding: 1rem 1.25rem .25rem; }
+  .avatar { width: 2rem; height: 2rem; border-radius: 50%; background: var(--paper); box-shadow: inset 0 0 0 1.5px var(--line); font-size: .75rem; font-weight: 800; display: grid; place-items: center; }
+  .textlink { color: var(--muted); font-size: .9rem; text-decoration: underline; text-underline-offset: 3px; }
+  .kicker { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .09em; color: var(--muted); }
+  .muted { color: var(--muted); }
+  .small { font-size: .85rem; }
+  h1 { font-size: 2.4rem; margin: .3rem 0 .4rem; }
+  h2 { font-size: 1.35rem; margin: 1.4rem 0 .2rem; }
+
+  .btn { display: flex; align-items: center; justify-content: center; gap: .55rem; border-radius: 999px; padding: .75rem 1rem; font-weight: 700; width: 100%; min-height: 48px; }
+  .btn-pink { background: var(--pink); color: #111216; }
+  .btn-ink { background: var(--ink); color: #111216; }
+  .btn-ghost { box-shadow: inset 0 0 0 1.5px var(--line); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .btn-mid { width: auto; min-height: 44px; padding: .5rem 1rem; font-size: .9rem; }
+  .btn-row { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .8rem; }
+  .panel { background: var(--paper); border-radius: 14px; padding: 1rem; margin-top: .8rem; }
+  .pill { font-size: .72rem; font-weight: 800; padding: .15rem .5rem; border-radius: 99px; background: var(--ok-soft); color: var(--ok); white-space: nowrap; }
+  .note { background: var(--warn-soft); color: var(--warn); border-radius: 10px; padding: .6rem .8rem; font-size: .82rem; margin-top: .9rem; }
+  .design { background: #1d2440; color: #c9d2ff; border-radius: 10px; padding: .6rem .8rem; font-size: .8rem; margin-bottom: .9rem; }
+  .tick { display: flex; gap: .6rem; margin-top: .55rem; font-size: .9rem; }
+  .tick::before { content: "✓"; color: var(--ok); font-weight: 800; }
+
+  /* Provider marks. "House" draws a TB-style initial; "brand" uses the real mark where the owner allows it. */
+  .mark { width: 2.5rem; height: 2.5rem; border-radius: 10px; flex: none; display: grid; place-items: center; background: var(--concrete); box-shadow: inset 0 0 0 1.5px var(--line); }
+  .mark .house { font-family: Anton, Impact, sans-serif; font-size: 1.25rem; line-height: 1; }
+  .mark svg { width: 1.6rem; height: 1.6rem; }
+  .mark .brand { display: none; }
+  body.logos-brand .mark:has(.brand) { background: #fff; box-shadow: none; }
+  body.logos-brand .mark:has(.brand) .brand { display: block; }
+  body.logos-brand .mark:has(.brand) .house { display: none; }
+  .btn .ms { width: 1.05rem; height: 1.05rem; flex: none; }
+
+  /* Design A: tiles */
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin-top: 1rem; }
+  .tile { background: var(--paper); border-radius: 14px; padding: .85rem; text-align: left; display: grid; gap: .55rem; min-height: 104px; box-shadow: inset 0 0 0 2px transparent; }
+  .tile strong { font-size: .95rem; line-height: 1.2; }
+  .tile[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--pink); }
+  .tile.wide { grid-column: span 2; min-height: 0; grid-template-columns: auto 1fr; align-items: center; }
+  .pane { display: none; }
+  .pane.on { display: block; }
+
+  /* Design B: rows */
+  details.row { background: var(--paper); border-radius: 14px; margin-top: .6rem; }
+  details.row summary { list-style: none; display: flex; gap: .85rem; align-items: center; padding: .8rem 1rem; min-height: 68px; cursor: pointer; }
+  details.row summary::-webkit-details-marker { display: none; }
+  details.row summary strong { display: block; line-height: 1.2; }
+  details.row summary .go { margin-left: auto; color: var(--muted); font-size: 1.3rem; transition: transform .2s; }
+  details.row[open] summary .go { transform: rotate(90deg); }
+  details.row .inner { padding: 0 1rem 1rem; }
+
+  /* Design C: chips */
+  .chips { display: flex; gap: .4rem; flex-wrap: wrap; margin-top: .8rem; }
+  .chip { border-radius: 99px; padding: .5rem .9rem; min-height: 40px; box-shadow: inset 0 0 0 1.5px var(--line); font-size: .88rem; font-weight: 600; }
+  .chip[aria-pressed="true"] { background: var(--ink); color: #111216; box-shadow: none; }
+
+  /* The forwarding address on a ticket stub, Copy on the tear-off. */
+  .stub { display: grid; grid-template-columns: 1fr 5.6rem; border-radius: 14px; background: #f6e04a; color: #111216; margin-top: .8rem; position: relative; overflow: hidden; }
+  .stub > div { padding: .9rem .9rem .85rem; min-width: 0; }
+  .stub .kicker { color: #111216; opacity: .7; }
+  .stub .addr { font: 700 .9rem/1.3 ui-monospace, "Cascadia Mono", monospace; margin-top: .3rem; overflow-wrap: break-word; }
+  .stub .from { font-size: .8rem; margin-top: .45rem; opacity: .8; }
+  .stub .tear { border-left: 2px dashed rgb(17 18 22 / .45); display: grid; place-items: center; padding: .5rem; }
+  .stub .tear button { font-family: Anton, Impact, sans-serif; text-transform: uppercase; font-size: 1.05rem; line-height: 1.05; width: 100%; height: 100%; min-height: 64px; border-radius: 10px; }
+  .stub .tear button:hover { background: rgb(17 18 22 / .08); }
+  .stub::before, .stub::after { content: ""; position: absolute; right: calc(5.6rem - .55rem); width: 1.1rem; height: 1.1rem; border-radius: 50%; background: var(--concrete); }
+  .stub::before { top: -.55rem; } .stub::after { bottom: -.55rem; }
+  .panel .stub::before, .panel .stub::after, details.row .stub::before, details.row .stub::after { background: var(--paper); }
+  .showfull { font-size: .8rem; text-decoration: underline; text-underline-offset: 2px; margin-top: .35rem; opacity: .75; }
+
+  ol.steps { margin: .8rem 0 0; padding-left: 1.3rem; display: grid; gap: .45rem; font-size: .9rem; }
+  ol.steps li::marker { font-weight: 800; color: var(--pink); }
+  .path { font-weight: 700; }
+
+  /* Address comparison */
+  .cmp { background: var(--paper); border-radius: 12px; padding: .8rem; margin-top: .6rem; }
+  .cmp code { display: block; font: .85rem/1.35 ui-monospace, monospace; overflow-wrap: anywhere; margin-top: .3rem; }
+  .cmp .verdict { font-size: .78rem; margin-top: .4rem; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+</style>
+</head>
+<body class="logos-house addr-today">
+<div class="stage">
+  <aside class="index" aria-label="Screens">
+    <h2>Mailboxes options</h2>
+    <p>Phone mockup of three layouts from Sarah and Fox. Tap tiles, rows and chips. Nothing is saved or sent.</p>
+    <p class="group">Logos</p>
+    <div class="switch" role="group" aria-label="Logos">
+      <button aria-pressed="true" data-logos="house">House marks</button>
+      <button aria-pressed="false" data-logos="brand">Brand logos</button>
+    </div>
+    <p class="group">Forwarding address</p>
+    <div class="switch" role="group" aria-label="Forwarding address">
+      <button aria-pressed="true" data-addr="today">Today's</button>
+      <button aria-pressed="false" data-addr="branded">Branded</button>
+    </div>
+    <div id="index"></div>
+  </aside>
+
+  <main class="phone">
+
+    <!-- A. Inbox picker -->
+    <section class="screen" id="a" data-title="A. Inbox picker" data-group="Layouts">
+      <div class="top"><button class="textlink">‹ Gigs</button><span class="avatar">AB</span></div>
+      <div class="body">
+        <p class="design">A: one question, then one panel. Sarah's first pick, and Fox's pick for first-run setup. Signed in as andy@icloud.com, so iCloud is pre-selected.</p>
+        <h1>Mailboxes</h1>
+        <p class="muted">Where do your ticket emails land?</p>
+        <div class="tiles" role="group" aria-label="Where your ticket emails land">
+          <button class="tile" aria-pressed="false" data-pick="gmail"><span class="mark" data-mark="gmail"></span><strong>Gmail</strong></button>
+          <button class="tile" aria-pressed="false" data-pick="outlook"><span class="mark" data-mark="microsoft"></span><strong>Outlook, Hotmail or Live</strong></button>
+          <button class="tile" aria-pressed="true" data-pick="icloud"><span class="mark" data-mark="icloud"></span><strong>iCloud</strong></button>
+          <button class="tile" aria-pressed="false" data-pick="yahoo"><span class="mark" data-mark="yahoo"></span><strong>Yahoo</strong></button>
+          <button class="tile wide" aria-pressed="false" data-pick="other"><span class="mark" data-mark="other"></span><strong>Something else</strong></button>
+        </div>
+
+        <div class="pane" data-pane="gmail">
+          <h2>Connect Gmail</h2>
+          <p class="small muted">We find your ticket emails for you, every morning.</p>
+          <p class="tick">Read-only. We can't send, move or delete anything.</p>
+          <p class="tick">We only read emails that look like ticket orders.</p>
+          <p class="tick">Google also asks about your calendar, so we can add gigs and invite the people going.</p>
+          <button class="btn btn-pink" style="margin-top:1rem">Connect Gmail</button>
+        </div>
+        <div class="pane" data-pane="outlook">
+          <h2>Forward from Outlook</h2>
+          <p class="small muted">Connecting Outlook directly is coming. For now, forward your ticket emails to us.</p>
+          <div data-stub="Outlook"></div>
+          <div data-steps="outlook"></div>
+        </div>
+        <div class="pane on" data-pane="icloud">
+          <h2>Forward from iCloud</h2>
+          <p class="small muted">iCloud doesn't let apps read your mail, so forward your ticket emails to us.</p>
+          <div data-stub="iCloud"></div>
+          <div data-steps="icloud"></div>
+        </div>
+        <div class="pane" data-pane="yahoo">
+          <h2>Forward from Yahoo</h2>
+          <div data-stub="Yahoo"></div>
+          <div data-steps="yahoo"></div>
+        </div>
+        <div class="pane" data-pane="other">
+          <h2>Forward from any inbox</h2>
+          <div data-stub="other"></div>
+          <ol class="steps"><li>Open a ticket email and choose <span class="path">Forward</span>.</li><li>Paste your address and send. It turns up as a gig within a minute.</li><li>If your mail app has rules, forward emails from ticket sites automatically.</li></ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- B. Provider list -->
+    <section class="screen" id="b" data-title="B. Provider list">
+      <div class="top"><button class="textlink">‹ Gigs</button><span class="avatar">AB</span></div>
+      <div class="body">
+        <p class="design">B: every provider as a row that opens in place; connected ones move to the top. Fox's pick for this page, where people come back to manage things.</p>
+        <h1>Mailboxes</h1>
+        <p class="muted">Tell us where your ticket emails land and we'll turn them into gigs.</p>
+        <div class="panel" style="display:flex;justify-content:space-between;align-items:center;gap:.6rem">
+          <span class="small"><strong>Checked today, 07:02</strong><br><span class="muted">214 emails read, 31 gigs found</span></span>
+          <button class="btn btn-ink btn-mid">Check now</button>
+        </div>
+
+        <details class="row">
+          <summary><span class="mark" data-mark="gmail"></span><span><strong>Gmail</strong><span class="small muted">andy.b@gmail.com</span></span><span class="pill" style="margin-left:auto">Connected</span><span class="go" style="margin-left:.4rem">›</span></summary>
+          <div class="inner">
+            <p class="small muted">Read-only. Calendar access adds gigs and invites the people going.</p>
+            <div class="btn-row"><button class="btn btn-ghost btn-mid">Reconnect</button><button class="btn btn-ghost btn-mid">Disconnect</button></div>
+          </div>
+        </details>
+
+        <h2>Add another inbox</h2>
+        <details class="row">
+          <summary><span class="mark" data-mark="microsoft"></span><span><strong>Outlook, Hotmail or Live</strong><span class="small muted">Forward your tickets to us</span></span><span class="go">›</span></summary>
+          <div class="inner"><div data-stub="Outlook"></div><div data-steps="outlook"></div></div>
+        </details>
+        <details class="row" open>
+          <summary><span class="mark" data-mark="icloud"></span><span><strong>iCloud</strong><span class="small muted">Forward your tickets to us</span></span><span class="go">›</span></summary>
+          <div class="inner"><div data-stub="iCloud"></div><div data-steps="icloud"></div></div>
+        </details>
+        <details class="row">
+          <summary><span class="mark" data-mark="yahoo"></span><span><strong>Yahoo</strong><span class="small muted">Forward your tickets to us</span></span><span class="go">›</span></summary>
+          <div class="inner"><div data-stub="Yahoo"></div><div data-steps="yahoo"></div></div>
+        </details>
+        <details class="row">
+          <summary><span class="mark" data-mark="other"></span><span><strong>Something else</strong><span class="small muted">Forward your tickets to us</span></span><span class="go">›</span></summary>
+          <div class="inner"><div data-stub="other"></div></div>
+        </details>
+
+        <p class="small" style="display:flex;gap:1rem;margin-top:1.4rem"><span class="textlink">Scan log</span><span class="textlink">Privacy policy</span><span class="textlink" style="margin-left:auto">Sign out</span></p>
+      </div>
+    </section>
+
+    <!-- C. Two ways in -->
+    <section class="screen" id="c" data-title="C. Two ways in">
+      <div class="top"><button class="textlink">‹ Gigs</button><span class="avatar">AB</span></div>
+      <div class="body">
+        <p class="design">C: the two methods side by side: connect, or forward. Clearest about the choice, a bit longer on a phone.</p>
+        <h1>Mailboxes</h1>
+        <p class="muted">Tell us where your ticket emails land and we'll turn them into gigs.</p>
+
+        <h2>Connect an inbox</h2>
+        <p class="small muted">We find your tickets every morning. Read-only.</p>
+        <button class="btn btn-pink" style="margin-top:.7rem"><span class="mark" data-mark="gmail" style="width:1.8rem;height:1.8rem;border-radius:7px"></span>Connect Gmail</button>
+        <button class="btn btn-ghost" style="margin-top:.5rem" disabled aria-disabled="true"><svg class="ms" viewBox="0 0 21 21" aria-hidden="true"><rect width="10" height="10" fill="#f25022"/><rect x="11" width="10" height="10" fill="#7fba00"/><rect y="11" width="10" height="10" fill="#00a4ef"/><rect x="11" y="11" width="10" height="10" fill="#ffb900"/></svg>Connect Outlook</button>
+        <p class="note">The Outlook button only appears once Microsoft has verified the app. It's shown here greyed out so you can see where it goes.</p>
+
+        <h2>Or forward from any inbox</h2>
+        <div data-stub="iCloud"></div>
+        <div class="chips" role="group" aria-label="Your mail app">
+          <button class="chip" aria-pressed="true" data-chip="icloud">iCloud</button>
+          <button class="chip" aria-pressed="false" data-chip="outlook">Outlook or Hotmail</button>
+          <button class="chip" aria-pressed="false" data-chip="yahoo">Yahoo</button>
+          <button class="chip" aria-pressed="false" data-chip="gmail">Gmail rule</button>
+        </div>
+        <div id="chipsteps"></div>
+      </div>
+    </section>
+
+    <!-- Address formats side by side -->
+    <section class="screen" id="addr" data-title="Address formats" data-group="Forwarding address">
+      <div class="top"><span></span><span class="avatar">AB</span></div>
+      <div class="body">
+        <h1>Address formats</h1>
+        <p class="muted small">The same address, four ways. Sarah and Fox both say: move to our own domain.</p>
+        <div class="cmp"><span class="kicker">Today</span><code>a1b2c3d4e5f60718293a4b5c6d7e8f90+k3x9ab2q@inbound.postmarkapp.com</code><p class="verdict muted">70 characters, and the hex reads like an error message.</p></div>
+        <div class="cmp"><span class="kicker">Today, shortened in the middle</span><code>a1b2c3d4…+k3x9ab2q@inbound.postmarkapp.com</code><p class="verdict muted">Fox: show this, copy the full one, with "Show full address". Free, works now.</p></div>
+        <div class="cmp"><span class="kicker">Branded</span><code>tickets+k3x9ab2q@in.ticket-bastard.com</code><p class="verdict muted">Sarah's pick. One MX record on <b>in.</b> and the inbound domain in Postmark. No code changes. Old addresses keep working.</p></div>
+        <div class="cmp"><span class="kicker">Branded, no "tickets+"</span><code>k3x9ab2q@in.ticket-bastard.com</code><p class="verdict muted">Fox's pick: fits one phone line. Needs a small code change to read the alias from the whole name. Sarah would park it.</p></div>
+        <p class="note">Neither wants a name in the address (andy-k3x9@…): it would show who owns it in every screenshot and make addresses easier to guess.</p>
+        <h2>Also on the card</h2>
+        <p class="tick">One-tap Copy on the stub, announced to screen readers as "Address copied".</p>
+        <p class="tick">"Save as a contact" downloads a contact card, so typing "Tic…" in the To box fills the address in.</p>
+        <p class="tick">It says which address we accept forwards from, so the Outlook alias catch isn't a surprise.</p>
+      </div>
+    </section>
+
+  </main>
+</div>
+<p class="sr" aria-live="polite" id="live"></p>
+
+<script>
+  const ADDRESS = {
+    today: { full: "a1b2c3d4e5f60718293a4b5c6d7e8f90+k3x9ab2q@inbound.postmarkapp.com", short: "a1b2c3d4…+k3x9ab2q@inbound.postmarkapp.com" },
+    branded: { full: "tickets+k3x9ab2q@in.ticket-bastard.com", short: "tickets+k3x9ab2q@in.ticket-bastard.com" },
+  };
+  const SIGNIN = "andy@icloud.com";
+
+  // Marks. Brand versions only where the owner's guidelines allow third-party use (Gmail, Microsoft); iCloud and Yahoo stay house marks.
+  const MARKS = {
+    gmail: { house: "G", brand: '<svg viewBox="0 0 48 36" aria-hidden="true"><path fill="#4285f4" d="M3 36h8V16L0 8v25a3 3 0 0 0 3 3z"/><path fill="#34a853" d="M37 36h8a3 3 0 0 0 3-3V8l-11 8z"/><path fill="#fbbc04" d="M37 2v14l11-8V4c0-3.7-4.2-5.8-7.2-3.6z"/><path fill="#ea4335" d="M11 16V2l13 9.8L37 2v14l-13 9.8z"/><path fill="#c5221f" d="M0 4v4l11 8V2L7.2.4C4.2-1.8 0 .3 0 4z"/></svg>' },
+    microsoft: { house: "O", brand: '<svg viewBox="0 0 21 21" aria-hidden="true"><rect width="10" height="10" fill="#f25022"/><rect x="11" width="10" height="10" fill="#7fba00"/><rect y="11" width="10" height="10" fill="#00a4ef"/><rect x="11" y="11" width="10" height="10" fill="#ffb900"/></svg>' },
+    icloud: { house: "i" },
+    yahoo: { house: "Y" },
+    other: { house: "@" },
+  };
+  for (const m of document.querySelectorAll("[data-mark]")) {
+    const k = MARKS[m.dataset.mark];
+    m.innerHTML = `<span class="house" aria-hidden="true">${k.house}</span>${k.brand ? `<span class="brand">${k.brand}</span>` : ""}`;
+  }
+
+  // Per-provider steps (Fox's copy, checked against how each service works today).
+  const STEPS = {
+    icloud: `<ol class="steps"><li>Forward one now: open a ticket email, tap the reply arrow, then <span class="path">Forward</span>, and paste your address.</li><li>Or make it automatic: on icloud.com open <span class="path">Mail › Settings › Rules</span>.</li><li>Add a rule: if a message is from <b>dice.fm</b>, forward it to your address. One rule per ticket site.</li></ol>`,
+    outlook: `<ol class="steps"><li>First, check who your emails come from: <span class="path">Settings › Mail › Sync email</span>, and set the default From address to <b>${SIGNIN}</b>.</li><li>Forward one now: open a ticket email, choose <span class="path">Forward</span>, paste your address.</li><li>Or make it automatic: <span class="path">Settings › Mail › Rules › Add new rule</span>, if it's from a ticket site, forward it to your address.</li></ol>`,
+    yahoo: `<ol class="steps"><li>Open a ticket email and tap <span class="path">Forward</span>.</li><li>Paste your address and send.</li></ol><p class="small muted" style="margin-top:.6rem">Yahoo only forwards automatically on its paid plans, so free accounts forward one email at a time.</p>`,
+    gmail: `<ol class="steps"><li><span class="path">Settings › Forwarding and POP/IMAP › Add a forwarding address</span>.</li><li>Gmail sends us a confirmation code, and we show it here.</li><li>Create a filter for emails from ticket sites, set to forward to your address.</li></ol><p class="note">Not ready yet: the app drops Google's confirmation email today, so this rule can't be confirmed. Connecting Gmail is the better route anyway.</p>`,
+  };
+  for (const s of document.querySelectorAll("[data-steps]")) s.innerHTML = STEPS[s.dataset.steps];
+
+  function stub(provider) {
+    const from = provider === "Outlook" ? `Send from ${SIGNIN}, the address you sign in with.` : `We accept forwards from ${SIGNIN}.`;
+    return `<div class="stub"><div><p class="kicker">Your forwarding address</p><p class="addr" data-addrtext></p><button class="showfull" data-showfull>Show full address</button><p class="from">${from}</p></div>
+      <div class="tear"><button data-copy>Copy<br>address</button></div></div>
+      <div class="btn-row"><button class="btn btn-ghost btn-mid">Save as a contact</button></div>`;
+  }
+  for (const s of document.querySelectorAll("[data-stub]")) s.innerHTML = stub(s.dataset.stub);
+
+  function renderAddresses() {
+    const mode = document.body.classList.contains("addr-branded") ? "branded" : "today";
+    for (const el of document.querySelectorAll("[data-addrtext]")) {
+      const full = el.dataset.full === "1";
+      // Line breaks only after "+" and before "@", never mid-word.
+      el.innerHTML = (full ? ADDRESS[mode].full : ADDRESS[mode].short).replace("+", "+<wbr>").replace("@", "<wbr>@");
+      el.setAttribute("aria-label", ADDRESS[mode].full);
+    }
+    for (const b of document.querySelectorAll("[data-showfull]")) {
+      b.hidden = mode === "branded";
+      b.textContent = b.previousElementSibling.dataset.full === "1" ? "Show less" : "Show full address";
+    }
+  }
+
+  // Index of screens, as in the first-run mockup.
+  const screens = [...document.querySelectorAll(".screen")];
+  const index = document.getElementById("index");
+  for (const s of screens) {
+    if (s.dataset.group) index.insertAdjacentHTML("beforeend", `<p class="group">${s.dataset.group}</p>`);
+    index.insertAdjacentHTML("beforeend", `<button data-go="${s.id}">${s.dataset.title}</button>`);
+  }
+  function show(id) {
+    for (const s of screens) s.classList.toggle("on", s.id === id);
+    for (const b of index.querySelectorAll("button")) b.toggleAttribute("aria-current", b.dataset.go === id);
+    history.replaceState(null, "", "#" + id);
+  }
+
+  document.getElementById("chipsteps").innerHTML = STEPS.icloud;
+  const live = document.getElementById("live");
+
+  document.addEventListener("click", (e) => {
+    const t = e.target.closest("button");
+    if (!t) return;
+    if (t.dataset.go) return show(t.dataset.go);
+    if (t.dataset.logos) {
+      document.body.classList.toggle("logos-brand", t.dataset.logos === "brand");
+      for (const b of document.querySelectorAll("[data-logos]")) b.setAttribute("aria-pressed", String(b === t));
+    }
+    if (t.dataset.addr) {
+      document.body.classList.toggle("addr-branded", t.dataset.addr === "branded");
+      for (const b of document.querySelectorAll("[data-addr]")) b.setAttribute("aria-pressed", String(b === t));
+      renderAddresses();
+    }
+    if (t.dataset.pick) {
+      for (const b of t.parentElement.children) b.setAttribute("aria-pressed", String(b === t));
+      for (const p of document.querySelectorAll("#a [data-pane]")) p.classList.toggle("on", p.dataset.pane === t.dataset.pick);
+    }
+    if (t.dataset.chip) {
+      for (const b of t.parentElement.children) b.setAttribute("aria-pressed", String(b === t));
+      document.getElementById("chipsteps").innerHTML = STEPS[t.dataset.chip];
+    }
+    if (t.hasAttribute("data-showfull")) {
+      const el = t.previousElementSibling;
+      el.dataset.full = el.dataset.full === "1" ? "0" : "1";
+      renderAddresses();
+    }
+    if (t.hasAttribute("data-copy")) {
+      t.innerHTML = "Copied";
+      live.textContent = "Address copied";
+      setTimeout(() => (t.innerHTML = "Copy<br>address"), 3000);
+    }
+  });
+
+  renderAddresses();
+  show(location.hash.slice(1) && document.getElementById(location.hash.slice(1)) ? location.hash.slice(1) : "a");
+</script>
+</body>
+</html>

@@ -66,6 +66,7 @@ Model new features on these objects rather than inventing parallel ones. The sam
 
 ## Conventions
 
+- Before any change to what a user sees or does, read `goal.md`: the design goal, the rules a screen has to pass, and how to work on one. Don't reach for another panel, ghost button or paragraph of explanation.
 - UK English in all user-facing copy.
 - Keep secrets in `.env.local` and Vercel environment variables. Never commit them, and never log tokens or email contents.
 - Put database changes in Drizzle migrations: edit `src/db/schema.ts`, run `npm run db:generate`, commit the SQL in `drizzle/`. Never edit production by hand: production is migrated only with `npm run db:migrate`, which records what it has applied in `drizzle.__drizzle_migrations`. That table was created by hand on 2026-11-23 to record `0000`–`0003`, which had been pasted into the SQL Editor before. Run the migration from the PR's branch before merging it, because merging to `main` deploys. Every new table needs row-level security enabled (see `drizzle/0001_enable_rls.sql`). The app connects as the database owner, so RLS mainly locks out Supabase's public API; add policies if anything ever reads through that API.
