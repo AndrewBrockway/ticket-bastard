@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Mockup: the public gig page</title>
+<style>
+  /*
+   * Mockup only. The public gig page (/gigs/[id]), redesigned to goal.md. Every What's on listing lands here.
+   * The screen's question: who's going, and how do I get in?
+   * A gig you don't hold is a poster: flyer colour on the edge, not a stub. A gig you hold shows the stub.
+   * No panels. At most one pink button, and only when there's one thing to do ("I was there").
+   */
+  :root {
+    --concrete: #111216; --paper: #1b1d23; --ink: #f4f1e8; --muted: #9a9ca6; --line: #2b2e36;
+    --pink: #ff4f9a; --ok: #5ee0a8; --warn: #ffb454;
+    --small: .8125rem; --body: 1rem; --lead: 1.25rem;
+    --ease: cubic-bezier(.2, .8, .2, 1);
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: #08090b; color: var(--ink); font: var(--body)/1.4 Figtree, ui-sans-serif, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  button, a { font: inherit; color: inherit; }
+  button { border: 0; background: none; cursor: pointer; text-align: left; }
+  a { text-decoration: none; }
+  :focus-visible { outline: 2px solid #8ea2ff; outline-offset: 2px; }
+  .display { font-family: Anton, Impact, "Arial Narrow", sans-serif; font-weight: 400; text-transform: uppercase; letter-spacing: .01em; line-height: 1; }
+  .muted { color: var(--muted); }
+
+  /* ---- Mockup frame (shared with the other mockups) ---- */
+  .stage { display: flex; gap: 2.5rem; justify-content: center; align-items: flex-start; padding: 2rem 1rem; }
+  .index { width: 16rem; position: sticky; top: 2rem; }
+  .index .name { font-size: 1.5rem; margin-bottom: .4rem; }
+  .index p { color: var(--muted); font-size: var(--small); margin-bottom: .9rem; }
+  .index .group { margin: 1rem 0 .3rem; font-size: .6875rem; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
+  .index nav button { display: block; width: 100%; padding: .4rem .7rem; border-radius: 8px; color: var(--muted); font-size: .875rem; }
+  .index nav button[aria-current] { background: var(--paper); color: var(--ink); font-weight: 700; }
+  .tally { margin-top: 1rem; border-top: 1px solid var(--line); padding-top: .8rem; font-size: var(--small); display: grid; grid-template-columns: 1fr auto auto; gap: .25rem .9rem; }
+  .tally b { font-weight: 700; text-align: right; }
+  .tally .h { color: var(--muted); font-size: .6875rem; text-transform: uppercase; letter-spacing: .08em; }
+  .phone { width: 390px; height: 800px; flex: none; background: var(--concrete); border-radius: 36px; box-shadow: 0 0 0 10px #23252b, 0 30px 80px #000; overflow: hidden; position: relative; }
+  @media (max-width: 720px) {
+    body { background: var(--concrete); }
+    .stage { padding: 0; flex-direction: column-reverse; }
+    .index { width: 100%; position: static; padding: 1rem; }
+    .phone { width: 100%; height: 100dvh; border-radius: 0; box-shadow: none; }
+  }
+
+  /* ---- The page ---- */
+  .page { height: 100%; overflow-y: auto; padding: 0 20px calc(120px + env(safe-area-inset-bottom)); }
+  .top { display: flex; justify-content: space-between; align-items: center; height: 56px; }
+  .back { color: var(--muted); min-height: 44px; display: inline-flex; align-items: center; gap: .3rem; }
+  .avatar { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-size: var(--small); font-weight: 800; background: var(--paper); }
+  .signin { min-height: 44px; display: flex; align-items: center; font-weight: 700; font-size: var(--small); }
+
+  /* The poster: a gig you haven't got a ticket for. */
+  .poster { border-left: 10px solid; padding: 4px 0 4px 16px; margin-top: 10px; }
+  .poster .when { font-size: var(--small); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+  .poster h1 { font-size: 2.75rem; margin: 8px 0 10px; overflow-wrap: anywhere; }
+  .poster.off h1 { text-decoration: line-through; text-decoration-thickness: 3px; color: var(--muted); }
+  .poster.off { border-color: var(--line) !important; }
+  .poster .where a { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--muted); }
+  .poster .lineup { margin-top: 4px; color: var(--muted); }
+  .poster .lineup a { color: var(--ink); }
+
+  /* The stub: a gig you hold. Same object as the booking page, smaller. */
+  .stub { margin-top: 10px; background: var(--flyer); color: #111216; border-radius: 16px; display: grid; grid-template-columns: 1fr 84px; position: relative; min-height: 150px; }
+  .stub::before, .stub::after { content: ""; position: absolute; right: 73px; width: 22px; height: 22px; border-radius: 50%; background: var(--concrete); }
+  .stub::before { top: -11px; } .stub::after { bottom: -11px; }
+  .stub .face { padding: 16px 8px 16px 20px; display: flex; flex-direction: column; min-width: 0; }
+  .stub .when { font-size: var(--small); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+  .stub h1 { font-size: 2.25rem; margin: 8px 0; overflow-wrap: anywhere; }
+  .stub .where { margin-top: auto; font-weight: 600; }
+  .stub .tear { border-left: 2px dashed rgb(17 18 22 / .4); display: grid; align-content: center; justify-items: center; }
+  .stub .tear span { font-size: var(--small); font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+  .stub .tear b { font-size: 3.25rem; }
+  .stub + .lineup { margin-top: 12px; color: var(--muted); }
+  .stub + .lineup a { color: var(--ink); }
+
+  /* The answer, in a sentence. */
+  .answer { font-size: var(--lead); font-weight: 600; line-height: 1.25; margin: 24px 0 0; text-wrap: balance; }
+  .answer .ok { color: var(--ok); }
+  .answer .warn { color: var(--warn); }
+  .sub { margin-top: 6px; color: var(--muted); font-size: var(--small); }
+  .sub a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+
+  .sec { margin-top: 30px; font-size: var(--small); font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  .rows { list-style: none; padding: 0; }
+  .rows li { border-bottom: 1px solid var(--line); }
+  .rows a, .rows button { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 56px; font-weight: 600; }
+  .rows .v { color: var(--muted); font-weight: 400; font-size: var(--small); }
+  .rows .go { color: var(--muted); }
+  .rows .tick { color: var(--ok); }
+
+  .facts { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin-top: 14px; font-size: var(--small); }
+  .facts dt { color: var(--muted); }
+  .facts dd { margin: 0; }
+  .source { margin-top: 26px; font-size: var(--small); color: var(--muted); }
+  .source a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+
+  /* The one action, under the thumb. */
+  .dock { position: absolute; left: 0; right: 0; bottom: 0; padding: 28px 20px calc(22px + env(safe-area-inset-bottom)); background: linear-gradient(to top, var(--concrete) 62%, transparent); pointer-events: none; }
+  .primary { pointer-events: auto; width: 100%; min-height: 54px; border-radius: 999px; background: var(--pink); color: #111216; font-weight: 700; text-align: center; }
+  .toast { position: absolute; left: 20px; right: 20px; bottom: calc(96px + env(safe-area-inset-bottom)); background: var(--ink); color: #111216; border-radius: 14px; padding: 4px 6px 4px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-weight: 600; opacity: 0; transform: translateY(8px); pointer-events: none; transition: opacity .2s var(--ease), transform .25s var(--ease); }
+  .toast.on { opacity: 1; transform: none; pointer-events: auto; }
+  .toast button { min-height: 44px; padding: 0 12px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="stage">
+  <aside class="index">
+    <p class="display name">The public gig page</p>
+    <p>Where every What's on listing lands. It answers one question: <i>who's going, and how do I get in?</i> Gigs are made up; venues are real. Tap "I'm going" or "I was there".</p>
+    <nav id="scenes" aria-label="Screens"></nav>
+    <div class="tally" aria-label="What is on this screen">
+      <span class="h">On screen</span><span class="h">Today</span><span class="h">This</span>
+      <span>Boxes</span><b>2</b><b>0</b>
+      <span>Pink buttons</span><b>1</b><b id="t-pink">0</b>
+      <span>Lines of explanation</span><b>2</b><b>0</b>
+    </div>
+  </aside>
+
+  <div class="phone">
+    <main class="page" id="page"></main>
+    <div class="toast" id="toast" role="status"><span id="toast-text"></span><button id="toast-undo">Undo</button></div>
+    <div class="dock" id="dock" hidden><button class="primary" id="primary"></button></div>
+  </div>
+</div>
+
+<script>
+  const FLYER = ["#ff4f9a", "#f6e04a", "#8ea2ff", "#ff8a4c", "#5ee0a8", "#c9a2ff"];
+  const flyer = (t) => { let h = 0; for (const c of t.toLowerCase()) h = (h * 31 + c.codePointAt(0)) >>> 0; return FLYER[h % FLYER.length]; };
+  const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  const list = (a) => (a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a.at(-1) : a[0]);
+
+  const BASE = {
+    title: "Concrete Swans", when: "Friday 18 December", day: "Fri", date: "18", doors: "7pm", on: "8pm",
+    venue: "Tramshed", city: "Cardiff", support: ["Bramble", "Second Lock"],
+    sellers: ["Skiddle", "Tixr"], source: "Tramshed's listings", checked: "today",
+    friends: [], you: false, signedIn: true, status: null, past: false, count: 0, mine: false,
+  };
+
+  const SCENES = [
+    ["Before the gig", [
+      ["out", "Signed out", { signedIn: false, count: 12 }],
+      ["friends", "Friends going, no ticket for you", { friends: ["Sam", "Jo"], count: 12 }],
+      ["nobody", "Nobody you know is going", { count: 0 }],
+      ["held", "You've got a ticket", { you: true, friends: ["Sam"], count: 12 }],
+    ]],
+    ["Something changed", [
+      ["sold", "Sold out", { status: "sold", friends: ["Priya"], count: 30 }],
+      ["cancelled", "Cancelled, and you had tickets", { status: "cancelled", you: true }],
+      ["moved", "Moved to a new date", { status: "moved", from: "Wednesday 16 December", friends: ["Sam"] }],
+      ["unconfirmed", "No longer on the venue's listings", { status: "unconfirmed", checked: "3 days ago" }],
+    ]],
+    ["Afterwards", [
+      ["past", "Were you there?", { past: true, when: "Saturday 5 December", day: "Sat", date: "5", count: 23, friends: ["Sam", "Jo"] }],
+    ]],
+  ];
+
+  let scene = "friends", g = null;
+
+  function setScene(id) {
+    scene = id;
+    const s = SCENES.flatMap(([, i]) => i).find(([k]) => k === id);
+    g = { ...BASE, ...s[2] };
+    render();
+    document.getElementById("page").scrollTop = 0;
+  }
+
+  function head() {
+    const off = g.status === "cancelled";
+    const lineup = g.support.length ? `<p class="lineup">with ${g.support.map((a) => `<a href="#">${esc(a)}</a>`).join(" and ")}</p>` : "";
+    if (g.you && !off) {
+      return `<div class="stub" style="--flyer:${flyer(g.title)}">
+        <div class="face"><p class="when">${g.when}</p><h1 class="display">${esc(g.title)}</h1><p class="where">${esc(g.venue)}, ${g.city}</p></div>
+        <div class="tear"><span>${g.day}</span><b class="display">${g.date}</b><span>Dec</span></div>
+      </div>${lineup}`;
+    }
+    return `<div class="poster ${off ? "off" : ""}" style="border-color:${flyer(g.title)}">
+      <p class="when">${g.when}</p>
+      <h1 class="display">${esc(g.title)}</h1>
+      <p class="where"><a href="#">${esc(g.venue)}, ${g.city}</a></p>
+      ${lineup}
+    </div>`;
+  }
+
+  /* One sentence that answers the page's question for this person, now. */
+  function answer() {
+    const f = g.signedIn ? g.friends : [];
+    const friends = f.length ? `${list(f)} ${f.length > 1 ? "are" : "is"} going` : "";
+    if (g.status === "cancelled") {
+      return `<p class="answer">Cancelled.${g.you ? ` <span class="warn">You had tickets.</span>` : ""}</p>
+        ${g.you ? `<p class="sub"><a href="#">Check your refund</a></p>` : ""}`;
+    }
+    if (g.past) {
+      const me = g.mine ? `<span class="ok">You were there</span>` : "";
+      const fr = g.signedIn && g.friends.length ? `${list(g.friends)} ${g.friends.length > 1 ? "were" : "was"} there` : "";
+      const s = [me, fr].filter(Boolean).join(", and ");
+      return `<p class="answer">${s ? s + "." : "Were you there?"}</p>${countLine()}`;
+    }
+    if (g.you) return `<p class="answer"><span class="ok">You're going</span>${f.length ? `, with ${list(f)}` : ""}.</p>`;
+    let s;
+    if (g.status === "sold") s = friends ? `Sold out. ${friends}.` : "Sold out.";
+    else if (g.status === "unconfirmed") s = "Not confirmed.";
+    else if (g.status === "moved") s = `Moved from ${g.from}.${friends ? ` ${friends}.` : ""}`;
+    else if (!g.signedIn) s = "Tickets on sale.";
+    else s = friends ? `${friends}. You haven't got a ticket.` : "Nobody you know has a ticket yet.";
+    const sub = g.status === "unconfirmed"
+      ? `<p class="sub">It's no longer on ${esc(g.source)}. Check with the venue before you go.</p>`
+      : !g.signedIn ? `<p class="sub"><a href="#">Sign in</a> to see which friends are going.</p>` : "";
+    return `<p class="answer">${s}</p>${sub}${countLine()}`;
+  }
+
+  function countLine() {
+    const n = g.count + (g.mine ? 1 : 0);
+    if (!n) return "";
+    return `<p class="sub">${n} ${n === 1 ? "person" : "people"} ${g.past ? (n === 1 ? "says they were" : "say they were") : (n === 1 ? "says they're" : "say they're")} ${g.past ? "there" : "going"}.</p>`;
+  }
+
+  function body() {
+    if (g.status === "cancelled") return "";
+    if (g.you) {
+      return `<ul class="rows" style="margin-top:20px;border-top:1px solid var(--line)">
+        <li><a href="#">Your tickets <span class="go">›</span></a></li></ul>`;
+    }
+    if (g.past) return "";
+    const sold = g.status === "sold";
+    const sellers = `<h2 class="sec">${sold ? "Returns may come up on" : "Get tickets"}</h2>
+      <ul class="rows">${g.sellers.map((s) => `<li><a href="#">${esc(s)} <span class="go" aria-label="opens ${esc(s)}">↗</span></a></li>`).join("")}</ul>`;
+    const going = g.signedIn ? `<ul class="rows"><li><button data-going>${g.mine ? "You're going" : "I'm going"} <span class="${g.mine ? "tick" : "v"}">${g.mine ? "✓" : "Just the number is shown"}</span></button></li></ul>` : "";
+    return sellers + going;
+  }
+
+  function facts() {
+    if (g.status === "cancelled" || g.past) return "";
+    return `<dl class="facts">
+      <dt>Doors</dt><dd>${g.doors}</dd>
+      <dt>On stage</dt><dd>${g.on}</dd>
+    </dl>
+    <p class="source">From ${esc(g.source)}, checked ${g.checked}. <a href="#">Something wrong?</a></p>`;
+  }
+
+  function render() {
+    document.getElementById("scenes").innerHTML = SCENES.map(([grp, items]) =>
+      `<p class="group">${grp}</p>` + items.map(([id, label]) => `<button data-scene="${id}" ${scene === id ? 'aria-current="true"' : ""}>${label}</button>`).join("")).join("");
+    document.getElementById("page").innerHTML = `
+      <div class="top"><a href="#" class="back">‹ What's on</a>${g.signedIn ? '<span class="avatar">AB</span>' : '<a class="signin" href="#">Sign in</a>'}</div>
+      ${head()}${answer()}${body()}${facts()}`;
+    const dock = document.getElementById("dock");
+    const pink = g.past && g.signedIn && !g.mine;
+    dock.hidden = !pink;
+    document.getElementById("primary").textContent = "I was there";
+    document.getElementById("t-pink").textContent = pink ? "1" : "0";
+  }
+
+  let undo = null;
+  function toast(text, fn) {
+    document.getElementById("toast-text").textContent = text;
+    undo = fn;
+    const t = document.getElementById("toast");
+    t.classList.add("on");
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(() => t.classList.remove("on"), 4000);
+  }
+
+  document.addEventListener("click", (e) => {
+    const t = e.target.closest("[data-scene],[data-going],#primary,#toast-undo,a");
+    if (!t) return;
+    e.preventDefault();
+    if (t.dataset.scene) return setScene(t.dataset.scene);
+    if ("going" in t.dataset || t.id === "primary") {
+      g.mine = !g.mine; render();
+      if (g.mine) toast("Added. Only the number is shown",() => { g.mine = false; render(); });
+      return;
+    }
+    if (t.id === "toast-undo" && undo) { undo(); undo = null; document.getElementById("toast").classList.remove("on"); }
+  });
+
+  setScene("friends");
+</script>
+</body>
+</html>

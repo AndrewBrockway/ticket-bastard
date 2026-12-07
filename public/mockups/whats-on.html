@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Mockup: What's on</title>
+<style>
+  /*
+   * Mockup only. What's on, designed to goal.md and docs/whats-on-plan.md.
+   * The screen's question: what's on near me, and is anyone I know going?
+   * Three text sizes plus the display face. No boxes, no pink button: the next step is tapping a gig.
+   * Listings are plain rows with their flyer colour. Only a gig you hold a ticket for is a stub.
+   */
+  :root {
+    --concrete: #111216; --paper: #1b1d23; --ink: #f4f1e8; --muted: #9a9ca6; --line: #2b2e36;
+    --pink: #ff4f9a; --ok: #5ee0a8; --warn: #ffb454;
+    --small: .8125rem; --body: 1rem; --lead: 1.25rem;
+    --ease: cubic-bezier(.2, .8, .2, 1);
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: #08090b; color: var(--ink); font: var(--body)/1.4 Figtree, ui-sans-serif, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  button, a { font: inherit; color: inherit; }
+  button { border: 0; background: none; cursor: pointer; text-align: left; }
+  a { text-decoration: none; }
+  :focus-visible { outline: 2px solid #8ea2ff; outline-offset: 2px; }
+  .display { font-family: Anton, Impact, "Arial Narrow", sans-serif; font-weight: 400; text-transform: uppercase; letter-spacing: .01em; line-height: 1; }
+  .small { font-size: var(--small); }
+  .muted { color: var(--muted); }
+
+  /* ---- Mockup frame ---- */
+  .stage { display: flex; gap: 2.5rem; justify-content: center; align-items: flex-start; padding: 2rem 1rem; }
+  .index { width: 16rem; position: sticky; top: 2rem; }
+  .index .name { font-size: 1.5rem; margin-bottom: .4rem; }
+  .index p { color: var(--muted); font-size: var(--small); margin-bottom: .9rem; }
+  .index .group { margin: 1rem 0 .3rem; font-size: .6875rem; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
+  .index nav button { display: block; width: 100%; padding: .4rem .7rem; border-radius: 8px; color: var(--muted); font-size: .875rem; }
+  .index nav button[aria-current] { background: var(--paper); color: var(--ink); font-weight: 700; }
+  .tally { margin-top: 1rem; border-top: 1px solid var(--line); padding-top: .8rem; font-size: var(--small); display: grid; grid-template-columns: 1fr auto; gap: .25rem .9rem; }
+  .tally b { font-weight: 700; text-align: right; }
+  .tally .h { color: var(--muted); font-size: .6875rem; text-transform: uppercase; letter-spacing: .08em; grid-column: 1 / -1; }
+  .phone { width: 390px; height: 800px; flex: none; background: var(--concrete); border-radius: 36px; box-shadow: 0 0 0 10px #23252b, 0 30px 80px #000; overflow: hidden; position: relative; }
+  @media (max-width: 720px) {
+    body { background: var(--concrete); }
+    .stage { padding: 0; flex-direction: column-reverse; }
+    .index { width: 100%; position: static; padding: 1rem; }
+    .phone { width: 100%; height: 100dvh; border-radius: 0; box-shadow: none; }
+  }
+
+  /* ---- The page ---- */
+  .page { height: 100%; overflow-y: auto; padding: 0 20px calc(40px + env(safe-area-inset-bottom)); scroll-behavior: smooth; }
+  .top { display: flex; justify-content: space-between; align-items: center; height: 56px; }
+  .mark { font-size: var(--lead); }
+  .avatar { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-size: var(--small); font-weight: 800; background: var(--paper); flex: none; }
+  .signin { min-height: 44px; display: flex; align-items: center; font-weight: 700; font-size: var(--small); }
+
+  /* Main nav: four items, decided 2026-12-07. Placement is not part of this mockup. */
+  .mainnav { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--line); margin: 0 -20px; padding: 0 8px; }
+  .mainnav a { min-height: 44px; display: grid; place-items: center; font-size: var(--small); font-weight: 700; color: var(--muted); border-bottom: 2px solid transparent; }
+  .mainnav a[aria-current] { color: var(--ink); border-color: var(--ink); }
+
+  h1.display { font-size: 2.75rem; margin: 22px 0 14px; }
+
+  /* Area switch: three real links. The current one is filled ink-on-paper, not pink. */
+  .area { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--paper); border-radius: 12px; padding: 4px; }
+  .area a { min-height: 44px; display: grid; place-items: center; border-radius: 9px; font-weight: 600; color: var(--muted); transition: background .2s var(--ease), color .2s var(--ease); }
+  .area a[aria-current] { background: var(--ink); color: #111216; }
+  .cover { margin-top: 10px; font-size: var(--small); color: var(--muted); }
+  .cover a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+  .cover .warn { color: var(--warn); }
+
+  /* Day headings stick while their gigs scroll under them. */
+  .day { position: sticky; top: 0; z-index: 1; background: var(--concrete); padding: 22px 0 8px; font-size: var(--lead); border-bottom: 1px solid var(--line); }
+  .gigs { list-style: none; padding: 0; }
+  .gigs li + li { border-top: 1px solid var(--line); }
+
+  /* One gig: time, headliner, venue line, support, and who you know. Flyer colour on the right edge. */
+  .gig { display: grid; grid-template-columns: 3.25rem 1fr 10px; gap: 12px; align-items: start; min-height: 64px; padding: 12px 0; width: 100%; }
+  .gig:hover { background: linear-gradient(to right, transparent, var(--paper) 30%, var(--paper) 70%, transparent); }
+  .gig .t { font-size: var(--small); font-weight: 700; padding-top: 3px; }
+  .gig .what { min-width: 0; }
+  .gig .head { display: block; font-size: var(--lead); font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+  .gig .line { display: block; font-size: var(--small); color: var(--muted); margin-top: 2px; }
+  .gig .who { display: block; font-size: var(--small); font-weight: 700; margin-top: 4px; }
+  .gig .who.ok { color: var(--ok); }
+  .gig .who.warn { color: var(--warn); }
+  .gig .bar { width: 10px; height: 40px; border-radius: 3px; margin-top: 3px; }
+  .gig.off .head { text-decoration: line-through; text-decoration-thickness: 2px; color: var(--muted); }
+  .gig.off .bar { opacity: .35; }
+
+  .more { display: block; width: 100%; min-height: 52px; margin-top: 24px; border-radius: 12px; text-align: center; font-weight: 700; box-shadow: inset 0 0 0 1.5px var(--line); }
+  .end { margin-top: 26px; text-align: center; font-size: var(--small); color: var(--muted); }
+
+  .empty { margin-top: 40px; }
+  .empty p { font-size: var(--lead); font-weight: 600; line-height: 1.25; text-wrap: balance; }
+  .empty a { display: inline-flex; min-height: 44px; align-items: center; margin-top: 8px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+
+  /* Loading: placeholder rows at exactly row height, under real headings. */
+  .ghostrow { display: grid; grid-template-columns: 3.25rem 1fr 10px; gap: 12px; padding: 12px 0; min-height: 64px; }
+  .ghostrow i { display: block; height: 12px; border-radius: 6px; background: var(--paper); animation: pulse 1.2s ease-in-out infinite alternate; }
+  .ghostrow .w i:first-child { height: 18px; width: 70%; margin-bottom: 8px; }
+  .ghostrow .w i:last-child { width: 45%; }
+  @keyframes pulse { to { opacity: .45; } }
+
+  /* ---- The gig page for a listing (draft: the public gig page still needs its own design) ---- */
+  .back { color: var(--muted); min-height: 44px; display: inline-flex; align-items: center; gap: .3rem; }
+  .poster { border-left: 10px solid; padding: 2px 0 2px 16px; margin-top: 18px; }
+  .poster .when { font-size: var(--small); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+  .poster h1 { font-size: 2.5rem; margin: 6px 0 8px; overflow-wrap: anywhere; }
+  .poster p { color: var(--muted); }
+  .answer { font-size: var(--lead); font-weight: 600; line-height: 1.25; margin: 24px 0 0; text-wrap: balance; }
+  .sec { margin-top: 30px; font-size: var(--small); font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  .sellers { list-style: none; padding: 0; }
+  .sellers li { border-bottom: 1px solid var(--line); }
+  .sellers a { display: flex; justify-content: space-between; align-items: center; min-height: 56px; font-weight: 600; }
+  .sellers a span { color: var(--muted); }
+  .facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin-top: 12px; font-size: var(--small); }
+  .facts dt { color: var(--muted); }
+  .facts dd { margin: 0; }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+  }
+</style>
+</head>
+<body>
+<div class="stage">
+  <aside class="index">
+    <p class="display name">What's on</p>
+    <p>The page answers one question: <i>what's on near me, and is anyone I know going?</i> Switch area, tap "Show the next four weeks", or tap a gig. Gigs and bands are made up; the venues are real.</p>
+    <nav id="scenes" aria-label="Screens"></nav>
+    <div class="tally" aria-label="What is on this screen">
+      <span class="h">On this screen</span>
+      <span>Boxes</span><b>0</b>
+      <span>Pink buttons</span><b>0</b>
+      <span>Text sizes</span><b>3 + display</b>
+      <span>Lines of explanation</span><b>0</b>
+    </div>
+  </aside>
+
+  <div class="phone">
+    <main class="page" id="page"></main>
+  </div>
+</div>
+
+<script>
+  const TODAY = new Date(Date.UTC(2026, 11, 7)); // Mon 7 Dec 2026
+  const FLYER = ["#ff4f9a", "#f6e04a", "#8ea2ff", "#ff8a4c", "#5ee0a8", "#c9a2ff"];
+  const flyer = (t) => { let h = 0; for (const c of t.toLowerCase()) h = (h * 31 + c.codePointAt(0)) >>> 0; return FLYER[h % FLYER.length]; };
+  const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  const list = (a) => (a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a.at(-1) : a[0]);
+  const dayOf = (n) => new Date(TODAY.getTime() + n * 864e5);
+  const fmt = (d, o) => d.toLocaleDateString("en-GB", { timeZone: "UTC", ...o });
+  const dayLabel = (n) => {
+    if (n === 0) return "Tonight";
+    if (n === 1) return "Tomorrow";
+    const d = dayOf(n);
+    const s = fmt(d, { weekday: "short", day: "numeric", month: "short" }).replace(",", "");
+    return d.getUTCFullYear() !== TODAY.getUTCFullYear() ? `${s} ${d.getUTCFullYear()}` : s;
+  };
+  const time = (t) => {
+    if (!t) return "";
+    let [h, m] = t.split(":").map(Number);
+    const ap = h >= 12 ? "pm" : "am"; h = h % 12 || 12;
+    return m ? `${h}:${String(m).padStart(2, "0")}` : `${h}${ap}`;
+  };
+
+  /*
+   * d: days from today. city: C or B. you: holds a ticket. friends: first names of circle members holding tickets.
+   * status: sold, cancelled, moved (with from). sellers: in alphabetical order on the gig page, all equal.
+   */
+  const GIGS = [
+    { d: 0, t: "19:00", title: "Concrete Swans", support: ["Bramble"], venue: "Tramshed", city: "C", friends: ["Sam", "Jo"], sellers: ["Skiddle", "Tixr"] },
+    { d: 0, t: "20:00", title: "Pylon Kids", venue: "Thekla", city: "B", status: "sold", sellers: ["Thekla box office"] },
+    { d: 0, t: "19:30", title: "Mild Peril", support: ["Second Lock"], venue: "Clwb Ifor Bach", city: "C", status: "cancelled", you: true, sellers: ["Clwb Ifor Bach box office", "DICE"] },
+    { d: 1, t: "19:00", title: "Ffion and the Tide", venue: "The Louisiana", city: "B", you: true, sellers: ["The Louisiana"] },
+    { d: 1, t: "20:00", title: "Rhondda Static", support: ["Laverbread", "Night Ferry", "Sunday Club", "Copper Vale", "Small Hours"], venue: "Fuel", city: "C", sellers: ["WeGotTickets"] },
+    { d: 3, t: "19:30", title: "The Docksiders", venue: "The Fleece", city: "B", friends: ["Priya"], sellers: ["See Tickets"] },
+    { d: 3, t: "", title: "Ghost Signal", venue: "Porter's", city: "C", sellers: ["Porter's"] },
+    { d: 4, t: "19:00", title: "Velvet Kebab", support: ["Bramble"], venue: "Exchange", city: "B", you: true, friends: ["Sam"], sellers: ["Headfirst Bristol"] },
+    { d: 5, t: "18:30", title: "Salt Marsh Choir", venue: "DEPOT", city: "C", status: "moved", from: -2, sellers: ["DEPOT box office", "Ticketmaster"] },
+    { d: 5, t: "20:00", title: "Copper Vale", venue: "The Croft", city: "B", sellers: ["The Croft"] },
+    { d: 8, t: "19:00", title: "Night Ferry", support: ["Small Hours"], venue: "The Globe", city: "C", friends: ["Dan", "Priya", "Jo", "Sam", "Alys"], sellers: ["See Tickets", "Skiddle"] },
+    { d: 10, t: "20:00", title: "Laverbread", venue: "The Thunderbolt", city: "B", sellers: ["The Thunderbolt"] },
+    { d: 12, t: "19:30", title: "Sunday Club", venue: "Trinity Centre", city: "B", status: "sold", friends: ["Jo"], sellers: ["Trinity box office"] },
+    { d: 15, t: "19:00", title: "Second Lock", venue: "Clwb Ifor Bach", city: "C", sellers: ["Clwb Ifor Bach box office"] },
+    { d: 19, t: "20:00", title: "Small Hours", venue: "Thekla", city: "B", sellers: ["Thekla box office"] },
+    { d: 26, t: "19:30", title: "Bramble", venue: "Tramshed", city: "C", you: true, sellers: ["Skiddle", "Tixr"] },
+    // the next four weeks
+    { d: 31, t: "19:00", title: "Gwen Lyre", venue: "The Louisiana", city: "B", sellers: ["The Louisiana"] },
+    { d: 33, t: "20:00", title: "Harbourside Hums", venue: "Fuel", city: "C", friends: ["Dan"], sellers: ["WeGotTickets"] },
+    { d: 40, t: "19:30", title: "Moth Parade", venue: "The Fleece", city: "B", sellers: ["See Tickets"] },
+    { d: 47, t: "19:00", title: "Cormorant", venue: "DEPOT", city: "C", sellers: ["DEPOT box office", "Ticketmaster"] },
+  ];
+  const CITY = { C: "Cardiff", B: "Bristol" };
+  const VENUES = { C: 11, B: 12 };
+
+  const state = { scene: "both", area: "both", signedIn: true, weeks: 4, stale: false, view: "list", gig: null, loading: false };
+
+  const SCENES = [
+    ["Listings", [
+      ["both", "Signed in, both cities"],
+      ["cardiff", "Signed in, Cardiff"],
+      ["out", "Signed out"],
+    ]],
+    ["States", [
+      ["stale", "A venue's listings are out of date"],
+      ["empty", "Nothing listed"],
+      ["loading", "Loading the next four weeks"],
+      ["error", "Couldn't load"],
+    ]],
+    ["Tapping a gig", [
+      ["gig", "A gig you haven't got tickets for"],
+    ]],
+  ];
+
+  function setScene(id) {
+    Object.assign(state, { scene: id, area: "both", signedIn: true, weeks: 4, stale: false, view: "list", gig: null, loading: false, error: false, empty: false });
+    if (id === "cardiff") state.area = "C";
+    if (id === "out") state.signedIn = false;
+    if (id === "stale") state.stale = true;
+    if (id === "empty") { state.area = "C"; state.empty = true; }
+    if (id === "loading") state.loading = true;
+    if (id === "error") state.error = true;
+    if (id === "gig") { state.view = "gig"; state.gig = GIGS[5]; }
+    render();
+    document.getElementById("page").scrollTop = 0;
+  }
+
+  function sceneNav() {
+    document.getElementById("scenes").innerHTML = SCENES.map(([g, items]) =>
+      `<p class="group">${g}</p>` + items.map(([id, label]) =>
+        `<button data-scene="${id}" ${state.scene === id ? 'aria-current="true"' : ""}>${label}</button>`).join("")).join("");
+  }
+
+  const header = () => `
+    <div class="top">
+      <span class="display mark">Ticket Bastard</span>
+      ${state.signedIn ? '<span class="avatar" aria-label="Your account">AB</span>' : '<a class="signin" href="#">Sign in</a>'}
+    </div>
+    ${state.signedIn ? `<nav class="mainnav" aria-label="Main">
+      <a href="#">Gigs</a><a href="#" aria-current="page">What's on</a><a href="#">Money</a><a href="#">People</a>
+    </nav>` : ""}`;
+
+  function whoLine(g) {
+    if (!state.signedIn) return "";
+    if (g.status === "cancelled" && g.you) return `<span class="who warn">You had tickets. Check your refund</span>`;
+    const f = g.friends || [];
+    if (!g.you && !f.length) return "";
+    const names = g.you ? ["You", ...f] : f;
+    const shown = names.length > 3 ? [...names.slice(0, 3), `${names.length - 3} other${names.length - 3 > 1 ? "s" : ""}`] : names;
+    const verb = names.length === 1 && g.you ? "You're going" : `${list(shown)} ${names.length === 1 ? "is" : "are"} going`;
+    return `<span class="who ${g.you ? "ok" : ""}">${esc(verb)}</span>`;
+  }
+
+  function row(g, i) {
+    const off = g.status === "cancelled";
+    const bits = [g.venue + (state.area === "both" ? `, ${CITY[g.city]}` : "")];
+    if (g.status === "sold") bits.push("Sold out");
+    if (off) bits.push("Cancelled");
+    if (g.status === "moved") bits.push(`Moved from ${dayLabel(g.d + g.from)}`);
+    const sup = g.support?.length
+      ? `<span class="line">with ${esc(g.support.length > 2 ? `${g.support.slice(0, 2).join(", ")} and ${g.support.length - 2} more` : list(g.support))}</span>` : "";
+    return `<li><a class="gig ${off ? "off" : ""}" href="#" data-gig="${i}">
+      <span class="t">${time(g.t)}</span>
+      <span class="what">
+        <span class="head">${esc(g.title)}</span>
+        <span class="line">${esc(bits.join(" · "))}</span>
+        ${sup}${whoLine(g)}
+      </span>
+      <span class="bar" aria-hidden="true" style="background:${flyer(g.title)}"></span>
+    </a></li>`;
+  }
+
+  function coverage() {
+    const n = state.area === "both" ? VENUES.C + VENUES.B : VENUES[state.area];
+    const line = state.stale && state.area !== "B"
+      ? `Listings from ${n - 1} of ${n} venues. <span class="warn">Clwb Ifor Bach's are out of date.</span>`
+      : `Listings from ${n} venues. <a href="#">Missing one?</a>`;
+    return `<p class="cover">${line}</p>${state.signedIn ? "" : '<p class="cover"><a href="#">Sign in</a> to see which friends are going.</p>'}`;
+  }
+
+  function areaSwitch() {
+    const opt = (id, label, slug) => `<a href="#" data-area="${id}" ${state.area === id ? 'aria-current="page"' : ""} title="/whats-on${slug}">${label}</a>`;
+    return `<nav class="area" aria-label="Area">${opt("C", "Cardiff", "/cardiff")}${opt("B", "Bristol", "/bristol")}${opt("both", "Both", "")}</nav>`;
+  }
+
+  function listBody() {
+    if (state.error) {
+      return `<div class="empty"><p>Couldn't load the listings. Check your signal and try again.</p><a href="#" data-retry>Try again</a></div>`;
+    }
+    const upto = state.weeks * 7;
+    const gigs = GIGS.map((g, i) => ({ g, i }))
+      .filter(({ g }) => (state.area === "both" || g.city === state.area) && g.d < upto)
+      .filter(() => !state.empty)
+      .sort((a, b) => a.g.d - b.g.d || (a.g.t || "99").localeCompare(b.g.t || "99"));
+    if (!gigs.length) {
+      const other = state.area === "B" ? "Cardiff" : "Bristol";
+      return `<div class="empty"><p>Nothing listed in ${CITY[state.area] || "Cardiff or Bristol"} for the next four weeks.</p>
+        ${state.area !== "both" ? `<a href="#" data-area="${state.area === "B" ? "C" : "B"}">See ${other}</a>` : ""}</div>`;
+    }
+    let html = "", last = null;
+    for (const { g, i } of gigs) {
+      if (g.d !== last) {
+        if (last !== null) html += "</ul>";
+        html += `<h2 class="display day">${dayLabel(g.d)}</h2><ul class="gigs">`;
+        last = g.d;
+      }
+      html += row(g, i);
+    }
+    html += "</ul>";
+    if (state.loading) {
+      const ghost = `<div class="ghostrow"><i></i><span class="w"><i></i><i></i></span><i style="height:40px"></i></div>`;
+      html += `<h2 class="display day">${dayLabel(29)}</h2>${ghost}${ghost}<h2 class="display day">${dayLabel(31)}</h2>${ghost}`;
+    } else if (state.weeks < 8) {
+      html += `<button class="more" data-more>Show the next four weeks</button>`;
+    } else {
+      html += `<p class="end">That's everything listed so far.</p>`;
+    }
+    return html;
+  }
+
+  function gigPage(g) {
+    const d = dayOf(g.d);
+    const friends = state.signedIn && g.friends?.length ? `${list(g.friends)} ${g.friends.length > 1 ? "are" : "is"} going.` : "";
+    return `
+      <a href="#" class="back" data-backlist>‹ What's on</a>
+      <div class="poster" style="border-color:${flyer(g.title)}">
+        <p class="when">${fmt(d, { weekday: "long", day: "numeric", month: "long" })}</p>
+        <h1 class="display">${esc(g.title)}</h1>
+        <p>${esc(g.venue)}, ${CITY[g.city]}</p>
+      </div>
+      ${friends ? `<p class="answer">${esc(friends)}</p>` : ""}
+      <h2 class="sec">Get tickets</h2>
+      <ul class="sellers">${g.sellers.map((s) => `<li><a href="#">${esc(s)} <span aria-label="opens the seller's site">↗</span></a></li>`).join("")}</ul>
+      <dl class="facts">
+        ${g.t ? `<dt>Doors</dt><dd>${time(g.t)}</dd>` : ""}
+        ${g.support?.length ? `<dt>Support</dt><dd>${esc(list(g.support))}</dd>` : ""}
+      </dl>
+      <p class="end">Draft. The public gig page gets its own design before this ships.</p>`;
+  }
+
+  function render() {
+    sceneNav();
+    const page = document.getElementById("page");
+    if (state.view === "gig") { page.innerHTML = header() + gigPage(state.gig); return; }
+    page.innerHTML = `${header()}<h1 class="display">What's on</h1>${areaSwitch()}${coverage()}${listBody()}`;
+  }
+
+  document.addEventListener("click", (e) => {
+    const t = e.target.closest("[data-scene],[data-area],[data-more],[data-gig],[data-backlist],[data-retry],a");
+    if (!t) return;
+    e.preventDefault();
+    if (t.dataset.scene) return setScene(t.dataset.scene);
+    if (t.dataset.area) { state.area = t.dataset.area; state.empty = false; state.weeks = 4; return render(); }
+    if ("more" in t.dataset) {
+      state.loading = true; render();
+      return setTimeout(() => { state.loading = false; state.weeks = 8; render(); }, 700);
+    }
+    if (t.dataset.gig) { state.view = "gig"; state.gig = GIGS[+t.dataset.gig]; render(); document.getElementById("page").scrollTop = 0; return; }
+    if ("backlist" in t.dataset) { state.view = "list"; return render(); }
+    if ("retry" in t.dataset) { state.error = false; return render(); }
+  });
+
+  setScene("both");
+</script>
+</body>
+</html>
