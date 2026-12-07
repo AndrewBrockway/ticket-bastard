@@ -1,6 +1,6 @@
 # What's on: Cardiff and Bristol (plan)
 
-Status: planning, nothing built. Research checked on 7 December 2026 by Gav (venues and sellers) and Fox (layout), plus a direct check of venue sites. Anything marked *unconfirmed* needs checking before we rely on it.
+Status: **built and in production** (PRs 41–47, migrations `0015`–`0017`, merged 7 December 2026). Launch waits on Cardiff venues agreeing to be listed; see [What's left](#whats-left). Research checked on 7 December 2026 by Gav (venues and sellers) and Fox (layout), plus a direct check of venue sites. Anything marked *unconfirmed* needs checking before we rely on it.
 
 ## The problem
 
@@ -92,13 +92,15 @@ One additive migration (`0015`). No parallel gig table.
 
 **Hosting:** on Vercel Pro since 7 December 2026, so commercial use is covered.
 
-### Build order (PRs)
+### Build order (PRs), all merged
 
-1. **Schema and matcher.** Migration `0015`, `findOrCreateEvent`, a pure `matchListing` with tests. No change in behaviour. Run `0015` from the branch before merging.
-2. **Importer.** Runner, DEPOT reader, page extraction, polite fetch, run rows, cron route and `vercel.json`, preview guard, dry run and enable on `/admin`. No sources yet, so the cron does nothing. Tests with Claude stubbed: unchanged page skips Claude, missing gig becomes "Not confirmed", empty read marks nothing, a move sets `moved_from`, ticket and listing match both ways.
-3. **Data.** `area = 'cardiff'` on the venues and DEPOT's source with permission recorded. Others follow one by one after a dry run.
-4. **The page.** `/whats-on/[area]`, the cached listing, coverage and friends layer, the `listed()` change, and a limit on the venue page's gig list (upcoming plus the last 12 months). Joins the nav with the nav PR. Tests: signed-out output has no friend names; ticket-only gigs at unlisted venues, or from unknown sellers, don't appear.
-5. **Later.** The `manual` source kind, an `event_edits` audit table, and forms for claimed venue managers.
+1. **Schema and matcher** (PR 41). Migration `0015`, `findOrCreateEvent`, a pure `matchListing` with tests. No change in behaviour. Run `0015` from the branch before merging.
+2. **Importer** (PR 42). Runner, DEPOT reader, page extraction, polite fetch, run rows, cron route and `vercel.json`, preview guard, dry run and enable on `/admin`. No sources yet, so the cron does nothing. Tests with Claude stubbed: unchanged page skips Claude, missing gig becomes "Not confirmed", empty read marks nothing, a move sets `moved_from`, ticket and listing match both ways.
+3. **Data** (PR 43). `area = 'cardiff'` on the venues and all nine sources, with no permission recorded: an admin records each venue's agreement on `/admin`. Also folded "Tramshed Cardiff" into "Tramshed" and stopped tickets storing a room twice.
+4. **The page** (PR 44). `/whats-on/[area]`, the cached listing, coverage and friends layer, the `listed()` change, and a limit on the venue page's gig list (upcoming plus the last 12 months). Joins the nav with the nav PR. Tests: signed-out output has no friend names; ticket-only gigs at unlisted venues, or from unknown sellers, don't appear.
+5. **Claimed venues add their own gigs** (PR 47). The `manual` source kind, the `event_edits` audit table, and add, change and cancel on the venue's page for its managers.
+
+Alongside: the public gig page redesign (PR 45) and the four-tab nav (PR 46).
 
 ## Page layout (Fox)
 
@@ -154,9 +156,9 @@ What's on is the friends product pointed forward in time, not an open gig guide.
 
 ## Order
 
-1. Finish the public gig page redesign (`feat/gig-page`). Every listing lands on it.
-2. Two PRs built in parallel: the nav change (to three items: Gigs, Money, People, with Been folded into Gigs) and What's on, Cardiff, which adds the fourth tab when it ships. No empty tab, never a seventh.
-3. Claimed venues add, correct and cancel their own gigs.
+1. ~~The public gig page redesign.~~ Done (PR 45).
+2. ~~The nav change and What's on, Cardiff.~~ Done (PRs 44 and 46).
+3. ~~Claimed venues add, correct and cancel their own gigs.~~ Done (PR 47).
 4. An open "Add a gig" only if step 3 shows venues we can't read asking to be listed.
 
 ## First slice: acceptance
@@ -180,11 +182,23 @@ All counts from our own tables. Andy sets the targets before launch.
 - **People:** talk to 6–8 Cardiff fans and 3 venues.
 - **Kill test:** if after 8 weeks listings lead to almost no tickets, What's on stays a page and we stop expanding it.
 
-## Next asks
+## What's left
 
-- **Bob:** size `event_sources`, the per-venue source record and the import cron.
-- **Fox:** the add, correct and cancel form for venue managers.
-- **Gav:** pick the 10 Cardiff venues, and make the Headfirst approach.
+**To launch (not code):**
+- Ask the venues. Gav's first three: Clwb Ifor Bach, Fuel, The Gate. Then record each yes on `/admin` ("Agreed by email" and so on); it's read at the next 06:00 run. Check a page first with "Try a venue" if in doubt.
+- The Globe and Porter's: they claim their venue page, an admin approves at `/claims`, and they add gigs themselves.
+- Set the targets for [How we'll know it worked](#how-well-know-it-worked) before the first venue goes live.
+- Gav makes the Headfirst approach before Bristol.
+
+**Built differently from the design, or left out:**
+- Day headings on What's on don't stick while scrolling: on phones the nav strip already sticks to the top.
+- No "Both" area view and no remembered area: there's one area so far. The switch appears once a second area has listed venues.
+- No Undo after a manager adds a gig (it would mean deleting it); a gig added by mistake can be cancelled.
+- Managers change only gigs they added; gigs read from their website are changed on the website.
+
+**Known gaps:**
+- If a venue's website still lists a gig its manager cancelled here, the manager's cancellation wins, but the two disagree until the website is updated.
+- Coverage counts a venue's manual source as "listed", so a venue that only adds gigs by hand is never shown as out of date.
 
 ## Slice 1 venues: Cardiff (Gav, checked 7 December 2026)
 
