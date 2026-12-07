@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/session";
 import { isAdmin } from "@/lib/claims";
 import { adminStats } from "@/lib/admin-stats";
+import { ListingPreview } from "./listing-preview";
 
 export const metadata = { title: "Admin" };
 
@@ -36,7 +37,7 @@ export default async function Admin() {
   const user = await requireUser();
   // Not found rather than refused, so the page doesn't advertise itself.
   if (!isAdmin(user)) notFound();
-  const { people, mailboxes, gigs, scans, costs } = await adminStats();
+  const { people, mailboxes, gigs, scans, listings, costs } = await adminStats();
   const last = scans.lastCron;
 
   return (
@@ -124,6 +125,31 @@ export default async function Admin() {
         }
       />
 
+      <section aria-labelledby="listings" className="panel">
+        <h2 id="listings" className="text-2xl">
+          Venue listings, last 30 days
+        </h2>
+        <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 lg:grid-cols-5">
+          {(
+            [
+              ["Venues listed", num(listings.sources)],
+              ["Not read in 3 days", num(listings.stale)],
+              ["Runs", num(listings.runs)],
+              ["Reads that failed", num(listings.readsFailed)],
+              ["Claude calls", num(listings.claudeCalls)],
+            ] as const
+          ).map(([label, value]) => (
+            <div key={label}>
+              <dt className="text-sm text-muted">{label}</dt>
+              <dd className="text-3xl font-extrabold">{value}</dd>
+            </div>
+          ))}
+        </dl>
+        <h3 className="mt-6 font-bold">Try a venue</h3>
+        <p className="mt-1 text-sm text-muted">Reads the page once and shows what we&apos;d list. Nothing is stored, so check a venue here before switching it on.</p>
+        <ListingPreview />
+      </section>
+
       <section aria-labelledby="costs" className="panel">
         <h2 id="costs" className="text-2xl">
           Costs
@@ -163,7 +189,7 @@ export default async function Admin() {
           ))}
         </dl>
         <p className="mt-3 text-sm text-muted">
-          The Claude figure is tokens from recorded scans at the list price for <span className="wrap-anywhere">{costs.model}</span>. It leaves out emails
+          The Claude figure is tokens from recorded scans and venue listings at the list price for <span className="wrap-anywhere">{costs.model}</span>. It leaves out emails
           read as they are forwarded, so the real bill is a little higher.{" "}
           {costs.fixed.length === 0 && "Hosting and other fixed costs appear here once MONTHLY_COSTS is set."}
         </p>

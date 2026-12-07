@@ -34,6 +34,19 @@ export type AdminStats = {
     inputTokens: number;
     outputTokens: number;
   };
+  /** Venue listings for What's on, last 30 days. Venues are reference data; no person is involved. */
+  listings: {
+    sources: number;
+    /** Enabled, permission recorded, and not read successfully in the last 3 days. */
+    stale: number;
+    runs: number;
+    unfinished: number;
+    readsFailed: number;
+    gigsSeen: number;
+    claudeCalls: number;
+    inputTokens: number;
+    outputTokens: number;
+  };
   costs: {
     model: string;
     /** Estimate for the last 30 days at list price, or null when the model's price isn't known here. */
@@ -112,6 +125,32 @@ export async function adminStats(now = new Date()): Promise<AdminStats> {
   const inputTokens = sum((r) => r.inputTokens);
   const outputTokens = sum((r) => r.outputTokens);
 
+  const { listingRuns, listingSources } = schema;
+  const listingRecent = await db.select().from(listingRuns).where(gte(listingRuns.startedAt, ago(30)));
+  const lsum = (pick: (r: (typeof listingRecent)[number]) => number) => listingRecent.reduce((n, r) => n + pick(r), 0);
+  const d3 = ago(3).toISOString();
+  const sources = await one<{ sources: number; stale: number }>(
+    db,
+    sql`
+      select
+        (count(*) filter (where ${listingSources.enabled} and ${listingSources.permissionAt} is not null))::int as "sources",
+        (count(*) filter (where ${listingSources.enabled} and ${listingSources.permissionAt} is not null and ${listingSources.kind} <> 'manual'
+          and (${listingSources.lastSuccessAt} is null or ${listingSources.lastSuccessAt} < ${d3}::timestamptz)))::int as "stale"
+      from ${listingSources}
+    `,
+  );
+  const listings: AdminStats["listings"] = {
+    sources: sources.sources,
+    stale: sources.stale,
+    runs: listingRecent.length,
+    unfinished: listingRecent.filter((r) => !r.finishedAt).length,
+    readsFailed: lsum((r) => r.sourcesFailed),
+    gigsSeen: lsum((r) => r.outcomes.gigsSeen ?? 0),
+    claudeCalls: lsum((r) => r.claudeCalls),
+    inputTokens: lsum((r) => r.inputTokens),
+    outputTokens: lsum((r) => r.outputTokens),
+  };
+
   let databaseBytes: number | null = null;
   try {
     const size = await one<{ bytes: string | number }>(db, sql`select pg_database_size(current_database()) as "bytes"`);
@@ -159,9 +198,10 @@ export async function adminStats(now = new Date()): Promise<AdminStats> {
       inputTokens,
       outputTokens,
     },
+    listings,
     costs: {
       model,
-      claudeUsd: claudeCostUsd(model, inputTokens, outputTokens),
+      claudeUsd: claudeCostUsd(model, inputTokens + listings.inputTokens, outputTokens + listings.outputTokens),
       claudeSplit: split
         ? {
             calls: split.calls,
