@@ -1,0 +1,546 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Mockup: the gig page</title>
+<style>
+  /*
+   * Mockup only. The gig page, redesigned to goal.md.
+   * The screen's question: who's going, and am I sorted?
+   * Three text sizes plus the display face. One container: the ticket. One pink button, at most.
+   */
+  :root {
+    --concrete: #111216; --paper: #1b1d23; --ink: #f4f1e8; --muted: #9a9ca6; --line: #2b2e36;
+    --pink: #ff4f9a; --ok: #5ee0a8; --warn: #ffb454; --flyer: #f6e04a;
+    --small: .8125rem; --body: 1rem; --lead: 1.25rem;
+    --ease: cubic-bezier(.2, .8, .2, 1);
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: #08090b; color: var(--ink); font: var(--body)/1.4 Figtree, ui-sans-serif, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  button, input { font: inherit; color: inherit; }
+  button { border: 0; background: none; cursor: pointer; text-align: left; }
+  :focus-visible { outline: 2px solid #8ea2ff; outline-offset: 2px; }
+  .display { font-family: Anton, Impact, "Arial Narrow", sans-serif; font-weight: 400; text-transform: uppercase; letter-spacing: .01em; line-height: 1; }
+  .small { font-size: var(--small); }
+  .muted { color: var(--muted); }
+  .ok { color: var(--ok); }
+  .warn { color: var(--warn); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+  /* ---- Mockup frame ---- */
+  .stage { display: flex; gap: 2.5rem; justify-content: center; align-items: flex-start; padding: 2rem 1rem; }
+  .index { width: 16rem; position: sticky; top: 2rem; }
+  .index .name { font-size: 1.5rem; margin-bottom: .4rem; }
+  .index p { color: var(--muted); font-size: var(--small); margin-bottom: .9rem; }
+  .index .group { margin: 1rem 0 .3rem; font-size: .6875rem; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
+  .index nav button { display: block; width: 100%; padding: .4rem .7rem; border-radius: 8px; color: var(--muted); font-size: .875rem; }
+  .index nav button[aria-current] { background: var(--paper); color: var(--ink); font-weight: 700; }
+  .tally { margin-top: 1rem; border-top: 1px solid var(--line); padding-top: .8rem; font-size: var(--small); display: grid; grid-template-columns: 1fr auto auto; gap: .25rem .9rem; }
+  .tally b { font-weight: 700; text-align: right; }
+  .tally .h { color: var(--muted); font-size: .6875rem; text-transform: uppercase; letter-spacing: .08em; }
+  .phone { width: 390px; height: 800px; flex: none; background: var(--concrete); border-radius: 36px; box-shadow: 0 0 0 10px #23252b, 0 30px 80px #000; overflow: hidden; position: relative; }
+  @media (max-width: 720px) {
+    body { background: var(--concrete); }
+    .stage { padding: 0; flex-direction: column-reverse; }
+    .index { width: 100%; position: static; padding: 1rem; }
+    .phone { width: 100vw; height: 100dvh; border-radius: 0; box-shadow: none; }
+  }
+
+  /* ---- The page ---- */
+  .page { height: 100%; overflow-y: auto; padding: 0 20px calc(120px + env(safe-area-inset-bottom)); }
+  .top { display: flex; justify-content: space-between; align-items: center; height: 56px; }
+  .back { color: var(--muted); min-height: 44px; display: flex; align-items: center; gap: .3rem; }
+  .avatar { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-size: var(--small); font-weight: 800; background: var(--paper); flex: none; }
+
+  /* The ticket: the one object on the page, and the only thing with a background. It turns over. */
+  .ticket { perspective: 1400px; }
+  .card { display: grid; transform-style: preserve-3d; transition: transform .55s var(--ease); }
+  .flipped .card { transform: rotateY(180deg); }
+  .side { grid-area: 1 / 1; backface-visibility: hidden; background: var(--flyer); color: #111216; border-radius: 16px; display: grid; grid-template-columns: 1fr 92px; position: relative; min-height: 180px; }
+  .side::before, .side::after { content: ""; position: absolute; right: 81px; width: 22px; height: 22px; border-radius: 50%; background: var(--concrete); }
+  .side::before { top: -11px; } .side::after { bottom: -11px; }
+  .side.rear { transform: rotateY(180deg); grid-template-columns: 92px 1fr; }
+  .side.rear::before, .side.rear::after { right: auto; left: 81px; }
+  .face { padding: 8px 8px 16px 20px; display: flex; flex-direction: column; min-width: 0; }
+  .face .line { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
+  .when { font-size: var(--small); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+  .turn { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; font-size: var(--lead); text-align: center; }
+  .turn:hover { background: rgb(17 18 22 / .1); }
+  .ticket h1 { font-size: 2.5rem; overflow-wrap: anywhere; }
+  .where { margin-top: auto; padding-top: 12px; font-weight: 600; }
+  .tear { border-left: 2px dashed rgb(17 18 22 / .4); display: grid; align-content: center; justify-items: center; gap: 2px; }
+  .rear .tear { border-left: 0; border-right: 2px dashed rgb(17 18 22 / .4); }
+  .tear span { font-size: var(--small); font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+  .tear b { font-size: 3.75rem; }
+  .stamp { margin-top: 8px; border: 2px solid currentColor; border-radius: 6px; padding: 1px 6px; transform: rotate(-6deg); font-size: var(--small); font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+  .print { padding: 8px 8px 12px 20px; display: flex; flex-direction: column; }
+  .print dl { display: grid; gap: 2px; font-weight: 600; }
+  .print dd { margin: 0; }
+  .print .change { margin-top: auto; min-height: 44px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; align-self: flex-start; }
+  .ghost .side { background: none; box-shadow: inset 0 0 0 1.5px var(--line); }
+  .ghost .side::before, .ghost .side::after { box-shadow: inset 0 0 0 1.5px var(--line); }
+
+  /* The answer to the page's question, in a sentence. */
+  .answer { font-size: var(--lead); font-weight: 600; line-height: 1.25; margin: 22px 0 6px; text-wrap: balance; }
+
+  /* People and everything else sit on the page, divided by a hairline. No boxes. */
+  .rows { list-style: none; padding: 0; margin-top: 10px; }
+  .rows > li { border-top: 1px solid var(--line); }
+  .rows > li:last-child { border-bottom: 1px solid var(--line); }
+  .row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 10px 0; }
+  .row .who { flex: 1; min-width: 0; }
+  .row .who b { display: block; font-weight: 600; }
+  .row .who span { font-size: var(--small); color: var(--muted); }
+  .row .go { color: var(--muted); font-size: var(--lead); line-height: 1; }
+  .row .avatar.none { background: none; box-shadow: inset 0 0 0 1.5px var(--muted); color: var(--muted); }
+  .row .avatar.out { opacity: .45; }
+  .row.quiet { min-height: 56px; }
+  .row .label { flex: 1; font-weight: 600; }
+  .row .value { color: var(--muted); font-size: var(--small); text-align: right; max-width: 60%; }
+  .section { margin-top: 28px; }
+  .bar { height: 12px; border-radius: 6px; background: var(--paper); }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 6px 0 16px; }
+  .chip { min-height: 44px; padding: 0 16px; border-radius: 999px; box-shadow: inset 0 0 0 1.5px var(--line); color: var(--muted); font-weight: 600; font-size: var(--small); transition: background .2s var(--ease), color .2s var(--ease); }
+  .chip[aria-pressed="true"] { background: var(--ink); color: #111216; box-shadow: none; }
+
+  /* The one action, under the thumb. */
+  .dock { position: absolute; left: 0; right: 0; bottom: 0; padding: 28px 20px calc(22px + env(safe-area-inset-bottom)); background: linear-gradient(to top, var(--concrete) 62%, transparent); pointer-events: none; transition: opacity .2s var(--ease), transform .25s var(--ease); }
+  .dock[inert] { opacity: 0; transform: translateY(12px); }
+  .primary { pointer-events: auto; width: 100%; min-height: 54px; border-radius: 999px; background: var(--pink); color: #111216; font-weight: 700; text-align: center; }
+  .toast { position: absolute; left: 20px; right: 20px; bottom: calc(96px + env(safe-area-inset-bottom)); background: var(--ink); color: #111216; border-radius: 14px; padding: 4px 6px 4px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-weight: 600; opacity: 0; transform: translateY(8px); pointer-events: none; transition: opacity .2s var(--ease), transform .25s var(--ease); }
+  .toast.on { opacity: 1; transform: none; pointer-events: auto; }
+  .toast button { min-height: 44px; padding: 0 12px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+
+  /* Sheets: where controls live until someone reaches for them. */
+  .veil { position: absolute; inset: 0; background: rgb(0 0 0 / .6); opacity: 0; pointer-events: none; transition: opacity .22s var(--ease); }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--paper); border-radius: 22px 22px 0 0; padding: 8px 20px calc(22px + env(safe-area-inset-bottom)); transform: translateY(102%); transition: transform .26s var(--ease); max-height: 86%; overflow-y: auto; }
+  .open .veil { opacity: 1; pointer-events: auto; }
+  .open .sheet { transform: none; }
+  .sheet .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; }
+  .sheet h2 { font-size: var(--lead); font-weight: 600; }
+  .sheet .done { min-height: 44px; padding: 0 4px 0 12px; font-weight: 700; color: var(--muted); }
+  .sheet .sub { color: var(--muted); font-size: var(--small); }
+  .seg { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--concrete); border-radius: 12px; padding: 4px; margin-top: 14px; }
+  .seg button { min-height: 44px; border-radius: 9px; text-align: center; font-weight: 600; color: var(--muted); }
+  .seg button[aria-pressed="true"] { background: var(--ink); color: #111216; }
+  .sheet .rows { margin-top: 14px; }
+  .sheet .rows > li { border-color: #2f323b; }
+  .sheet .row { min-height: 56px; }
+  .people { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 0; }
+  .person { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px 0 4px; border-radius: 999px; background: var(--concrete); font-weight: 600; font-size: var(--small); }
+  .person .avatar { width: 32px; height: 32px; }
+  .inline { display: flex; gap: 8px; padding-bottom: 6px; }
+  .inline input, .fields input { flex: 1; min-width: 0; min-height: 48px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--concrete); padding: 0 14px; }
+  .plain { min-height: 48px; padding: 0 18px; border-radius: 12px; background: var(--ink); color: #111216; font-weight: 700; text-align: center; flex: none; }
+  .fields { display: grid; gap: 12px; margin-top: 14px; }
+  .fields label span { display: block; font-size: var(--small); color: var(--muted); margin-bottom: 4px; }
+  .fields input { width: 100%; }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+    .flipped .card { transform: none; }
+    .side.rear { transform: none; }
+    .ticket:not(.flipped) .rear, .flipped .front { visibility: hidden; }
+  }
+
+  /* ---- Today's page, for comparison. Deliberately in today's styles. ---- */
+  .old { padding: 0 16px 24px; }
+  .old .ticket { perspective: none; background: #ff4f9a; color: #111216; border-radius: 16px; display: grid; grid-template-columns: 1fr 92px; position: relative; margin-top: 8px; }
+  .old .ticket::before, .old .ticket::after { content: ""; position: absolute; right: 81px; width: 22px; height: 22px; border-radius: 50%; background: var(--concrete); }
+  .old .ticket::before { top: -11px; } .old .ticket::after { bottom: -11px; }
+  .old .ticket .face { padding: 18px 16px 16px 20px; }
+  .old .nav { display: grid; grid-template-columns: repeat(6, 1fr); border-bottom: 1px solid #32353e; margin: 0 -16px 20px; padding: 0 8px; font-size: 14px; font-weight: 700; color: var(--muted); text-align: center; }
+  .old .nav span { padding: 10px 0; border-bottom: 3px solid transparent; }
+  .old .nav span:first-child { color: var(--ink); border-color: var(--pink); }
+  .old .panel { background: var(--paper); border-radius: 14px; padding: 20px; margin-top: 24px; }
+  .old h2 { font-size: 24px; }
+  .old .field { width: 100%; border-radius: 10px; border: 1.5px solid #32353e; background: var(--concrete); padding: 6px 11px; margin-top: 4px; }
+  .old .btn { display: inline-flex; border-radius: 999px; padding: 5px 11px; font-size: 12.8px; font-weight: 700; box-shadow: inset 0 0 0 1.5px #32353e; }
+  .old .tri { display: inline-flex; border-radius: 999px; box-shadow: inset 0 0 0 1.5px #32353e; font-size: 12.8px; overflow: hidden; }
+  .old .tri span { padding: 5px 11px; } .old .tri span:first-child { background: var(--ink); color: #111216; font-weight: 700; }
+  .old li { list-style: none; padding: 12px 0; border-top: 1px solid #32353e; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+  .old dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; font-size: 14px; margin-top: 12px; }
+  .old .link { color: #8ea2ff; text-decoration: underline; }
+</style>
+</head>
+<body>
+<div class="stage">
+  <aside class="index">
+    <p class="display name" style="color:var(--ink)">The gig page</p>
+    <p>Redesigned to goal.md. The page answers one question: <i>who's going, and am I sorted?</i> Tap a person, the pink button, a row, or turn the ticket over. Nothing is saved, and the gig is made up.</p>
+    <nav id="scenes" aria-label="Screens"></nav>
+    <div class="tally" aria-label="What is on this screen">
+      <span class="h">On screen</span><span class="h">Today</span><span class="h">This</span>
+      <span>Boxes</span><b>4</b><b id="t-box">1</b>
+      <span>Buttons showing</span><b>12</b><b id="t-btn">1</b>
+      <span>Text sizes</span><b>11</b><b id="t-size">3</b>
+      <span>Lines of explanation</span><b>9</b><b id="t-help">0</b>
+    </div>
+  </aside>
+
+  <div class="phone" id="phone">
+    <main class="page" id="page"></main>
+    <div class="toast" id="toast" role="status"><span id="toast-text"></span><button id="toast-undo">Undo</button></div>
+    <div class="dock" id="dock" inert><button class="primary" id="primary"></button></div>
+    <div class="veil" id="veil"></div>
+    <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" tabindex="-1" inert></div>
+  </div>
+</div>
+
+<script>
+  const money = (p) => "£" + (p / 100).toFixed(2);
+  const initials = (n) => n.split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase();
+  const first = (n) => n.split(" ")[0];
+  const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  const list = (names) => (names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names.at(-1) : names[0]);
+  const NUM = ["No", "One", "Two", "Three", "Four", "Five", "Six"];
+
+  // One gig seen at different moments, by different people, and when things aren't perfect. `me` is who is looking.
+  const T = (who, going = "going", paid = false) => ({ who, going, paid });
+  const BASE = { me: "Andy", buyer: "Andy", mine: true, price: 2350, doors: "7pm", stage: "before", calendar: false, when: "In 40 days" };
+  const SCENES = {
+    booked: { ...BASE, title: "Six weeks out", tickets: [T("Andy", "going", true), T("Sam Okafor"), T("Priya Shah"), T(null)] },
+    week: { ...BASE, title: "The week of", when: "This Saturday", weather: "Saturday: light rain, 9°", tickets: [T("Andy", "going", true), T("Sam Okafor", "going", true), T("Priya Shah", "maybe"), T("Jo Lindqvist")] },
+    tonight: { ...BASE, title: "Tonight", when: "Tonight", stage: "tonight", calendar: true, weather: "Light rain, 9°", tickets: [T("Andy", "going", true), T("Sam Okafor", "going", true), T("Priya Shah", "going", true), T("Jo Lindqvist")] },
+    after: { ...BASE, title: "The morning after", when: "Last night", stage: "after", calendar: true, praise: ["Proper crowd"], tickets: [T("Andy", "going", true), T("Sam Okafor", "going", true), T("Priya Shah", "going", true), T("Jo Lindqvist")] },
+    friend: { ...BASE, title: "What Sam sees", group: "Other people", me: "Sam Okafor", mine: false, calendar: true, tickets: [T("Andy", "going", true), T("Sam Okafor", "maybe"), T("Priya Shah"), T(null)] },
+    sent: { ...BASE, title: "A ticket someone sent you", buyer: "Jo", calendar: true, owed: null, tickets: [T("Andy")] },
+    unsure: { ...BASE, title: "We couldn't read it all", group: "When it isn't perfect", price: null, doors: null, unsure: true, tickets: [T("Andy", "going", true), T("Sam Okafor"), T("Priya Shah"), T("Jo Lindqvist")] },
+    postponed: { ...BASE, title: "Postponed", state: "postponed", calendar: true, tickets: [T("Andy", "going", true), T("Sam Okafor", "going", true), T("Priya Shah"), T("Jo Lindqvist")] },
+    loading: { title: "Loading" },
+    failed: { title: "Couldn't load" },
+  };
+  const KNOWN = ["Andy", "Sam Okafor", "Priya Shah", "Jo Lindqvist", "Dan Reyes"];
+  const PRAISE = ["Great sound", "Proper crowd", "Great venue", "Would see again"];
+  let scene, key, flipped = false;
+
+  const isMe = (t) => t.who === scene.me;
+  const you = (name) => (name === scene.me ? "you" : first(name));
+  /** Someone owes for this ticket: it's theirs, they haven't paid, it isn't a gift, and we know the price. */
+  const owes = (t) => t.who && !t.sold && t.going !== "out" && !t.paid && !t.gift && scene.price && t.who !== scene.buyer && !(scene.mine && isMe(t));
+  /** A ticket nobody is using: unassigned, or held by someone who can't go. One word for it everywhere: spare. */
+  const spare = (t) => !t.sold && (!t.who || t.going === "out");
+
+  /** The page's question, answered in a sentence or two, and the one thing to do about it (or nothing). */
+  function answer() {
+    const tk = scene.tickets;
+    const spares = tk.filter(spare);
+    const debts = tk.filter(owes);
+    const maybes = tk.filter((t) => t.who && t.going === "maybe");
+    const going = tk.filter((t) => t.who && t.going === "going").length;
+    const names = debts.map((t) => first(t.who));
+    const owed = debts.length ? `${list(names)} ${debts.length > 1 ? "owe" : "owes"} you ${money(debts.length * scene.price)}.` : "";
+
+    if (scene.state === "postponed") return { tone: "warn", say: "Postponed. DICE hasn't named a new date.", do: "See what DICE says", act: () => toast("This would open DICE") };
+    if (scene.unsure) return { tone: "warn", say: "We couldn't read the price or the door time.", do: "Add them", act: () => openSheet(fixSheet) };
+
+    if (!scene.mine) {
+      const mine = tk.find(isMe);
+      if (mine.going === "maybe") return { say: `${scene.buyer} got you a ticket. Are you in?`, do: "I'm in", act: () => { mine.going = "going"; render(); } };
+      if (mine.going === "out") return { say: `You've told ${scene.buyer} you can't go.` };
+      if (owes(mine)) return { say: `You're in. You owe ${scene.buyer} ${money(scene.price)}.`, do: `I've paid ${scene.buyer}`, act: () => pay(mine, true) };
+      return { say: "You're in, and all square." };
+    }
+    if (scene.buyer !== scene.me) return { say: `${scene.buyer} sent you this one.` + (scene.owed ? ` You owe them ${money(scene.owed)}.` : "") };
+    if (scene.stage === "tonight") return { say: `Doors at ${scene.doors.replace("pm", "")}. ${scene.weather}.`, do: "Open DICE", act: () => toast("This would open your tickets in DICE") };
+    if (scene.stage === "after") {
+      if (!debts.length) return { say: "All square." };
+      return { tone: "warn", say: owed.replace(" owe", " still owe"), do: debts.length > 1 ? "Mark them all as paid" : `Mark ${names[0]} as paid`, act: () => payAll(debts) };
+    }
+    if (spares.length) {
+      const dropped = spares.length === 1 && spares[0].who;
+      const head = dropped ? `${first(spares[0].who)} can't go, so one ticket's spare.` : `${NUM[spares.length]} ticket${spares.length > 1 ? "s are" : "'s"} spare.`;
+      return { say: `${head} ${owed}`, do: dropped ? `Give ${first(spares[0].who)}'s ticket to someone` : spares.length > 1 ? "Give one to someone" : "Give it to someone", act: () => openSheet(giveSheet, tk.indexOf(spares[0])) };
+    }
+    const head = maybes.length
+      ? `${NUM[going]} of you ${going === 1 ? "is" : "are"} in. ${list(maybes.map((t) => first(t.who)))} ${maybes.length > 1 ? "are maybes" : "is a maybe"}.`
+      : owed ? `All ${NUM[going].toLowerCase()} of you are in. ${owed}` : `All ${NUM[going].toLowerCase()} of you are in, and all square.`;
+    return scene.calendar ? { say: head } : { say: head, do: "Send calendar invites", act: () => { scene.calendar = true; render(); toast("Calendar invites sent", () => { scene.calendar = false; render(); }); } };
+  }
+
+  function personLine(t) {
+    if (t.sold) return `<span>Sold on</span>`;
+    if (!t.who) return scene.price ? `<span>${scene.mine ? "Your circle can take it for " : ""}${money(scene.price)}</span>` : `<span>Nobody has it yet</span>`;
+    const bits = [t.going === "going" ? "Going" : t.going === "maybe" ? "Maybe" : "Can't go"];
+    if (t.who === scene.buyer) bits.push("Bought the tickets");
+    else if (t.gift) bits.push(`On ${you(scene.buyer)}`);
+    else if (t.paid && t.going !== "out") bits.push(`<span class="ok">Paid</span>`);
+    // Amber only once the money is due: after the gig. Before then it's a fact, not a problem.
+    else if (owes(t)) bits.push(`<span class="${scene.stage === "after" ? "warn" : ""}">Owes ${isMe(t) ? scene.buyer + " " : ""}${money(scene.price)}</span>`);
+    return `<span>${bits.join(" · ")}</span>`;
+  }
+
+  const ticketHtml = (opts = {}) => {
+    const stamp = scene.state === "postponed" ? "Postponed" : scene.stage === "after" ? "Been" : "";
+    const n = scene.tickets.filter((t) => !t.sold).length;
+    const facts = [
+      `${NUM[n]} ticket${n > 1 ? "s" : ""}${scene.price ? `, ${money(scene.price)} each` : ""}`,
+      scene.buyer === scene.me ? `${scene.price ? money(n * scene.price) + " from" : "From"} DICE` : `Bought by ${scene.buyer}`,
+      scene.mine && scene.buyer === scene.me ? "Order DP-48213" : "",
+      scene.mine ? (scene.hidden ? "Only the people going can see this" : "Your circle can see this gig") : "",
+    ].filter(Boolean);
+    return `<article class="ticket ${flipped ? "flipped" : ""}" id="ticket"><div class="card">
+      <div class="side front" ${flipped ? "inert" : ""}>
+        <div class="face"><div class="line"><span class="when">${scene.when}</span><button class="turn" data-turn aria-label="Turn the ticket over for the small print"><span aria-hidden="true">↻</span></button></div>
+          <h1 class="display">Dead Pylons</h1><p class="where">The Small Room, Cardiff${scene.stage !== "after" && scene.doors ? ` · doors ${scene.doors}` : ""}</p></div>
+        <div class="tear"><span>Sat</span><b class="display">16</b><span>Jan</span>${stamp ? `<span class="stamp">${stamp}</span>` : ""}</div>
+      </div>
+      <div class="side rear" ${flipped ? "" : "inert"}>
+        <div class="tear"><b class="display">×${n}</b></div>
+        <div class="print"><div class="line"><span class="when">The small print</span><button class="turn" data-turn aria-label="Turn the ticket back"><span aria-hidden="true">↻</span></button></div>
+          <dl>${facts.map((f) => `<dd>${f}</dd>`).join("")}</dl>
+          ${scene.mine ? `<button class="change" data-sheet="change">Change something</button>` : ""}</div>
+      </div></div></article>`;
+  };
+
+  function render() {
+    const keep = document.activeElement?.closest?.("[data-ticket], [data-sheet], [data-turn], [data-praise]");
+    const sel = keep && ["ticket", "sheet", "praise"].map((k) => (keep.dataset[k] !== undefined ? `[data-${k}="${keep.dataset[k]}"]` : "")).join("");
+    const a = answer();
+    const past = scene.stage === "after";
+    const people = scene.tickets
+      .map((t, i) => {
+        const canOpen = !t.sold && (scene.mine || isMe(t) || !t.who);
+        const inner = `<span class="avatar ${t.who ? (t.going === "out" ? "out" : "") : "none"}" aria-hidden="true">${t.who ? initials(t.who) : t.sold ? "" : "+"}</span>
+          <span class="who"><b>${t.who ? (isMe(t) ? "You" : esc(t.who)) : t.sold ? "One ticket" : "Spare ticket"}</b>${personLine(t)}</span>
+          ${canOpen ? '<span class="go" aria-hidden="true">›</span>' : ""}`;
+        return `<li>${canOpen ? `<button class="row" data-ticket="${i}">${inner}</button>` : `<div class="row">${inner}</div>`}</li>`;
+      })
+      .join("");
+
+    const row = (sheet, label, value) => `<li><button class="row quiet" data-sheet="${sheet}"><span class="label">${label}</span>${value ? `<span class="value">${value}</span>` : ""}<span class="go" aria-hidden="true">›</span></button></li>`;
+    const there = row("there", "Getting there", scene.weather);
+    const tix = row("tickets", "Tickets", scene.mine ? "In the DICE app" : `${scene.buyer} has them`);
+    const sender = scene.mine && scene.buyer !== scene.me ? row("owed", `From ${scene.buyer}`, scene.owed ? `You owe ${money(scene.owed)}` : "Owe them anything?") : "";
+    const good = past
+      ? `<div class="section"><p class="small muted help">What was good? Only you see this.</p><div class="chips" role="group" aria-label="What was good">${PRAISE.map((p) => `<button class="chip" aria-pressed="${scene.praise.includes(p)}" data-praise="${p}">${p}</button>`).join("")}</div></div>`
+      : "";
+
+    document.getElementById("page").innerHTML = `
+      <div class="top"><button class="back" aria-label="Back to gigs"><span aria-hidden="true">‹</span> Gigs</button><span class="avatar" aria-hidden="true">${initials(scene.me)}</span></div>
+      ${ticketHtml()}
+      <p class="answer ${a.tone ?? ""}" id="answer">${a.say}</p>
+      <ul class="rows" aria-label="Who has each ticket">${people}${sender}</ul>
+      ${good}
+      ${past ? "" : `<ul class="rows section">${scene.stage === "tonight" ? there + tix : tix + there}</ul>`}`;
+
+    setDock(a.do, a.act);
+    if (sel) document.querySelector(`#page ${sel}`)?.focus();
+    tally();
+  }
+
+  function setDock(label, act) {
+    const dock = document.getElementById("dock");
+    dock.inert = !label || phone.classList.contains("open");
+    dock.dataset.has = label ? "1" : "";
+    if (label) { document.getElementById("primary").textContent = label; document.getElementById("primary").onclick = act; }
+  }
+
+  /* ---- States that aren't a gig yet ---- */
+  const ghostTicket = `<div class="ticket ghost" aria-hidden="true"><div class="card"><div class="side"><div class="face"></div><div class="tear" style="border-color:var(--line)"></div></div></div></div>`;
+  function renderLoading() {
+    const bars = [70, 55, 62].map((w) => `<li><div class="row"><span class="avatar" style="background:var(--paper)"></span><span class="who"><span class="bar" style="display:block;width:${w}%"></span></span></div></li>`).join("");
+    document.getElementById("page").innerHTML = `<div class="top"><button class="back" aria-label="Back to gigs"><span aria-hidden="true">‹</span> Gigs</button></div>${ghostTicket}<p class="sr" role="status">Loading this gig</p><ul class="rows" style="margin-top:38px" aria-hidden="true">${bars}</ul>`;
+    setDock();
+    tally();
+  }
+  function renderFailed() {
+    document.getElementById("page").innerHTML = `<div class="top"><button class="back" aria-label="Back to gigs"><span aria-hidden="true">‹</span> Gigs</button></div>${ghostTicket}<h1 class="answer" id="answer">We couldn't load this gig.</h1><p class="muted help">Your tickets are safe. This is us, not them.</p>`;
+    setDock("Try again", () => show("booked"));
+    tally();
+  }
+
+  /* ---- Sheets ---- */
+  const shell = (title, sub, body) => `<div class="head"><h2 id="sheet-title">${title}</h2><button class="done" data-done>Done</button></div>${sub ? `<p class="sub">${sub}</p>` : ""}${body}`;
+  const out = '<span class="go" aria-hidden="true">↗</span>';
+  const into = '<span class="go" aria-hidden="true">›</span>';
+
+  function ticketSheet(i) {
+    const t = scene.tickets[i];
+    if (!t.who) return scene.mine ? giveSheet(i) : takeSheet(i);
+    const mine = isMe(t);
+    const seg = `<div class="seg" role="group" aria-label="Going?">${[["going", "Going"], ["maybe", "Maybe"], ["out", "Can't go"]].map(([v, l]) => `<button aria-pressed="${t.going === v}" data-going="${v}" data-i="${i}">${l}</button>`).join("")}</div>`;
+    let cash = "";
+    if (scene.price && t.who !== scene.buyer && t.going !== "out" && !(scene.mine && mine)) {
+      if (scene.mine)
+        cash = t.gift
+          ? `<li><div class="row"><span class="label">This one's on you</span><button class="plain" data-gift="${i}">Charge ${esc(first(t.who))}</button></div></li>`
+          : `<li><div class="row"><span class="label">${t.paid ? "Paid you" : "Owes you"} ${money(scene.price)}</span><button class="plain" data-pay="${i}">${t.paid ? "Undo" : "Mark paid"}</button></div></li>
+             ${t.paid ? "" : `<li><button class="row" data-gift="${i}"><span class="label">It's on me</span></button></li>`}`;
+      else if (!t.gift) cash = `<li><div class="row"><span class="label">${t.paid ? `You paid ${scene.buyer}` : `You owe ${scene.buyer}`} ${money(scene.price)}</span><button class="plain" data-pay="${i}">${t.paid ? "Undo" : "I've paid"}</button></div></li>`;
+    }
+    const give = scene.mine ? `<li><button class="row" data-give="${i}"><span class="label">Give ${mine ? "my" : "this"} ticket to someone else</span>${into}</button></li>` : "";
+    return shell(mine ? "Your ticket" : `${esc(first(t.who))}'s ticket`, "", `${seg}<ul class="rows">${cash}${give}</ul>`);
+  }
+  function giveSheet(i) {
+    const t = scene.tickets[i];
+    const others = KNOWN.filter((n) => n !== t.who);
+    return shell("Who's it for?", scene.price ? `${money(scene.price)} each. Someone can have two.` : "",
+      `<div class="people">${others.map((n) => `<button class="person" data-to="${esc(n)}" data-i="${i}"><span class="avatar" aria-hidden="true">${initials(n)}</span>${n === scene.me ? "Me" : esc(n)}</button>`).join("")}</div>
+       <form class="inline" data-form="name" data-i="${i}"><label class="sr" for="nn">Someone new</label><input id="nn" placeholder="Someone new" autocomplete="off"><button class="plain">Add</button></form>
+       <ul class="rows">${t.who ? `<li><button class="row" data-spare="${i}"><span class="label">Nobody: make it spare</span></button></li>` : ""}<li><button class="row" data-sell="${i}"><span class="label">Sell it</span>${into}</button></li></ul>`);
+  }
+  const sellSheet = (i) => shell("Sell the spare", `Resale is capped at what you paid: ${money(scene.price)}. Your proof is order DP-48213.`,
+    `<ul class="rows"><li><button class="row"><span class="label">Sell it back through DICE</span>${out}</button></li><li><button class="row"><span class="label">List it on Twickets</span>${out}</button></li><li><button class="row" data-sold="${i}"><span class="label">I've sold it</span></button></li></ul>`);
+  const takeSheet = (i) => shell("Spare ticket", `${money(scene.price)}, what ${scene.buyer} paid.`, `<button class="plain" style="width:100%;margin-top:14px" data-take="${i}">I'll take it</button>`);
+  const ticketsSheet = () => scene.mine
+    ? shell("Your tickets", "DICE keeps these in its app.", `<ul class="rows"><li><button class="row"><span class="label">Open DICE</span>${out}</button></li><li><button class="row"><span class="label">Open the confirmation email</span>${out}</button></li></ul>`)
+    : shell("Tickets", `${scene.buyer} has them in the DICE app, and can send yours across from there.`, "");
+  const thereSheet = () => shell("The Small Room", "12 Womanby Street, Cardiff CF10 1BR" + (scene.weather ? `. ${scene.weather}.` : ""),
+    `<ul class="rows"><li><button class="row"><span class="label">Train or bus</span>${out}</button></li><li><button class="row"><span class="label">Walking</span>${out}</button></li><li><button class="row"><span class="label">Driving and parking</span>${out}</button></li></ul>`);
+  const changeSheet = () => shell("Change something", "",
+    `<ul class="rows">
+       <li><button class="row" data-sheet="fix"><span class="label">Fix something we got wrong</span>${into}</button></li>
+       <li><div class="row"><span class="label">${scene.hidden ? "Only the people going can see this" : "Your circle can see this gig"}</span><button class="plain" data-hide>${scene.hidden ? "Share" : "Hide"}</button></div></li>
+       ${scene.calendar ? `<li><button class="row" data-again><span class="label">Send calendar invites again</span></button></li>` : ""}
+       <li><button class="row"><span class="label">Public gig page</span>${into}</button></li>
+       <li><button class="row"><span class="label">Remove from my gigs</span></button></li>
+     </ul>`);
+  const fixSheet = () => shell("What does the ticket say?", "",
+    `<form class="fields" data-form="fix"><label><span>Price of one ticket, fees included</span><input name="price" inputmode="decimal" placeholder="£" value="${scene.price ? (scene.price / 100).toFixed(2) : ""}"></label>
+       <label><span>Doors</span><input name="doors" placeholder="7pm" value="${scene.doors ?? ""}"></label><button class="plain">Save</button></form>`);
+  const owedSheet = () => shell(`What do you owe ${scene.buyer}?`, "Leave it empty if it was a gift.",
+    `<form class="inline" data-form="owed" style="margin-top:14px"><label class="sr" for="ow">Amount in pounds</label><input id="ow" inputmode="decimal" placeholder="£" value="${scene.owed ? (scene.owed / 100).toFixed(2) : ""}"><button class="plain">Save</button></form>`);
+  const SHEETS = { there: thereSheet, tickets: ticketsSheet, change: changeSheet, fix: fixSheet, owed: owedSheet };
+
+  const phone = document.getElementById("phone");
+  const sheet = document.getElementById("sheet");
+  const page = document.getElementById("page");
+  let opener = null;
+  function openSheet(make, arg) {
+    if (!phone.classList.contains("open")) opener = document.activeElement;
+    sheet.innerHTML = make(arg);
+    sheet.inert = false;
+    // Everything behind the sheet is out of reach until it closes, for the keyboard and for screen readers.
+    page.inert = true;
+    document.getElementById("dock").inert = true;
+    phone.classList.add("open");
+    sheet.focus();
+  }
+  function closeSheet() {
+    if (!phone.classList.contains("open")) return;
+    phone.classList.remove("open");
+    sheet.inert = true;
+    page.inert = false;
+    document.getElementById("dock").inert = !document.getElementById("dock").dataset.has;
+    if (opener?.isConnected) opener.focus();
+    else if (opener?.dataset?.ticket) document.querySelector(`#page [data-ticket="${opener.dataset.ticket}"]`)?.focus();
+  }
+
+  /* Changes show at once, say what happened where everyone can see it, and can be taken back. */
+  let toastTimer;
+  function toast(text, undo) {
+    document.getElementById("toast-text").textContent = text;
+    const b = document.getElementById("toast-undo");
+    b.hidden = !undo;
+    b.onclick = () => { undo(); hideToast(); };
+    document.getElementById("toast").classList.add("on");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(hideToast, 6000);
+  }
+  const hideToast = () => document.getElementById("toast").classList.remove("on");
+
+  function change(text, mutate) {
+    const before = structuredClone(scene);
+    mutate();
+    closeSheet();
+    render();
+    toast(text, () => { scene = before; render(); });
+  }
+  const pay = (t, paid) => change(paid ? (scene.mine ? `${first(t.who)} marked as paid` : `Marked as paid`) : "Marked as not paid", () => (t.paid = paid));
+  const payAll = (ts) => change(`${list(ts.map((t) => first(t.who)))} marked as paid`, () => ts.forEach((t) => (t.paid = true)));
+
+  phone.addEventListener("click", (e) => {
+    if (e.target.id === "veil") return closeSheet();
+    const b = e.target.closest("button");
+    if (!b) return;
+    const d = b.dataset;
+    const tk = scene?.tickets;
+    if ("done" in d) return closeSheet();
+    if ("turn" in d) { flipped = !flipped; render(); return document.querySelector(`#ticket .${flipped ? "rear" : "front"} [data-turn]`).focus(); }
+    if (d.ticket) return openSheet(ticketSheet, +d.ticket);
+    if (d.sheet) return openSheet(SHEETS[d.sheet]);
+    if (d.going) return change({ going: "Going", maybe: "Maybe", out: `${tk[+d.i].who === scene.me ? "You" : first(tk[+d.i].who)} can't go` }[d.going], () => (tk[+d.i].going = d.going));
+    if (d.pay) return pay(tk[+d.pay], !tk[+d.pay].paid);
+    if (d.gift) return change(tk[+d.gift].gift ? `${first(tk[+d.gift].who)} will owe you ${money(scene.price)}` : `${first(tk[+d.gift].who)}'s ticket is on you`, () => (tk[+d.gift].gift = !tk[+d.gift].gift));
+    if (d.give) return (sheet.innerHTML = giveSheet(+d.give));
+    if (d.sell) return (sheet.innerHTML = sellSheet(+d.sell));
+    if (d.to) return change(`Ticket given to ${d.to === scene.me ? "you" : first(d.to)}`, () => (tk[+d.i] = T(d.to, "going", d.to === scene.buyer)));
+    if (d.spare) return change("Ticket is spare", () => (tk[+d.spare] = T(null)));
+    if (d.sold) return change("Marked as sold", () => (tk[+d.sold] = { ...T(null), sold: true }));
+    if (d.take) return change("It's yours", () => (tk[+d.take] = T(scene.me)));
+    if ("hide" in d) { scene.hidden = !scene.hidden; render(); return (sheet.innerHTML = changeSheet()); }
+    if ("again" in d) { closeSheet(); return toast("Calendar invites sent again"); }
+    if (d.praise) { const p = scene.praise; p.includes(d.praise) ? p.splice(p.indexOf(d.praise), 1) : p.push(d.praise); return render(); }
+  });
+  sheet.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const pounds = (v) => { const n = Number(String(v).replace(/[£,\s]/g, "")); return Number.isFinite(n) && n > 0 ? Math.round(n * 100) : null; };
+    if (f.dataset.form === "name") {
+      const name = f.querySelector("input").value.trim();
+      if (name) change(`Ticket given to ${first(name)}`, () => (scene.tickets[+f.dataset.i] = T(name)));
+    } else if (f.dataset.form === "fix") {
+      change("Saved", () => { scene.price = pounds(f.price.value); scene.doors = f.doors.value.trim() || null; scene.unsure = !(scene.price && scene.doors); });
+    } else if (f.dataset.form === "owed") {
+      change("Saved", () => (scene.owed = pounds(f.querySelector("input").value)));
+    }
+  });
+  document.addEventListener("keydown", (e) => e.key === "Escape" && closeSheet());
+
+  /* ---- Today's page, redrawn in today's styles so the two can be compared on the same frame ---- */
+  const OLD = `<div class="old">
+    <div class="top"><span class="display" style="font-size:22px">Ticket <span style="color:var(--pink)">Bastard</span></span><span class="avatar">AB</span></div>
+    <div class="nav"><span>Gigs</span><span>Been</span><span>To do</span><span>Money</span><span>People</span><span>Circle</span></div>
+    <p class="small link">All gigs</p>
+    <article class="ticket"><div class="face"><h2 class="display" style="font-size:36px">Dead Pylons</h2><p style="margin-top:8px">The Small Room, Cardiff</p><p class="small" style="margin-top:8px"><b>You</b>. 4 tickets from DICE</p></div><div class="tear"><span>Sat</span><b class="display">16</b><span>Jan</span></div></article>
+    <p class="small" style="margin-top:16px"><span class="link">Public gig page</span><span class="muted">. Shows the gig and how many fans were there, nothing about your tickets.</span></p>
+    <div class="panel"><h2 class="display">Who's going</h2><p class="small muted">£23.50 a ticket, fees included</p>
+      <ul style="padding:0;margin-top:16px">
+        <li><span class="small muted" style="width:80px">Ticket 1</span><span class="field" style="flex:1">Me ⌄</span><span class="tri"><span>Going</span><span>Maybe</span><span>Can't go</span></span><span class="btn">More</span></li>
+        <li><span class="small muted" style="width:80px">Ticket 2</span><span class="field" style="flex:1">Sam Okafor ⌄</span><span class="tri"><span>Going</span><span>Maybe</span><span>Can't go</span></span><span class="btn" style="background:var(--ink);color:#111216">Owes £23.50. Mark paid</span><span class="btn">More</span></li>
+        <li><span class="small muted" style="width:80px">Ticket 3</span><span class="field" style="flex:1">Priya Shah ⌄</span><span class="tri"><span>Going</span><span>Maybe</span><span>Can't go</span></span><span class="btn" style="background:var(--ink);color:#111216">Owes £23.50. Mark paid</span><span class="btn">More</span></li>
+        <li><span class="small muted" style="width:80px">Ticket 4</span><span class="field" style="flex:1">Nobody yet ⌄</span><span class="btn">More</span></li>
+      </ul>
+      <p class="small muted" style="margin-top:12px">Missing someone? <span class="link">Add them to your people</span>. Anyone in your circle is there already.</p></div>
+    <div class="panel"><h2 class="display">Getting there</h2><p class="muted" style="margin-top:4px">The Small Room, 12 Womanby Street, Cardiff, CF10 1BR</p><p style="margin-top:16px;display:flex;flex-wrap:wrap;gap:8px"><span class="btn">Train or bus</span><span class="btn">Driving</span><span class="btn">Parking nearby</span><span class="btn">Walking</span></p><p style="margin-top:16px;border-top:1px solid #32353e;padding-top:16px;font-size:18px;font-weight:700">Weather</p><p class="muted" style="margin-top:4px">Forecast appears ten days before (from Wed, 6 Jan 2027).</p></div>
+    <div class="panel"><h2 class="display">Plan</h2><p class="small" style="margin-top:12px">Sat, 2 Jan 2027: still going?<br><span class="muted">Anyone dropping out frees a ticket to sell</span></p><p class="small" style="margin-top:8px">Sat, 9 Jan 2027: get ready<br><span class="muted">Travel, weather, settle up</span></p><p class="small" style="margin-top:8px">Sat, 16 Jan 2027: the night<br><span class="muted">Doors 19:00</span></p><p style="margin-top:16px;background:var(--pink);color:#111216;border-radius:999px;padding:8px 16px;font-weight:700;font-size:14.4px;text-align:center">Add to calendar and invite everyone</p><p class="muted" style="font-size:12px;margin-top:8px">Reminders go to your calendar at two weeks, one week and the day before.</p><p class="small" style="margin-top:16px;border-top:1px solid #32353e;padding-top:16px">£47.00 still owed on this gig.</p><p style="margin-top:8px"><span class="btn">Mark all paid</span></p></div>
+    <div class="panel"><h2 class="display">The tickets</h2><dl><dt class="muted">Bought from</dt><dd><b>DICE</b></dd><dt class="muted">Order</dt><dd><b>DP-48213</b></dd><dt class="muted">Bought by</dt><dd>You</dd><dt class="muted">Total</dt><dd>£94.00</dd></dl><p class="small muted" style="margin-top:12px">No ticket file in the email. DICE tickets usually live in its app or account.</p><p class="small" style="margin-top:12px"><span class="link">Manage on DICE</span> &nbsp; <span class="link">Original email</span></p><p class="small" style="margin-top:16px;border-top:1px solid #32353e;padding-top:16px">Your circle can see this booking.</p><p style="margin-top:8px"><span class="btn">Hide from circle</span></p></div>
+    <div class="panel"><p style="font-size:20px;font-weight:800">▸ Edit details</p></div>
+  </div>`;
+
+  /* ---- Screens, and an honest count of what is on the one showing ---- */
+  function tally() {
+    const text = [...page.querySelectorAll("*")].filter((e) => !e.closest("[inert]") && !e.classList.contains("display") && !e.closest(".display") && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()));
+    document.getElementById("t-size").textContent = new Set(text.map((e) => getComputedStyle(e).fontSize)).size;
+    document.getElementById("t-box").textContent = page.querySelectorAll(".ticket, .panel").length;
+    document.getElementById("t-btn").textContent = key === "today" ? 12 : document.getElementById("dock").dataset.has ? 1 : 0;
+    document.getElementById("t-help").textContent = key === "today" ? 9 : page.querySelectorAll(".help").length;
+  }
+  const nav = document.getElementById("scenes");
+  const ORDER = [...Object.keys(SCENES), "today"];
+  const GROUPS = { booked: "The same gig, as time passes", friend: "Other people", unsure: "When it isn't perfect", today: "Before" };
+  nav.innerHTML = ORDER.map((k) => `${GROUPS[k] ? `<p class="group">${GROUPS[k]}</p>` : ""}<button data-scene="${k}">${k === "today" ? "Today's page" : SCENES[k].title}</button>`).join("");
+  function show(k) {
+    key = k;
+    flipped = false;
+    hideToast();
+    closeSheet();
+    for (const b of nav.querySelectorAll("button")) b.toggleAttribute("aria-current", b.dataset.scene === k);
+    scene = null;
+    if (k === "today") { page.innerHTML = OLD; setDock(); tally(); }
+    else if (k === "loading") renderLoading();
+    else if (k === "failed") renderFailed();
+    else { scene = structuredClone(SCENES[k]); render(); }
+    page.scrollTop = 0;
+    history.replaceState(null, "", "#" + k);
+  }
+  nav.addEventListener("click", (e) => e.target.dataset.scene && show(e.target.dataset.scene));
+  show(ORDER.includes(location.hash.slice(1)) ? location.hash.slice(1) : "booked");
+</script>
+</body>
+</html>

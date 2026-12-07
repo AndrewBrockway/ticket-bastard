@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Mockup: layout options</title>
+<style>
+  /* Mockup only: three takes each on the Gigs home and the To do page, side by side. Same tokens as the app. */
+  :root {
+    --concrete: #111216; --paper: #1b1d23; --ink: #f4f1e8; --muted: #9a9ca6; --line: #32353e;
+    --pink: #ff4f9a; --cobalt: #8ea2ff; --ok: #5ee0a8; --yellow: #f6e04a;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: #08090b; color: var(--ink); font: 15px/1.45 Figtree, ui-sans-serif, system-ui, sans-serif; -webkit-font-smoothing: antialiased; padding: 1.5rem 0 3rem; }
+  h1, h2, h3, .display { font-family: Anton, Impact, "Arial Narrow", sans-serif; font-weight: 400; text-transform: uppercase; letter-spacing: .01em; line-height: 1.02; }
+  button { font: inherit; color: inherit; border: 0; background: none; }
+  .intro { padding: 0 1.5rem; max-width: 60rem; margin: 0 auto 1rem; }
+  .intro h1 { font-size: 2rem; }
+  .intro p, .muted { color: var(--muted); }
+  .set { margin-top: 2rem; }
+  .set > h2 { font-size: 1.5rem; padding: 0 1.5rem; max-width: 60rem; margin: 0 auto; }
+  .row { display: flex; gap: 1.75rem; overflow-x: auto; padding: 1.25rem 1.5rem 1rem; scroll-snap-type: x mandatory; justify-content: safe center; }
+  .option { flex: none; width: 320px; scroll-snap-align: center; }
+  .option h3 { font-size: 1.15rem; margin-bottom: .2rem; }
+  .option h3 b { color: var(--pink); font-weight: 400; }
+  .option > p { font-size: .85rem; color: var(--muted); min-height: 2.6rem; }
+  .procon { font-size: .82rem; margin-top: .8rem; display: grid; gap: .25rem; }
+  .procon span::before { content: "+ "; color: var(--ok); font-weight: 800; }
+  .procon span.con::before { content: "− "; color: var(--pink); }
+
+  .phone { height: 640px; background: var(--concrete); border-radius: 30px; box-shadow: 0 0 0 8px #23252b; overflow: hidden; display: flex; flex-direction: column; margin-top: .8rem; }
+  .top { display: flex; justify-content: space-between; align-items: center; padding: .9rem 1rem .2rem; }
+  .wordmark { font-family: Anton, Impact, sans-serif; text-transform: uppercase; font-size: 1rem; }
+  .wordmark b { color: var(--pink); font-weight: 400; }
+  .avatar { width: 1.8rem; height: 1.8rem; border-radius: 50%; background: var(--paper); box-shadow: inset 0 0 0 1.5px var(--line); font-size: .65rem; font-weight: 800; display: grid; place-items: center; flex: none; }
+  .body { flex: 1; overflow-y: auto; padding: .8rem 1rem 1rem; }
+  .tabs { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--line); background: var(--paper); text-align: center; }
+  .tabs span { padding: .7rem 0 .85rem; font-size: .75rem; font-weight: 700; color: var(--muted); border-top: 3px solid transparent; }
+  .tabs .on { color: var(--ink); border-color: var(--pink); }
+  .badge { display: inline-block; min-width: 1.1rem; padding: 0 .3rem; border-radius: 99px; background: var(--pink); color: #111216; font-size: .68rem; font-weight: 800; }
+  .kicker { font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .09em; color: var(--muted); }
+  .small { font-size: .8rem; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; padding: .4rem .8rem; font-weight: 700; font-size: .8rem; min-height: 34px; }
+  .btn-ink { background: var(--ink); color: #111216; }
+  .btn-pink { background: var(--pink); color: #111216; }
+  .btn-ghost { box-shadow: inset 0 0 0 1.5px var(--line); }
+  .btn-wide { width: 100%; min-height: 46px; font-size: .95rem; }
+  .acts { display: flex; gap: .4rem; flex-wrap: wrap; margin-top: .55rem; }
+  .gap { margin-top: 1.2rem; }
+
+  .flyer { display: grid; grid-template-columns: 1fr 4.6rem; border-radius: 12px; color: #111216; margin-top: .6rem; overflow: hidden; }
+  .flyer > div { padding: .75rem; }
+  .flyer h4 { font-family: Anton, Impact, sans-serif; font-weight: 400; text-transform: uppercase; font-size: 1.15rem; line-height: 1.05; }
+  .flyer p { font-size: .76rem; opacity: .78; margin-top: .2rem; }
+  .flyer .date { border-left: 2px dashed rgb(17 18 22 / .45); text-align: center; display: grid; align-content: center; font-weight: 800; font-size: .62rem; letter-spacing: .06em; }
+  .flyer .date b { font-family: Anton, Impact, sans-serif; font-weight: 400; font-size: 1.7rem; line-height: 1; }
+  .flyer.big h4 { font-size: 1.7rem; }
+
+  /* Option B: one tall hero. */
+  .hero { border-radius: 16px; color: #111216; padding: 1rem; background: var(--pink); }
+  .hero .count { font-family: Anton, Impact, sans-serif; font-size: 3.4rem; line-height: .95; }
+  .hero h4 { font-family: Anton, Impact, sans-serif; font-weight: 400; text-transform: uppercase; font-size: 1.6rem; line-height: 1.05; margin-top: .5rem; }
+  .hero p { font-size: .8rem; opacity: .8; margin-top: .2rem; }
+  .hero .who { display: flex; align-items: center; gap: .3rem; margin-top: .7rem; font-size: .78rem; font-weight: 700; }
+  .hero .avatar { background: rgb(17 18 22 / .14); box-shadow: none; color: #111216; }
+  .hero .btn { background: #111216; color: #fff; }
+  .hero .btn.alt { background: rgb(17 18 22 / .14); color: #111216; }
+  .line { display: grid; grid-template-columns: 2.6rem 1fr auto; gap: .7rem; align-items: center; padding: .65rem 0; border-bottom: 1px solid var(--line); }
+  .line .d { text-align: center; font-size: .6rem; font-weight: 800; letter-spacing: .06em; color: var(--muted); }
+  .line .d b { display: block; font-family: Anton, Impact, sans-serif; font-weight: 400; font-size: 1.3rem; color: var(--ink); line-height: 1; }
+  .line strong { display: block; line-height: 1.2; }
+  .line .sw { width: .6rem; height: 2rem; border-radius: 3px; }
+
+  /* Option C: by month. */
+  .seg { display: grid; grid-template-columns: 1fr 1fr; background: var(--paper); border-radius: 99px; padding: 3px; font-size: .8rem; font-weight: 700; text-align: center; }
+  .seg span { padding: .4rem; border-radius: 99px; color: var(--muted); }
+  .seg .on { background: var(--ink); color: #111216; }
+  .nudge { display: flex; justify-content: space-between; align-items: center; background: var(--paper); border-radius: 12px; padding: .65rem .8rem; margin-top: .7rem; font-size: .85rem; font-weight: 700; box-shadow: inset 3px 0 0 var(--pink); }
+  .month { font-family: Anton, Impact, sans-serif; text-transform: uppercase; font-size: 1.5rem; margin-top: 1.1rem; display: flex; justify-content: space-between; align-items: baseline; }
+  .month span { font: 700 .7rem Figtree, system-ui, sans-serif; color: var(--muted); letter-spacing: .06em; }
+  .strip { display: grid; grid-template-columns: 2.7rem 1fr; border-radius: 10px; overflow: hidden; margin-top: .45rem; background: var(--paper); }
+  .strip .d { color: #111216; text-align: center; padding: .5rem 0; font-size: .58rem; font-weight: 800; letter-spacing: .06em; }
+  .strip .d b { display: block; font-family: Anton, Impact, sans-serif; font-weight: 400; font-size: 1.25rem; line-height: 1; }
+  .strip > div:last-child { padding: .5rem .7rem; }
+  .strip strong { display: block; line-height: 1.2; }
+
+  /* To do. */
+  .todo { display: flex; gap: .7rem; align-items: flex-start; background: var(--paper); border-radius: 12px; padding: .75rem .85rem; margin-top: .5rem; }
+  .dot { width: .6rem; height: .6rem; border-radius: 50%; background: var(--pink); margin-top: .4rem; flex: none; }
+  .dot.soft { background: var(--line); }
+  .todo strong { display: block; line-height: 1.25; }
+  .giggroup { border-radius: 12px; overflow: hidden; margin-top: .7rem; background: var(--paper); }
+  .giggroup header { color: #111216; padding: .55rem .8rem; display: flex; justify-content: space-between; align-items: baseline; }
+  .giggroup header b { font-family: Anton, Impact, sans-serif; font-weight: 400; text-transform: uppercase; font-size: 1.05rem; }
+  .giggroup header span { font-size: .7rem; font-weight: 800; }
+  .giggroup .item { display: flex; justify-content: space-between; align-items: center; gap: .6rem; padding: .6rem .8rem; border-top: 1px solid var(--line); font-size: .88rem; font-weight: 600; }
+  .giggroup .item:first-of-type { border-top: 0; }
+  .card { background: var(--paper); border-radius: 18px; padding: 1.1rem; margin-top: .9rem; box-shadow: 0 6px 0 -2px #23252b, 0 12px 0 -5px #1a1c21; }
+  .card h4 { font-family: Anton, Impact, sans-serif; font-weight: 400; text-transform: uppercase; font-size: 1.7rem; line-height: 1.05; margin: .4rem 0; }
+  .progress { display: flex; gap: 5px; margin-top: .3rem; }
+  .progress i { flex: 1; height: 4px; border-radius: 4px; background: var(--line); }
+  .progress i.on { background: var(--pink); }
+  .person { display: flex; align-items: center; gap: .6rem; padding: .55rem .7rem; border-radius: 10px; box-shadow: inset 0 0 0 1.5px var(--line); margin-top: .45rem; font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="intro">
+  <h1>Layout options</h1>
+  <p>Three takes on the Gigs home and three on To do, with the same gigs in each. Scroll sideways on a phone. Nothing here is clickable.</p>
+</div>
+
+<!-- ======================= GIGS HOME ======================= -->
+<section class="set">
+  <h2>Gigs home</h2>
+  <div class="row">
+
+    <div class="option">
+      <h3><b>A.</b> Poster wall</h3>
+      <p>What the first mockup has: the next gig as a big flyer, the rest as flyers below.</p>
+      <div class="phone">
+        <div class="top"><span class="wordmark">Ticket <b>Bastard</b></span><span class="avatar">AB</span></div>
+        <div class="body">
+          <p class="kicker">Next up. In 4 days</p>
+          <div class="flyer big" style="background:#ff4f9a"><div><h4>The History of Jungle</h4><p>DEPOT, Cardiff. Doors 19:00</p><p>You. 2 tickets from See Tickets</p></div><div class="date">SAT<b>28</b>NOV</div></div>
+          <h3 class="gap" style="font-size:1.3rem">Coming up</h3>
+          <div class="flyer" style="background:#f6e04a"><div><h4>Panic Shack</h4><p>Clwb Ifor Bach, Cardiff</p></div><div class="date">WED<b>2</b>DEC</div></div>
+          <div class="flyer" style="background:#8ea2ff"><div><h4>Kruder &amp; Dorfmeister</h4><p>Tramshed, Cardiff</p></div><div class="date">SUN<b>20</b>DEC</div></div>
+          <div class="flyer" style="background:#5ee0a8"><div><h4>Metallica</h4><p>Principality Stadium, Cardiff</p></div><div class="date">TUE<b>26</b>JAN</div></div>
+        </div>
+        <div class="tabs"><span class="on">Gigs</span><span>To do <i class="badge">3</i></span><span>Money</span><span>Circle</span></div>
+      </div>
+      <div class="procon"><span>Most character: it looks like the brand</span><span>Every gig gets equal weight</span><span class="con">About four gigs per screen, so a busy diary means scrolling</span><span class="con">No actions on the page itself</span></div>
+    </div>
+
+    <div class="option">
+      <h3><b>B.</b> Countdown</h3>
+      <p>The next gig takes over, with the things you'd do for it. Later gigs are a plain list.</p>
+      <div class="phone">
+        <div class="top"><span class="wordmark">Ticket <b>Bastard</b></span><span class="avatar">AB</span></div>
+        <div class="body">
+          <div class="hero">
+            <p class="kicker" style="color:#111216">Next up</p>
+            <div class="count">4 DAYS</div>
+            <h4>The History of Jungle</h4>
+            <p>Sat 28 Nov. DEPOT, Cardiff. Doors 19:00</p>
+            <div class="who"><span class="avatar">AB</span><span class="avatar">+1</span>&nbsp;1 ticket spare</div>
+            <div class="acts"><span class="btn">Tickets</span><span class="btn alt">Getting there</span><span class="btn alt">2 to sort</span></div>
+          </div>
+          <p class="kicker gap">After that</p>
+          <div class="line"><span class="d">WED<b>2</b>DEC</span><span><strong>Panic Shack</strong><span class="small muted">Clwb Ifor Bach. 4 going</span></span><span class="sw" style="background:#f6e04a"></span></div>
+          <div class="line"><span class="d">SUN<b>20</b>DEC</span><span><strong>Kruder &amp; Dorfmeister</strong><span class="small muted">Tramshed. 2 going</span></span><span class="sw" style="background:#8ea2ff"></span></div>
+          <div class="line"><span class="d">TUE<b>26</b>JAN</span><span><strong>Metallica</strong><span class="small muted">Principality Stadium. 1 spare</span></span><span class="sw" style="background:#5ee0a8"></span></div>
+          <div class="line"><span class="d">FRI<b>12</b>FEB</span><span><strong>Gruff Rhys</strong><span class="small muted">The Great Hall. 3 going</span></span><span class="sw" style="background:#ff8a4c"></span></div>
+        </div>
+        <div class="tabs"><span class="on">Gigs</span><span>To do <i class="badge">3</i></span><span>Money</span><span>Circle</span></div>
+      </div>
+      <div class="procon"><span>Best on the day: tickets and travel are one tap away</span><span>Twice as many later gigs fit on screen</span><span class="con">The flyer look is reduced to one card and a colour bar</span><span class="con">Weak when the next gig is months off</span></div>
+    </div>
+
+    <div class="option">
+      <h3><b>C.</b> Diary</h3>
+      <p>Gigs grouped by month, with a switch to past gigs and a nudge when something needs you.</p>
+      <div class="phone">
+        <div class="top"><span class="wordmark">Ticket <b>Bastard</b></span><span class="avatar">AB</span></div>
+        <div class="body">
+          <div class="seg"><span class="on">Coming up (5)</span><span>Been (12)</span></div>
+          <div class="nudge"><span>3 things need you</span><span>›</span></div>
+          <div class="month">November <span>IN 4 DAYS</span></div>
+          <div class="strip"><div class="d" style="background:#ff4f9a">SAT<b>28</b></div><div><strong>The History of Jungle</strong><span class="small muted">DEPOT, Cardiff. 1 ticket spare</span></div></div>
+          <div class="month">December</div>
+          <div class="strip"><div class="d" style="background:#f6e04a">WED<b>2</b></div><div><strong>Panic Shack</strong><span class="small muted">Clwb Ifor Bach. 4 going</span></div></div>
+          <div class="strip"><div class="d" style="background:#8ea2ff">SUN<b>20</b></div><div><strong>Kruder &amp; Dorfmeister</strong><span class="small muted">Tramshed. 2 going</span></div></div>
+          <div class="month">January</div>
+          <div class="strip"><div class="d" style="background:#5ee0a8">TUE<b>26</b></div><div><strong>Metallica</strong><span class="small muted">Principality Stadium. 1 spare</span></div></div>
+          <div class="month">February</div>
+          <div class="strip"><div class="d" style="background:#ff8a4c">FRI<b>12</b></div><div><strong>Gruff Rhys</strong><span class="small muted">The Great Hall. 3 going</span></div></div>
+        </div>
+        <div class="tabs"><span class="on">Gigs</span><span>To do <i class="badge">3</i></span><span>Money</span><span>Circle</span></div>
+      </div>
+      <div class="procon"><span>Scales to a heavy gig-goer: easy to scan a whole season</span><span>Past gigs are one tap away, which suits "I was there"</span><span class="con">The next gig doesn't stand out much</span><span class="con">Closest to a generic calendar app</span></div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ======================= TO DO ======================= -->
+<section class="set">
+  <h2>To do</h2>
+  <div class="row">
+
+    <div class="option">
+      <h3><b>A.</b> By urgency</h3>
+      <p>What the first mockup has: one list, soonest first, grouped by when it matters.</p>
+      <div class="phone">
+        <div class="top"><span class="wordmark">Ticket <b>Bastard</b></span><span class="avatar">AB</span></div>
+        <div class="body">
+          <h3 style="font-size:1.7rem">To do</h3>
+          <p class="kicker gap">This week</p>
+          <div class="todo"><span class="dot"></span><div><strong>1 ticket not assigned</strong><span class="small muted">The History of Jungle. Sat 28 Nov</span><div class="acts"><span class="btn btn-ink">Assign it</span><span class="btn btn-ghost">Sell it</span></div></div></div>
+          <div class="todo"><span class="dot"></span><div><strong>Gemma hasn't said she's going</strong><span class="small muted">Panic Shack. Wed 2 Dec</span><div class="acts"><span class="btn btn-ink">Nudge Gemma</span></div></div></div>
+          <p class="kicker gap">Emails we couldn't place</p>
+          <div class="todo"><span class="dot"></span><div><strong>"Your order is confirmed #88213"</strong><span class="small muted">From Gigantic. No date found</span><div class="acts"><span class="btn btn-ink">Attach</span><span class="btn btn-ghost">New gig</span><span class="btn btn-ghost">Dismiss</span></div></div></div>
+          <p class="kicker gap">Money</p>
+          <div class="todo"><span class="dot soft"></span><div><strong>Nicola owes you £23.88</strong><span class="small muted">Panic Shack</span></div></div>
+        </div>
+        <div class="tabs"><span>Gigs</span><span class="on">To do <i class="badge">3</i></span><span>Money</span><span>Circle</span></div>
+      </div>
+      <div class="procon"><span>The most pressing thing is always at the top</span><span>Room for chores that aren't about a gig</span><span class="con">One gig's chores are scattered across groups</span><span class="con">Gets long with a busy diary</span></div>
+    </div>
+
+    <div class="option">
+      <h3><b>B.</b> By gig</h3>
+      <p>Each gig is a card holding everything left to sort for it, soonest gig first.</p>
+      <div class="phone">
+        <div class="top"><span class="wordmark">Ticket <b>Bastard</b></span><span class="avatar">AB</span></div>
+        <div class="body">
+          <h3 style="font-size:1.7rem">To do</h3>
+          <div class="giggroup"><header style="background:#ff4f9a"><b>The History of Jungle</b><span>SAT 28 NOV</span></header>
+            <div class="item"><span>1 ticket not assigned</span><span class="btn btn-ink">Assign</span></div>
+            <div class="item"><span>Plan the journey</span><span class="btn btn-ghost">Open</span></div>
+          </div>
+          <div class="giggroup"><header style="background:#f6e04a"><b>Panic Shack</b><span>WED 2 DEC</span></header>
+            <div class="item"><span>Gemma hasn't confirmed</span><span class="btn btn-ink">Nudge</span></div>
+            <div class="item"><span>Nicola owes you £23.88</span><span class="btn btn-ghost">Paid</span></div>
+            <div class="item"><span>Gemma owes you £23.88</span><span class="btn btn-ghost">Paid</span></div>
+          </div>
+          <div class="giggroup"><header style="background:#5ee0a8"><b>Metallica</b><span>TUE 26 JAN</span></header>
+            <div class="item"><span>Check the details we read</span><span class="btn btn-ghost">Check</span></div>
+          </div>
+          <p class="kicker gap">Not tied to a gig</p>
+          <div class="todo"><span class="dot"></span><div><strong>Email we couldn't place</strong><span class="small muted">"Your order is confirmed #88213"</span></div></div>
+        </div>
+        <div class="tabs"><span>Gigs</span><span class="on">To do <i class="badge">3</i></span><span>Money</span><span>Circle</span></div>
+      </div>
+      <div class="procon"><span>Matches how people think: "what's left for Saturday?"</span><span>Compact: one row per chore, one button each</span><span class="con">Unplaced emails and expired access sit awkwardly at the bottom</span><span class="con">Overlaps with each gig's own page</span></div>
+    </div>
+
+    <div class="option">
+      <h3><b>C.</b> One at a time</h3>
+      <p>A stack of cards. Deal with the top one or skip it, and the next comes up.</p>
+      <div class="phone">
+        <div class="top"><span class="wordmark">Ticket <b>Bastard</b></span><span class="avatar">AB</span></div>
+        <div class="body">
+          <div style="display:flex;justify-content:space-between;align-items:baseline"><h3 style="font-size:1.7rem">To do</h3><span class="small muted">1 of 5</span></div>
+          <div class="progress"><i class="on"></i><i></i><i></i><i></i><i></i></div>
+          <div class="card">
+            <p class="kicker" style="color:var(--pink)">Sat 28 Nov. In 4 days</p>
+            <h4>Who's having the spare ticket?</h4>
+            <p class="small muted">The History of Jungle. You have 2 tickets and 1 isn't assigned.</p>
+            <div class="person"><span class="avatar">NB</span>Nicola</div>
+            <div class="person"><span class="avatar">JD</span>John</div>
+            <div class="person"><span class="avatar">+</span>Someone else</div>
+            <div class="acts" style="margin-top:.9rem"><span class="btn btn-ghost btn-wide">Sell it instead</span></div>
+          </div>
+          <p class="small muted" style="text-align:center;margin-top:1.3rem;text-decoration:underline">Skip for now</p>
+          <p class="small muted" style="text-align:center;margin-top:.9rem">Up next: Gemma hasn't said she's going</p>
+        </div>
+        <div class="tabs"><span>Gigs</span><span class="on">To do <i class="badge">3</i></span><span>Money</span><span>Circle</span></div>
+      </div>
+      <div class="procon"><span>Fastest to clear on a phone: the answer is right on the card</span><span>Never looks overwhelming</span><span class="con">You can't see the whole list at a glance</span><span class="con">Most work to build: every chore type needs its own card</span></div>
+    </div>
+
+  </div>
+</section>
+</body>
+</html>

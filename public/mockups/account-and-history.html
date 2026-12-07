@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Mockup: Sign-in, account and gig history</title>
+<style>
+  /* Mockup only. Colours are the app's tokens; the display face falls back to Impact because the app's Anton is bundled by Next. */
+  :root {
+    --concrete: #111216; --paper: #1b1d23; --ink: #f4f1e8; --muted: #9a9ca6; --line: #32353e;
+    --pink: #ff4f9a; --cobalt: #8ea2ff; --ok: #5ee0a8; --warn: #ffb454; --warn-soft: #3a2a10; --ok-soft: #12352a;
+    --danger: #ff7a6b; --yellow: #f6e04a;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: #08090b; color: var(--ink); font: 16px/1.45 Figtree, ui-sans-serif, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  h1, h2, h3, .wordmark { font-family: Anton, Impact, "Arial Narrow", sans-serif; font-weight: 400; text-transform: uppercase; letter-spacing: .01em; line-height: 1.02; }
+  button, input { font: inherit; color: inherit; }
+  button { border: 0; background: none; cursor: pointer; }
+  a { color: inherit; }
+  :focus-visible { outline: 2px solid var(--cobalt); outline-offset: 2px; }
+
+  .stage { display: flex; gap: 2.5rem; justify-content: center; align-items: flex-start; padding: 2rem 1rem; }
+  .index { width: 16rem; position: sticky; top: 2rem; }
+  .index h2 { font-size: 1.5rem; margin-bottom: .25rem; }
+  .index p { color: var(--muted); font-size: .85rem; margin-bottom: 1rem; }
+  .index button { display: block; width: 100%; text-align: left; padding: .45rem .7rem; border-radius: 8px; color: var(--muted); font-size: .9rem; }
+  .index button[aria-current] { background: var(--paper); color: var(--ink); font-weight: 700; }
+  .index .group { margin: 1rem 0 .3rem; font-size: .7rem; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
+  .switch { display: flex; gap: .3rem; background: var(--paper); border-radius: 99px; padding: .25rem; margin-bottom: .5rem; }
+  .index .switch button { flex: 1; text-align: center; border-radius: 99px; padding: .35rem .5rem; font-size: .8rem; }
+  .index .switch button[aria-pressed="true"] { background: var(--ink); color: #111216; font-weight: 700; }
+  .phone { width: 390px; height: 800px; flex: none; background: var(--concrete); border-radius: 36px; box-shadow: 0 0 0 10px #23252b, 0 30px 80px #000; overflow: hidden; position: relative; }
+  @media (max-width: 720px) {
+    body { background: var(--concrete); }
+    .stage { padding: 0; flex-direction: column-reverse; }
+    .index { width: 100%; position: static; padding: 1rem; }
+    .phone { width: 100vw; height: 100dvh; border-radius: 0; box-shadow: none; }
+  }
+
+  .screen { display: none; flex-direction: column; height: 100%; position: relative; }
+  .screen.on { display: flex; }
+  .body { flex: 1; overflow-y: auto; padding: 1rem 1.25rem 1.5rem; }
+  .top { display: flex; justify-content: space-between; align-items: center; padding: 1rem 1.25rem .25rem; }
+  .wordmark { font-size: 1.35rem; }
+  .wordmark b { color: var(--pink); font-weight: 400; }
+  .avatar { width: 2.25rem; height: 2.25rem; border-radius: 50%; background: var(--paper); box-shadow: inset 0 0 0 1.5px var(--line); font-size: .75rem; font-weight: 800; display: grid; place-items: center; }
+  .textlink { color: var(--muted); font-size: .9rem; text-decoration: underline; text-underline-offset: 3px; }
+  .kicker { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .09em; color: var(--muted); }
+  .muted { color: var(--muted); }
+  .small { font-size: .85rem; }
+  h1 { font-size: 2.4rem; margin: .3rem 0 .4rem; }
+  h2 { font-size: 1.35rem; margin: 1.4rem 0 .2rem; }
+
+  .btn { display: flex; align-items: center; justify-content: center; gap: .6rem; border-radius: 999px; padding: .75rem 1rem; font-weight: 700; width: 100%; min-height: 48px; text-decoration: none; }
+  .btn-pink { background: var(--pink); color: #111216; }
+  .btn-ink { background: var(--ink); color: #111216; }
+  .btn-ghost { box-shadow: inset 0 0 0 1.5px var(--line); }
+  .btn-danger { background: var(--danger); color: #111216; }
+  .btn-danger-ghost { box-shadow: inset 0 0 0 1.5px var(--danger); color: var(--danger); }
+  /* Google's branding rules: the colour G on a white, dark or neutral button, never a brand colour. */
+  .btn-google { background: #fff; color: #1f1f1f; box-shadow: inset 0 0 0 1px #747775; }
+  .btn-google svg { width: 1.2rem; height: 1.2rem; flex: none; }
+  .btn:disabled { opacity: .4; cursor: not-allowed; }
+  .btn-mid { width: auto; min-height: 44px; padding: .5rem 1rem; font-size: .9rem; }
+  .panel { background: var(--paper); border-radius: 14px; padding: 1rem; margin-top: .8rem; }
+  .panel h2 { margin-top: 0; }
+  .field { width: 100%; min-height: 48px; border-radius: 12px; background: var(--concrete); border: 1.5px solid var(--line); padding: .6rem .8rem; margin-top: .3rem; }
+  .note { background: var(--warn-soft); color: var(--warn); border-radius: 10px; padding: .6rem .8rem; font-size: .82rem; margin-top: .9rem; }
+  .design { background: #1d2440; color: #c9d2ff; border-radius: 10px; padding: .6rem .8rem; font-size: .8rem; margin-bottom: .9rem; }
+  .or { display: flex; align-items: center; gap: .7rem; color: var(--muted); font-size: .8rem; margin: .8rem 0; }
+  .or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+  /* Homepage */
+  .flyers { display: grid; gap: .6rem; margin-top: 1.2rem; }
+  .flyer { background: var(--paper); border-radius: 14px; padding: 1rem; border-top: 5px solid var(--f); }
+  .flyer h2 { margin: 0 0 .3rem; }
+  .features { margin-top: 1.4rem; display: grid; gap: .8rem; padding: 0; list-style: none; }
+  .features li { padding-left: .9rem; border-left: 3px solid var(--f); font-size: .92rem; }
+  .features b { display: block; }
+  .foot { border-top: 1px solid var(--line); margin-top: 1.4rem; padding-top: 1rem; display: flex; gap: 1rem; flex-wrap: wrap; font-size: .8rem; color: var(--muted); }
+
+  /* Account menu: a bottom sheet on phones, an anchored dropdown from tablet width up. */
+  .backdrop { position: absolute; inset: 0; background: rgb(0 0 0 / .55); display: none; }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--paper); border-radius: 20px 20px 0 0; padding: .6rem 1.25rem 1.25rem; display: none; box-shadow: 0 -20px 60px #000; }
+  .menu-open .backdrop, .menu-open .sheet { display: block; }
+  .sheet .grab { width: 2.5rem; height: 4px; border-radius: 2px; background: var(--line); margin: 0 auto .8rem; }
+  .sheet .who { padding-bottom: .8rem; border-bottom: 1px solid var(--line); }
+  .sheet ul { list-style: none; padding: .4rem 0; }
+  .sheet li button { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 52px; text-align: left; font-weight: 600; font-size: 1.02rem; }
+  .sheet li button span { color: var(--muted); font-weight: 400; font-size: .85rem; }
+  .sheet .out { border-top: 1px solid var(--line); padding-top: .4rem; }
+  .sheet .out button { min-height: 52px; width: 100%; text-align: left; font-weight: 600; color: var(--muted); }
+  .dropdown { background: var(--paper); border-radius: 14px; padding: .8rem 1rem; box-shadow: inset 0 0 0 1.5px var(--line); width: 15rem; margin: .8rem 0 0 auto; font-size: .9rem; }
+  .dropdown hr { border: 0; border-top: 1px solid var(--line); margin: .5rem 0; }
+  .dropdown p { padding: .3rem 0; }
+  .ghostcard { background: var(--paper); border-radius: 14px; height: 5.5rem; margin-top: .8rem; opacity: .6; }
+
+  /* Account page */
+  dl.facts { display: grid; grid-template-columns: auto 1fr; gap: .35rem 1rem; margin-top: .6rem; font-size: .92rem; }
+  dl.facts dt { color: var(--muted); }
+  dl.facts dd { text-align: right; overflow-wrap: anywhere; }
+  .device { display: flex; justify-content: space-between; gap: .8rem; padding: .6rem 0; border-top: 1px solid var(--line); font-size: .9rem; }
+  .device:first-of-type { margin-top: .6rem; }
+  .pill { font-size: .72rem; font-weight: 800; padding: .15rem .5rem; border-radius: 99px; background: var(--ok-soft); color: var(--ok); white-space: nowrap; align-self: center; }
+  .dev-count, .dev-list { display: none; }
+  body.dev-count .dev-count, body.dev-list .dev-list { display: block; }
+  ul.goes { margin: .6rem 0 0; padding-left: 1.1rem; font-size: .9rem; display: grid; gap: .3rem; }
+
+  /* Gig history */
+  .hero { background: var(--yellow); color: #111216; border-radius: 14px; padding: .9rem 1rem; margin-top: .8rem; display: flex; align-items: center; gap: .9rem; }
+  .hero strong { font: 400 2.6rem/1 Anton, Impact, sans-serif; }
+  .hero span { font-weight: 700; line-height: 1.2; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin-top: .5rem; }
+  .stats div { background: var(--paper); border-radius: 12px; padding: .6rem .7rem; }
+  .stats strong { display: block; font: 400 1.5rem/1.1 Anton, Impact, sans-serif; }
+  .stats span { font-size: .75rem; color: var(--muted); }
+  .year { display: flex; align-items: baseline; gap: .6rem; }
+  .year span { font: 600 .8rem Figtree, system-ui, sans-serif; color: var(--muted); text-transform: none; letter-spacing: 0; }
+  .gig { background: var(--paper); border-radius: 14px; margin-top: .6rem; display: grid; grid-template-columns: 4.2rem 1fr; overflow: hidden; }
+  .gig .date { border-right: 2px dashed var(--line); padding: .8rem .4rem; text-align: center; display: grid; align-content: center; }
+  .gig .date b { font: 400 1.6rem/1 Anton, Impact, sans-serif; }
+  .gig .date span { font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  .gig .info { padding: .75rem .9rem .6rem; min-width: 0; }
+  .gig h3 { font-size: 1.25rem; }
+  .gig .links { display: flex; flex-wrap: wrap; gap: .2rem 1rem; margin-top: .45rem; font-size: .85rem; }
+  .gig .links a, .gig .links button { text-decoration: underline; text-underline-offset: 3px; padding: .3rem 0; }
+  .tag { font-size: .68rem; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--ok); }
+  .stars { display: flex; margin: .3rem 0 0 -.55rem; }
+  .stars button { width: 44px; height: 44px; font-size: 1.5rem; line-height: 1; color: var(--line); }
+  .stars button.lit { color: var(--yellow); }
+  .there { display: flex; align-items: center; gap: .5rem; font-size: .82rem; color: var(--muted); min-height: 36px; }
+  .there input { width: 1.1rem; height: 1.1rem; accent-color: var(--pink); }
+  .empty { text-align: center; padding: 3rem 1rem; }
+</style>
+</head>
+<body class="dev-none">
+<div class="stage">
+  <aside class="index" aria-label="Screens">
+    <h2>Sign-in, account and gig history</h2>
+    <p>Phone mockup from Fox, Sarah, Bob and Gav. Buttons, the menu, stars and the delete check all work. Nothing is saved or sent, and the gigs are made up.</p>
+    <p class="group">Signed-in devices</p>
+    <div class="switch" role="group" aria-label="Signed-in devices">
+      <button aria-pressed="true" data-dev="none">None</button>
+      <button aria-pressed="false" data-dev="count">Count</button>
+      <button aria-pressed="false" data-dev="list">List</button>
+    </div>
+    <div id="index"></div>
+  </aside>
+
+  <main class="phone">
+
+    <!-- Homepage today -->
+    <section class="screen" id="home-now" data-title="Today" data-group="Homepage">
+      <div class="top"><span class="wordmark">Ticket <b>Bastard</b></span></div>
+      <div class="body">
+        <p class="design">Today's page, for comparison. Sign-in is said three ways before the fold: a button, a form and a paragraph.</p>
+        <h1 style="font-size:2.9rem">Who bought the tickets, who's going, and who still owes.</h1>
+        <p class="muted" style="margin-top:.8rem">Connect your mailbox and every gig you've booked turns up in one place, from whichever site you bought it. Assign tickets to friends, see who's paid, get everyone a calendar invite, and sell the spares while there's still time.</p>
+        <button class="btn btn-pink" style="margin-top:1.2rem;width:auto;padding-inline:1.5rem">Continue with Google</button>
+        <label class="small muted" style="display:block;margin-top:1.2rem">Or sign in with any email address<input class="field" placeholder="you@icloud.com"></label>
+        <button class="btn btn-ghost btn-mid" style="margin-top:.6rem">Email me a link</button>
+        <p class="small muted" style="margin-top:1rem">Signing in shares only your name and email address. Once you're in, you choose how your tickets get here: connect Gmail or Outlook (read-only, ticket emails only), or forward ticket emails to your own Ticket Bastard address.</p>
+        <div class="flyers">
+          <div class="flyer" style="--f:var(--pink)"><h2>It finds the tickets</h2><p class="muted small">Receipts from Ticketmaster, See Tickets, Gigantic, DICE, venue box offices and more, read as they land.</p></div>
+          <div class="flyer" style="--f:var(--cobalt)"><h2>It keeps score</h2><p class="muted small">Assign seats to friends and it works out who owes whom, across every gig, with one running balance.</p></div>
+          <div class="flyer" style="--f:var(--yellow)"><h2>It gets you there</h2><p class="muted small">Calendar invites, a still-going check two weeks out, directions, parking and the weather on the night.</p></div>
+        </div>
+        <h2>What we do with your email</h2>
+        <p class="muted small">If you connect Gmail or Outlook, Ticket Bastard gets read-only access and looks only for ticket emails… <span class="textlink">Read the privacy policy</span></p>
+        <div class="foot"><span>© 2026 Ticket Bastard</span><span class="textlink">Privacy policy</span><span class="textlink">hello@ticket-bastard.com</span></div>
+      </div>
+    </section>
+
+    <!-- Homepage proposed -->
+    <section class="screen" id="home" data-title="Proposed">
+      <div class="top"><span class="wordmark">Ticket <b>Bastard</b></span></div>
+      <div class="body">
+        <p class="design">Fox: one sign-in panel whose heading says it also creates the account. Smaller headline, one sentence, features as a plain list. The data section stays because Google's verification needs it.</p>
+        <h1>Who bought the tickets, who's going, and who still owes.</h1>
+        <p class="muted">Connect your mailbox and every gig you've booked turns up in one place. See who's going and who owes.</p>
+
+        <div class="panel">
+          <h2>Sign in or create an account</h2>
+          <button class="btn btn-google" style="margin-top:.8rem" data-go="menu">
+            <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+            Sign in with Google
+          </button>
+          <p class="or">or</p>
+          <label class="small muted" for="em">Email address</label>
+          <input class="field" id="em" type="email" autocomplete="email" placeholder="you@icloud.com">
+          <button class="btn btn-ghost" style="margin-top:.6rem" id="sendlink">Email me a sign-in link</button>
+          <p class="small" id="sent" role="status" hidden style="margin-top:.7rem">Check your inbox for a sign-in link. It works once and expires in 15 minutes.</p>
+          <p class="small muted" style="margin-top:.8rem">New here? Either one sets up your account. We only get your name and email address.</p>
+        </div>
+
+        <ul class="features">
+          <li style="--f:var(--pink)"><b>It finds the tickets</b><span class="muted">From Ticketmaster, See Tickets, DICE, venue box offices and more.</span></li>
+          <li style="--f:var(--cobalt)"><b>It keeps score</b><span class="muted">Who's going, who's paid, and one running balance between friends.</span></li>
+          <li style="--f:var(--yellow)"><b>It gets you there</b><span class="muted">Calendar invites, directions, and a still-going check two weeks out.</span></li>
+        </ul>
+
+        <h2>What we do with your Google data</h2>
+        <p class="muted small">If you connect Gmail or Outlook, Ticket Bastard gets read-only access and looks only for ticket emails: orders, transfers, resales and changes to a gig. It pulls out the ticket details and doesn't keep the emails. It never sends, moves or deletes anything. No adverts, no tracking, and your data is never sold.</p>
+        <p class="small" style="margin-top:.5rem"><span class="textlink">Read the privacy policy</span></p>
+        <div class="foot"><span>© 2026 Ticket Bastard</span><span class="textlink">Privacy policy</span><span class="textlink">hello@ticket-bastard.com</span></div>
+      </div>
+    </section>
+
+    <!-- Account menu -->
+    <section class="screen menu-open" id="menu" data-title="Account menu" data-group="Signed in">
+      <div class="top"><span class="wordmark">Ticket <b>Bastard</b></span><button class="avatar" id="avatar" aria-label="Account menu" aria-expanded="true" aria-controls="sheet">AB</button></div>
+      <div class="body">
+        <p class="design">Tap AB to open and close. A bottom sheet on a phone; the same list as a dropdown under the avatar on a wider screen (drawn below). The header's Sign out button and the name beside the avatar go.</p>
+        <h1>Gigs</h1>
+        <div class="ghostcard"></div>
+        <p class="kicker" style="margin-top:1.2rem">On a wider screen</p>
+        <div class="dropdown" aria-hidden="true">
+          <p><b>Andy Brockway</b><br><span class="muted small">andy@example.com</span></p><hr>
+          <p>Gig history</p><p>Mailboxes</p><p>Account</p><hr>
+          <p class="muted">Sign out</p>
+        </div>
+      </div>
+      <div class="backdrop" data-close></div>
+      <nav class="sheet" id="sheet" aria-label="Account">
+        <div class="grab"></div>
+        <p class="who"><b>Andy Brockway</b><br><span class="muted small">andy@example.com</span></p>
+        <ul>
+          <li><button data-go="history">Gig history <span>8 gigs</span></button></li>
+          <li><button data-go="mailboxes-stub">Mailboxes <span>Gmail connected</span></button></li>
+          <li><button data-go="account">Account</button></li>
+        </ul>
+        <p class="out"><button data-go="home">Sign out</button></p>
+      </nav>
+    </section>
+
+    <!-- Account -->
+    <section class="screen" id="account" data-title="Account">
+      <div class="top"><button class="textlink" data-go="menu">‹ Gigs</button><span class="avatar">AB</span></div>
+      <div class="body">
+        <p class="design">Three panels. No "suspend": Sarah, Fox and Bob all say disconnecting your mailboxes is the take-a-break option. Bob would ship "Sign out everywhere" with no device count: a count needs a new sessions table and really counts browsers, not devices. The Signed-in devices switch shows the count and list versions.</p>
+        <h1>Account</h1>
+
+        <div class="panel">
+          <h2>Your account</h2>
+          <dl class="facts">
+            <dt>Name</dt><dd>Andy Brockway</dd>
+            <dt>Email</dt><dd>andy@example.com</dd>
+            <dt>Member since</dt><dd>14 March 2026</dd>
+          </dl>
+        </div>
+
+        <div class="panel">
+          <h2>Signing in</h2>
+          <p class="small muted" style="margin-top:.4rem">You sign in with Google or an email link sent to andy@example.com.</p>
+          <p class="dev-count" style="margin-top:.8rem"><b>Signed in on 3 devices</b></p>
+          <div class="dev-list">
+            <div class="device"><span><b>Chrome on Windows</b><br><span class="muted small">Signed in 2 November · active now</span></span><span class="pill">This device</span></div>
+            <div class="device"><span><b>Safari on iPhone</b><br><span class="muted small">Signed in 19 October · active yesterday</span></span></div>
+            <div class="device"><span><b>Safari on iPad</b><br><span class="muted small">Signed in 3 September · active 12 days ago</span></span></div>
+          </div>
+          <button class="btn btn-ghost" style="margin-top:.9rem" id="everywhere">Sign out everywhere</button>
+          <p class="small muted" id="everywhere-note" role="status" style="margin-top:.5rem">You'll stay signed in here.</p>
+        </div>
+
+        <div class="panel">
+          <h2>Delete account</h2>
+          <p class="small muted" style="margin-top:.4rem">This removes your tickets, mailbox connections and gig history. Friends keep their own record of what was owed.</p>
+          <button class="btn btn-danger-ghost" style="margin-top:.9rem" data-go="delete">Delete my account</button>
+          <p class="small muted" style="margin-top:.7rem">Just want a break? <button class="textlink" data-go="mailboxes-stub">Disconnect your mailboxes</button> and we stop reading for tickets.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Delete confirmation -->
+    <section class="screen" id="delete" data-title="Delete account">
+      <div class="top"><button class="textlink" data-go="account">‹ Account</button><span class="avatar">AB</span></div>
+      <div class="body">
+        <p class="design">One confirmation screen. Sarah's rule: deleting removes everything that is yours and nothing that is your friends'. Bob adds a 14-day grace period, because a mistake here lands on your friends too, and a fresh sign-in before this screen. Type the address to enable the button.</p>
+        <h1>Delete your account?</h1>
+        <p class="muted">We sign you out everywhere and disconnect your mailboxes straight away, then delete everything after 14 days. Sign in before then to change your mind.</p>
+        <div class="panel">
+          <p class="kicker">What goes</p>
+          <ul class="goes">
+            <li>Your tickets, bookings and gig history</li>
+            <li>Your Gmail connection and forwarding address</li>
+            <li>Your "I was there" marks and ratings</li>
+            <li>Your sign-in on every device</li>
+          </ul>
+          <p class="kicker" style="margin-top:1rem">What stays</p>
+          <ul class="goes">
+            <li>Friends keep their own tickets and what was owed. You show as "Andy (left)", with no email address.</li>
+            <li>Andy's gig crew passes to Sam, its longest-standing member.</li>
+            <li>Gigs we added to your Google Calendar stay in your calendar.</li>
+          </ul>
+        </div>
+        <p class="note">2 friends hold tickets in your bookings, and Sam still owes you £42.00. <button class="textlink" style="color:inherit">Settle up first?</button></p>
+        <label class="small muted" for="confirm" style="display:block;margin-top:1.2rem">Type andy@example.com to confirm</label>
+        <input class="field" id="confirm" type="email" autocomplete="off">
+        <button class="btn btn-danger" style="margin-top:.8rem" id="delete-btn" disabled>Delete my account</button>
+        <button class="btn btn-ghost" style="margin-top:.5rem" data-go="account">Keep my account</button>
+      </div>
+    </section>
+
+    <!-- Gig history -->
+    <section class="screen" id="history" data-title="Gig history" data-group="Gig history">
+      <div class="top"><button class="textlink" data-go="menu">‹ Gigs</button><span class="avatar">AB</span></div>
+      <div class="body">
+        <p class="design">Private page of past gigs you held a ticket for or marked "I was there". Gav's hero stat is grassroots rooms supported, never money spent. Stars are yours alone. Setlists are plain links out to setlist.fm; we store nothing.</p>
+        <h1>Gig history</h1>
+        <div class="hero"><strong>4</strong><span>grassroots venues supported</span></div>
+        <div class="stats">
+          <div><strong>8</strong><span>gigs</span></div>
+          <div><strong>8</strong><span>artists</span></div>
+          <div><strong>8</strong><span>venues</span></div>
+        </div>
+        <p class="small muted" style="margin-top:.8rem">Only you can see this page and your ratings. "I was there" adds one to the gig's public count, never your name.</p>
+        <div id="gigs"></div>
+      </div>
+    </section>
+
+    <section class="screen" id="history-empty" data-title="Gig history, empty">
+      <div class="top"><button class="textlink" data-go="menu">‹ Gigs</button><span class="avatar">AB</span></div>
+      <div class="body">
+        <h1>Gig history</h1>
+        <div class="empty">
+          <h2>No past gigs yet</h2>
+          <p class="muted" style="margin:.5rem 0 1.2rem">Connect a mailbox and we'll find the ones you've been to.</p>
+          <button class="btn btn-pink" data-go="mailboxes-stub">Go to Mailboxes</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen" id="mailboxes-stub" data-title="Mailboxes (exists)">
+      <div class="top"><button class="textlink" data-go="menu">‹ Gigs</button><span class="avatar">AB</span></div>
+      <div class="body">
+        <h1>Mailboxes</h1>
+        <p class="muted">Already live. Nothing changes here except that its Sign out link moves into the account menu.</p>
+      </div>
+    </section>
+
+  </main>
+</div>
+<p class="sr" aria-live="polite" id="live"></p>
+
+<script>
+  // Made-up sample gigs. Artists and venues are real names used for illustration; none of these nights is claimed to have happened.
+  const GIGS = [
+    { y: 2026, d: "23", m: "May", wd: "Sat", artist: "Rat Salad All-Dayer", venue: "The Moon, Cardiff", withWho: "with Sam", grassroots: true, setlist: false, there: true, stars: 5 },
+    { y: 2026, d: "9", m: "Apr", wd: "Thu", artist: "Getdown Services", venue: "Thekla, Bristol", withWho: "with Sam and Priya", grassroots: true, setlist: true, there: true, stars: 4 },
+    { y: 2026, d: "6", m: "Mar", wd: "Fri", artist: "Adwaith", venue: "Clwb Ifor Bach, Cardiff", withWho: "on your own", grassroots: true, setlist: false, there: false, stars: 0 },
+    { y: 2026, d: "21", m: "Feb", wd: "Sat", artist: "Panic Shack", venue: "Tramshed, Cardiff", withWho: "with Priya, Jo and Dan", grassroots: false, setlist: true, there: true, stars: 5 },
+    { y: 2025, d: "12", m: "Dec", wd: "Fri", artist: "Stereophonics", venue: "Utilita Arena Cardiff", withWho: "with Mum and Dad", grassroots: false, setlist: true, there: false, stars: 3 },
+    { y: 2025, d: "14", m: "Nov", wd: "Fri", artist: "English Teacher", venue: "SWX, Bristol", withWho: "with Sam", grassroots: false, setlist: true, there: false, stars: 0 },
+    { y: 2025, d: "3", m: "Oct", wd: "Fri", artist: "Self Esteem", venue: "Bristol Beacon", withWho: "with Priya", grassroots: false, setlist: true, there: true, stars: 4 },
+    { y: 2025, d: "17", m: "Sep", wd: "Wed", artist: "Dead Pylons", venue: "The Louisiana, Bristol", withWho: "with Sam", grassroots: true, setlist: false, there: false, stars: 0 },
+  ];
+  const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  const starRow = (g, i) =>
+    `<div class="stars" role="radiogroup" aria-label="Your rating for ${esc(g.artist)}" data-gig="${i}">` +
+    [1, 2, 3, 4, 5].map((n) => `<button role="radio" aria-checked="${g.stars === n}" aria-label="${n} of 5 stars" class="${n <= g.stars ? "lit" : ""}" data-star="${n}">★</button>`).join("") +
+    `</div>`;
+  function renderGigs() {
+    let html = "";
+    for (const y of [...new Set(GIGS.map((g) => g.y))]) {
+      const rows = GIGS.filter((g) => g.y === y);
+      html += `<h2 class="year">${y} <span>${rows.length} gigs</span></h2>`;
+      for (const g of rows) {
+        const i = GIGS.indexOf(g);
+        html += `<article class="gig"><div class="date"><span>${g.wd}</span><b>${g.d}</b><span>${g.m}</span></div><div class="info">
+          ${g.grassroots ? '<p class="tag">Grassroots venue</p>' : ""}
+          <h3>${esc(g.artist)}</h3>
+          <p class="small">${esc(g.venue)} <span class="muted">· ${g.withWho}</span></p>
+          ${starRow(g, i)}
+          <label class="there"><input type="checkbox" ${g.there ? "checked" : ""} data-there="${i}"> I was there</label>
+          <p class="links"><a href="#history">Gig page</a>${
+            g.setlist
+              ? '<a href="#history">Setlist on setlist.fm ↗</a>'
+              : '<span class="muted">No setlist yet. Were you there? <a href="#history">Add it on setlist.fm ↗</a></span>'
+          }</p>
+        </div></article>`;
+      }
+    }
+    document.getElementById("gigs").innerHTML = html;
+  }
+  renderGigs();
+
+  // Index of screens, as in the other mockups.
+  const screens = [...document.querySelectorAll(".screen")];
+  const index = document.getElementById("index");
+  for (const s of screens) {
+    if (s.dataset.group) index.insertAdjacentHTML("beforeend", `<p class="group">${s.dataset.group}</p>`);
+    index.insertAdjacentHTML("beforeend", `<button data-go="${s.id}">${s.dataset.title}</button>`);
+  }
+  const live = document.getElementById("live");
+  const menu = document.getElementById("menu");
+  const avatar = document.getElementById("avatar");
+  function setMenu(open) {
+    menu.classList.toggle("menu-open", open);
+    avatar.setAttribute("aria-expanded", String(open));
+  }
+  function show(id) {
+    for (const s of screens) s.classList.toggle("on", s.id === id);
+    for (const b of index.querySelectorAll("button")) b.toggleAttribute("aria-current", b.dataset.go === id);
+    if (id === "menu") setMenu(true);
+    history.replaceState(null, "", "#" + id);
+  }
+
+  document.addEventListener("click", (e) => {
+    if (e.target.closest("[data-close]")) return setMenu(false);
+    const t = e.target.closest("button");
+    if (!t) return;
+    if (t.dataset.go) return show(t.dataset.go);
+    if (t === avatar) return setMenu(!menu.classList.contains("menu-open"));
+    if (t.dataset.dev) {
+      document.body.classList.remove("dev-none", "dev-count", "dev-list");
+      document.body.classList.add("dev-" + t.dataset.dev);
+      for (const b of document.querySelectorAll("[data-dev]")) b.setAttribute("aria-pressed", String(b === t));
+    }
+    if (t.dataset.star) {
+      const g = GIGS[+t.parentElement.dataset.gig];
+      const n = +t.dataset.star;
+      g.stars = g.stars === n ? 0 : n; // tapping the same star clears it
+      t.parentElement.outerHTML = starRow(g, GIGS.indexOf(g));
+      live.textContent = g.stars ? `Saved, ${g.stars} of 5 stars` : "Rating cleared";
+    }
+    if (t.id === "sendlink") document.getElementById("sent").hidden = false;
+    if (t.id === "everywhere") {
+      document.getElementById("everywhere-note").textContent = "Done. Every other device has been signed out.";
+      t.disabled = true;
+    }
+  });
+  document.addEventListener("keydown", (e) => e.key === "Escape" && (setMenu(false), avatar.focus()));
+  document.getElementById("confirm").addEventListener("input", (e) => {
+    document.getElementById("delete-btn").disabled = e.target.value.trim().toLowerCase() !== "andy@example.com";
+  });
+
+  show(location.hash.slice(1) && document.getElementById(location.hash.slice(1)) ? location.hash.slice(1) : "home");
+</script>
+</body>
+</html>
