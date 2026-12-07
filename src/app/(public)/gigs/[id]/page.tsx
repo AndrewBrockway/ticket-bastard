@@ -55,7 +55,8 @@ export default async function GigPage({ params }: PageProps<"/gigs/[id]">) {
     count: gig.count,
     source: page.source?.venue ?? null,
   });
-  const lineUp = artists.filter((a) => a.name.toLowerCase() !== gig.title.toLowerCase());
+  // The headliner is usually the title ("Panic Shack (Matinee 14+)"), so only acts the title doesn't name are listed.
+  const lineUp = artists.filter((a) => !gig.title.toLowerCase().includes(a.name.toLowerCase()));
 
   return (
     <main className="pb-24">
@@ -68,6 +69,13 @@ export default async function GigPage({ params }: PageProps<"/gigs/[id]">) {
       {yours && !cancelled ? (
         <div className="mt-3">
           <EventStub v={yours} large linked kicker="Your tickets" />
+          {gig.venue && (
+            <p className="mt-2 text-sm">
+              <Link href={`/venues/${gig.venue.id}`} className="link">
+                {[gig.venue.name, gig.venue.city].filter(Boolean).join(", ")}
+              </Link>
+            </p>
+          )}
         </div>
       ) : (
         <header className="mt-3 border-l-[10px] py-1 pl-4" style={{ borderColor: cancelled ? "var(--color-line)" : flyerColour(gig.title) } as CSSProperties}>

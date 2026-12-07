@@ -8,6 +8,9 @@ import { GigList } from "@/components/gig-list";
 import { PageProfile, VerifiedBadge } from "@/components/page-profile";
 import { currentUserId } from "@/lib/session";
 import { managerOf } from "@/lib/claims";
+import { londonToday } from "@/lib/listings";
+import { upcomingForManager } from "@/lib/venue-gigs";
+import { VenueGigsManager } from "./venue-gigs-manager";
 
 export async function generateMetadata({ params }: PageProps<"/venues/[id]">): Promise<Metadata> {
   const { id } = await params;
@@ -21,6 +24,10 @@ export default async function VenuePage({ params }: PageProps<"/venues/[id]">) {
   if (!page) notFound();
   const { venue, gigs, artists } = page;
   const isManager = await managerOf(await currentUserId(), "venue", venue.id);
+  // A manager sees the gigs the public sees here, plus any they added and cancelled, never a private booking.
+  const publicIds = new Set(gigs.map((g) => g.id));
+  const managed = isManager ? (await upcomingForManager(venue.id)).filter((g) => g.own || publicIds.has(g.id)) : [];
+  const today = londonToday();
 
   return (
     <main className="space-y-6">
@@ -32,7 +39,17 @@ export default async function VenuePage({ params }: PageProps<"/venues/[id]">) {
         </p>
         <PageProfile kind="venue" id={venue.id} verified={venue.verified} bio={venue.bio} websiteUrl={venue.websiteUrl} isManager={isManager} />
       </section>
-      <GigList gigs={gigs} showVenue={false} />
+      {isManager ? (
+        <>
+          <VenueGigsManager venueId={venue.id} gigs={managed} onWhatsOn={!!page.area} />
+          {/* Past gigs as everyone sees them; managers change only what's coming up. */}
+          <GigList gigs={gigs.filter((g) => g.eventDate < today)} showVenue={false} />
+        </>
+      ) : gigs.length ? (
+        <GigList gigs={gigs} showVenue={false} />
+      ) : (
+        <p className="text-lg font-semibold">No gigs listed here yet.</p>
+      )}
       {artists.length > 0 && (
         <section className="panel">
           <h2 className="text-xl font-bold">Who has played here</h2>
