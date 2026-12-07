@@ -1243,6 +1243,68 @@ console.log("Venue listings for What's on");
     const unsure = await venueOf("h", "The Crown", null);
     assert.ok(unsure !== bristol && unsure !== london);
   });
+
+  await test("What's on lists agreed venues' gigs, and gigs fans bought there from a real seller, and names no one", async () => {
+    const { listingFor, coverageFor, friendsGoing, listedAreas } = await import("../src/lib/whats-on");
+    const { gigPage } = await import("../src/lib/catalogue");
+    const db = await getDb();
+    const from = futureDate(0), to = futureDate(100);
+    const buy = async (id: string, title: string, venue_name: string, provider: string, days: number) => {
+      const x = normalise({
+        kind: "purchase", provider, order_ref: `WO-${id}`,
+        event: { title, artists: [title], venue_name, venue_city: "Cardiff", date: futureDate(days) },
+        quantity: 1, total_pence: 1500, confidence: 0.95, uncertain_fields: [],
+      });
+      await applyExtraction(andy.id, msg(`wo-${id}`, "tickets@example.com", `Your ${title} tickets`), x);
+    };
+    await buy("a", "Ghost Signal", "The Gate", "Skiddle", 80);
+    await buy("b", "Jo's 40th", "The Gate", "Bank transfer", 81);
+    await buy("c", "Gwen Lyre", "Chapter", "Skiddle", 82);
+
+    const list = await listingFor("cardiff", from, to);
+    const titles = list.map((g) => g.title);
+    for (const t of ["Concrete Swans", "Pylon Kids", "Mild Peril", "Salt Marsh Choir", "Ghost Signal"]) assert.ok(titles.includes(t), t);
+    assert.ok(!titles.includes("Jo's 40th"), "a booking from no seller we know could be a private party: not listed");
+    assert.ok(!titles.includes("Gwen Lyre"), "Chapter hasn't agreed to be listed");
+    assert.deepEqual([...titles].map((t, i) => list[i].date), [...list.map((g) => g.date)].sort(), "in date order");
+    const by = (t: string) => list.find((g) => g.title === t)!;
+    assert.equal(by("Pylon Kids").unconfirmed, true);
+    assert.equal(by("Mild Peril").movedFrom, futureDate(74));
+    assert.equal(by("Salt Marsh Choir").soldOut, true);
+    assert.equal(by("Concrete Swans").time, "19:00");
+    const text = JSON.stringify(list);
+    assert.doesNotMatch(text, /Listings Fan|Andy|@/, "the shared, cacheable listing holds no person");
+
+    assert.deepEqual(await listedAreas(), [{ slug: "cardiff", name: "Cardiff", venues: 2 }]);
+    assert.deepEqual(await coverageFor("cardiff"), { venues: 2, stale: [] });
+    assert.deepEqual((await coverageFor("cardiff", new Date(Date.now() + 5 * 86_400_000))).stale, ["DEPOT", "The Gate"], "not read for three days");
+
+    const fan = (await db.select().from(schema.users).where(eq(schema.users.email, "listings-fan@example.com")))[0];
+    const swans = by("Concrete Swans").id;
+    assert.deepEqual((await friendsGoing(fan.id, [swans])).get(swans), { you: true, names: [] });
+    assert.equal((await friendsGoing(andy.id, [swans])).get(swans), undefined, "someone outside the fan's circle sees no names");
+
+    assert.ok(await gigPage(by("Salt Marsh Choir").id, null), "a gig only a venue lists still has a public page");
+  });
+
+  await test("What's on reads naturally: days, times, who's going and coverage", async () => {
+    const { dayLabel, timeLabel, goingLine, coverageLine, weeksWords } = await import("../src/lib/whats-on-words");
+    assert.equal(dayLabel("2026-12-07", "2026-12-07"), "Tonight");
+    assert.equal(dayLabel("2026-12-08", "2026-12-07"), "Tomorrow");
+    assert.equal(dayLabel("2026-12-12", "2026-12-07"), "Sat 12 Dec");
+    assert.equal(dayLabel("2027-01-08", "2026-12-07"), "Fri 8 Jan 2027");
+    assert.deepEqual(["19:00", "19:30", "12:00", "00:15", null].map(timeLabel), ["7pm", "7:30", "12pm", "12:15", ""]);
+    assert.equal(goingLine({ you: true, names: [] }), "You're going");
+    assert.equal(goingLine({ you: true, names: ["Sam"] }), "You and Sam are going");
+    assert.equal(goingLine({ you: false, names: ["Sam"] }), "Sam is going");
+    assert.equal(goingLine({ you: false, names: ["Sam", "Jo"] }), "Sam and Jo are going");
+    assert.equal(goingLine({ you: false, names: ["Sam", "Jo", "Priya", "Dan", "Alys"] }), "Sam, Jo, Priya and 2 others are going");
+    assert.equal(goingLine({ you: false, names: [] }), null);
+    assert.deepEqual(coverageLine({ venues: 1, stale: [] }), { text: "Listings from 1 venue.", stale: null });
+    assert.deepEqual(coverageLine({ venues: 8, stale: ["Clwb Ifor Bach"] }), { text: "Listings from 7 of 8 venues.", stale: "Clwb Ifor Bach's are out of date." });
+    assert.equal(coverageLine({ venues: 8, stale: ["Porter's", "Fuel Rock Club"] }).stale, "Porter's and Fuel Rock Club's are out of date.");
+    assert.equal(weeksWords(8), "the next eight weeks");
+  });
 }
 
 console.log("Community catalogue");

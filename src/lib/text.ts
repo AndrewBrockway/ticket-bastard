@@ -37,6 +37,9 @@ const PROVIDERS: [RegExp, string][] = [
   [/wegottickets/i, "WeGotTickets"],
 ];
 
+/** Every ticket seller we recognise, by its canonical name. A booking from one of these is a public gig, not a private party. */
+export const KNOWN_SELLERS: readonly string[] = PROVIDERS.map(([, name]) => name);
+
 export function canonicalProvider(raw: string | null | undefined, fromHeader = ""): string {
   const hay = `${raw ?? ""} ${fromHeader}`;
   for (const [re, name] of PROVIDERS) if (re.test(hay)) return name;

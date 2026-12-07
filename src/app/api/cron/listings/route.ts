@@ -1,6 +1,8 @@
+import { revalidateTag } from "next/cache";
 import { NextResponse, type NextRequest } from "next/server";
 import { env } from "@/lib/env";
 import { importListings } from "@/lib/listings";
+import { WHATS_ON_TAG } from "@/lib/whats-on-cache";
 
 export const maxDuration = 300;
 
@@ -13,5 +15,8 @@ export async function GET(req: NextRequest) {
   if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) {
     return new NextResponse("Unauthorised", { status: 401 });
   }
-  return NextResponse.json(await importListings("cron"));
+  const result = await importListings("cron");
+  // What's on serves the old listing while the new one loads, as people visit.
+  if (!("skipped" in result)) revalidateTag(WHATS_ON_TAG, "max");
+  return NextResponse.json(result);
 }
