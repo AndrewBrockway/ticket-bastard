@@ -964,6 +964,208 @@ await test("a self-emailed ticket PDF with no details is read on a second pass a
   }
 });
 
+console.log("Venue listings for What's on");
+
+{
+  const { cleanListings, cleanUrl, cleanTime, looksBroken, pageText, robotsAllow } = await import("../src/lib/listing-clean");
+
+  await test("what a venue lists is cleaned: gigs only, at this venue, in the window, links without tracking", () => {
+    const today = "2026-12-07";
+    const { gigs, dropped } = cleanListings(
+      [
+        { title: "Concrete Swans + Bramble", date: "2026-12-18", doors_time: "7pm", start_time: "20.30", ticket_url: "https://clwbiforbach.seetickets.com/e/1?utm_source=ig&fbclid=x", status: "on_sale", category: "gig" },
+        { title: "RUSH: Club Night", date: "2026-12-19", status: "on_sale", category: "club_night" },
+        { title: "Comedy Night", date: "2026-12-20", status: "on_sale", category: "other" },
+        { title: "Adwaith", date: "2026-12-21", status: "on_sale", category: "gig", venue_name: "Le Pub, Newport" },
+        { title: "Gwen Lyre", date: "2026-12-22", status: "on_sale", category: "gig", venue_name: "Clwb Ifor Bach, Womanby Street" },
+        { title: "Last Week", date: "2026-12-01", status: "on_sale", category: "gig" },
+        { title: "Far Off", date: "2029-01-01", status: "on_sale", category: "gig" },
+        { title: "No Date", date: "Fri 18 Dec", status: "on_sale", category: "gig" },
+        { title: "Concrete Swans + Bramble", date: "2026-12-18", status: "on_sale", category: "gig" },
+        { title: "Odd Status", date: "2026-12-23", status: "maybe", category: "gig", ticket_url: "javascript:alert(1)" },
+      ],
+      { today, venueName: "Clwb Ifor Bach" },
+    );
+    assert.deepEqual(gigs.map((g) => g.title), ["Concrete Swans + Bramble", "Gwen Lyre", "Odd Status"]);
+    assert.deepEqual(dropped, { not_a_gig: 2, elsewhere: 1, out_of_window: 2, bad_date: 1, duplicate: 1 });
+    const swans = gigs[0];
+    assert.equal(swans.ticketUrl, "https://clwbiforbach.seetickets.com/e/1");
+    assert.deepEqual([swans.doorsTime, swans.startTime], ["19:00", "20:30"]);
+    assert.deepEqual(swans.artists, ["Concrete Swans"], "the headliner comes from the bill when no artists are given");
+    assert.equal(gigs[2].status, "unknown");
+    assert.equal(gigs[2].ticketUrl, null, "only http(s) links are kept");
+
+    assert.equal(cleanUrl("mailto:box@venue.test"), null);
+    assert.equal(cleanTime("19"), null, "a bare number isn't a time");
+    assert.equal(cleanTime("12am"), "00:00");
+    assert.equal(looksBroken(0, null), true);
+    assert.equal(looksBroken(3, 12), true, "a third of last time looks like a broken page");
+    assert.equal(looksBroken(3, 4), false, "small venues can genuinely drop to a few gigs");
+  });
+
+  await test("a listings page becomes text with absolute links, and the same words hash the same", () => {
+    const a = `<html><head><script>var nonce="abc"</script></head><body><nav>Menu</nav>
+      <article><h2>Concrete Swans &amp; Bramble</h2><time>Fri 18 Dec</time>
+      <a href="/events/swans?utm_source=x">More info</a> <a href="https://tix.test/swans">Buy tickets</a></article></body></html>`;
+    const b = a.replace(`var nonce="abc"`, `var nonce="xyz"`);
+    const text = pageText(a, "https://venue.test/whats-on/");
+    assert.match(text, /Concrete Swans & Bramble/);
+    assert.match(text, /More info \[https:\/\/venue\.test\/events\/swans\]/);
+    assert.match(text, /Buy tickets \[https:\/\/tix\.test\/swans\]/);
+    assert.doesNotMatch(text, /nonce/);
+    assert.equal(pageText(b, "https://venue.test/whats-on/"), text, "a new nonce doesn't make the page look changed");
+  });
+
+  await test("robots.txt is followed: our group if there is one, else everyone's", () => {
+    const robots = "User-agent: *\nDisallow: /admin\nAllow: /admin/public\n\nUser-agent: BadBot\nDisallow: /";
+    assert.equal(robotsAllow(robots, "TicketBastardBot/1.0", "/whats-on"), true);
+    assert.equal(robotsAllow(robots, "TicketBastardBot/1.0", "/admin/x"), false);
+    assert.equal(robotsAllow(robots, "TicketBastardBot/1.0", "/admin/public/x"), true, "the longest rule wins");
+    assert.equal(robotsAllow("User-agent: TicketBastardBot\nDisallow: /\n\nUser-agent: *\nDisallow:", "TicketBastardBot/1.0", "/whats-on"), false);
+    assert.equal(robotsAllow("", "TicketBastardBot/1.0", "/anything"), true);
+  });
+
+  await test("a listings run matches tickets, skips Claude on an unchanged page, marks gone gigs Not confirmed, follows a move, and survives a broken page", async () => {
+    process.env.ANTHROPIC_API_KEY = "test-key";
+    const { importListings } = await import("../src/lib/listings");
+    const db = await getDb();
+    const D1 = futureDate(70), D2 = futureDate(72), D3 = futureDate(74), D4 = futureDate(76), D5 = futureDate(78);
+
+    // A fan already has tickets for Concrete Swans at The Gate.
+    const fan = await upsertUser({ email: "listings-fan@example.com", name: "Listings Fan" });
+    const ticket = normalise({
+      kind: "purchase", provider: "Gigantic", order_ref: "GIG-SWANS",
+      event: { title: "Concrete Swans", artists: ["Concrete Swans"], venue_name: "The Gate", venue_city: "Cardiff", date: D1 },
+      quantity: 2, total_pence: 3000, confidence: 0.95, uncertain_fields: [],
+    });
+    const bought = await applyExtraction(fan.id, msg("swans-1", "tickets@gigantic.com", "Your Concrete Swans tickets"), ticket);
+    const [booking] = await db.select().from(schema.bookings).where(eq(schema.bookings.id, bought.bookingId!));
+    const [gate] = await db.select().from(schema.venues).innerJoin(schema.events, eq(schema.events.venueId, schema.venues.id)).where(eq(schema.events.id, booking.eventId));
+    const [depot] = await db
+      .insert(schema.venues)
+      .values({ name: "DEPOT", city: "Cardiff", nameKey: "depot|cardiff", area: "cardiff" })
+      .onConflictDoUpdate({ target: schema.venues.nameKey, set: { area: "cardiff" } })
+      .returning();
+    const agreed = new Date();
+    const [gateSource] = await db.insert(schema.listingSources).values({ venueId: gate.venues.id, kind: "page", url: "https://thegate.test/whats-on", permissionAt: agreed }).returning();
+    await db.insert(schema.listingSources).values({ venueId: depot.id, kind: "tribe_api", url: "https://depot.test/wp-json/tribe/events/v1/events?categories=live-music", permissionAt: agreed });
+    // A venue that hasn't agreed is never read.
+    await db.insert(schema.listingSources).values({ venueId: depot.id, kind: "page", url: "https://depot.test/events/" });
+
+    let page = "<h1>What's on</h1><p>Concrete Swans + Bramble</p>";
+    let claudeGigs: unknown[] = [];
+    const modelCalls: string[] = [];
+    const fetched: string[] = [];
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input instanceof Request ? input.url : input);
+      fetched.push(url);
+      const json = (o: unknown) => new Response(JSON.stringify(o), { status: 200, headers: { "content-type": "application/json" } });
+      if (url.endsWith("/robots.txt")) return new Response("not found", { status: 404 });
+      if (url === "https://thegate.test/whats-on") {
+        assert.match(new Headers(init?.headers).get("user-agent") ?? "", /^TicketBastardBot\/1\.0 \(\+http/);
+        return new Response(page, { status: 200, headers: { "content-type": "text/html" } });
+      }
+      if (url.startsWith("https://depot.test/wp-json/tribe/events/v1/events")) {
+        assert.match(url, /categories=live-music/);
+        return json({
+          events: [{ id: 101, title: "Salt Marsh Choir &#8211; SOLD OUT", url: "https://depot.test/event/salt-marsh/", website: "https://depotcardiff.seetickets.com/event/salt?utm_source=depot", start_date: `${D5} 19:30:00` }],
+        });
+      }
+      if (url.includes("api.anthropic.com")) {
+        const body = JSON.parse(String(init?.body));
+        modelCalls.push(body.messages[0].content);
+        assert.deepEqual(body.tool_choice, { type: "tool", name: "record_listings" });
+        return json({
+          id: "msg_l", type: "message", role: "assistant", model: body.model, stop_reason: "tool_use", stop_sequence: null,
+          usage: { input_tokens: 1200, output_tokens: 300 },
+          content: [{ type: "tool_use", id: "tu_l", name: "record_listings", input: { gigs: claudeGigs } }],
+        });
+      }
+      throw new Error(`Unexpected fetch in test: ${url}`);
+    }) as typeof fetch;
+
+    const at = (title: string) => db.select().from(schema.events).where(eq(schema.events.title, title)).then((r) => r[0]);
+    const runs = () => db.select().from(schema.listingRuns).orderBy(schema.listingRuns.startedAt);
+
+    try {
+      // Run 1: the Gate's page and DEPOT's API.
+      claudeGigs = [
+        { title: "Concrete Swans + Bramble", artists: ["Concrete Swans", "Bramble"], date: D1, doors_time: "19:00", status: "on_sale", category: "gig", detail_url: "https://thegate.test/events/swans", ticket_url: "https://thegate.gigantic.com/swans?utm_campaign=x" },
+        { title: "Pylon Kids", date: D2, status: "on_sale", category: "gig", detail_url: "https://thegate.test/events/pylon" },
+        { title: "Mild Peril", date: D3, status: "sold_out", category: "gig", detail_url: "https://thegate.test/events/peril" },
+        { title: "Laugh Lines", date: D2, status: "on_sale", category: "other" },
+      ];
+      const r1 = await importListings("cron");
+      assert.ok(!("skipped" in r1));
+      assert.equal(r1.sourcesOk, 2);
+      assert.equal(modelCalls.length, 1, "DEPOT's API needs no Claude call");
+      assert.match(modelCalls[0], /This is the listings page of The Gate/);
+      assert.ok(!fetched.some((u) => u === "https://depot.test/events/"), "a source without permission is never read");
+
+      const swans = await at("Concrete Swans");
+      assert.equal(swans.id, booking.eventId, "the listing found the fan's ticket-made gig");
+      assert.equal(swans.doorsTime, "19:00", "and filled in the doors time it lacked");
+      const [swansSource] = await db.select().from(schema.eventSources).where(eq(schema.eventSources.eventId, swans.id));
+      assert.equal(swansSource.ticketUrl, "https://thegate.gigantic.com/swans");
+      assert.equal((await at("Mild Peril")).soldOut, true);
+      assert.equal(await at("Laugh Lines"), undefined, "comedy isn't listed");
+      const salt = await at("Salt Marsh Choir");
+      assert.ok(salt, "the API's gig is created, with SOLD OUT taken out of its title");
+      assert.equal(salt.soldOut, true);
+      assert.equal(salt.startTime, "19:30");
+      const [saltSource] = await db.select().from(schema.eventSources).where(eq(schema.eventSources.eventId, salt.id));
+      assert.equal(saltSource.ticketUrl, "https://depotcardiff.seetickets.com/event/salt");
+      const [run1] = await runs();
+      assert.ok(run1.finishedAt);
+      assert.equal(run1.claudeCalls, 1);
+      assert.equal(run1.inputTokens, 1200);
+      assert.equal(run1.outcomes.created, 3);
+      assert.equal(run1.outcomes.matched, 1);
+      assert.equal(run1.outcomes.dropped_not_a_gig, 1);
+
+      // Run 2: the same page. No Claude call, and nothing goes missing.
+      await importListings("cron");
+      assert.equal(modelCalls.length, 1, "an unchanged page isn't sent to Claude again");
+      assert.equal((await runs())[1].sourcesUnchanged, 1);
+      assert.equal((await at("Pylon Kids")).unconfirmedSince, null);
+
+      // Run 3: Pylon Kids has gone from the page, and Mild Peril has moved.
+      page += "<p>updated</p>";
+      claudeGigs = [claudeGigs[0], { title: "Mild Peril", date: D4, status: "on_sale", category: "gig", detail_url: "https://thegate.test/events/peril" }];
+      await importListings("cron");
+      const pylon = await at("Pylon Kids");
+      assert.ok(pylon.unconfirmedSince, "a gig no source lists any more is Not confirmed");
+      assert.equal(pylon.status, "scheduled", "never cancelled just because it went quiet");
+      const peril = await at("Mild Peril");
+      assert.equal(peril.eventDate, D4);
+      assert.equal(peril.movedFrom, D3);
+      assert.equal(peril.soldOut, false, "back on sale on its new date");
+      assert.deepEqual([(await runs())[2].outcomes.moved, (await runs())[2].outcomes.unconfirmed], [1, 1]);
+
+      // Run 4: the page comes back empty, as a redesign would. That's a failed read, not every gig gone.
+      page += "<p>redesigned</p>";
+      claudeGigs = [];
+      await importListings("cron");
+      assert.equal((await at("Concrete Swans")).unconfirmedSince, null);
+      const [gateNow] = await db.select().from(schema.listingSources).where(eq(schema.listingSources.id, gateSource.id));
+      assert.deepEqual([gateNow.lastError, gateNow.failures, gateNow.lastGigCount], ["empty", 1, 2]);
+      assert.deepEqual((await runs())[3].errorKinds, { empty: 1 });
+
+      // Listing runs name no one: no user ids, emails or page text in the row.
+      assert.doesNotMatch(JSON.stringify(await runs()), /listings-fan|@|Concrete/);
+
+      // A preview deployment shares production's database, so it never imports.
+      process.env.VERCEL_ENV = "preview";
+      assert.deepEqual(await importListings("manual"), { skipped: "preview" });
+      assert.equal((await runs()).length, 4);
+    } finally {
+      delete process.env.VERCEL_ENV;
+      globalThis.fetch = realFetch;
+    }
+  });
+}
+
 console.log("Community catalogue");
 
 {
@@ -2060,8 +2262,17 @@ await test("the admin dashboard counts people, mailboxes, gigs and scans, and na
   assert.ok(stats.scans.unfinished >= 1, "the run that threw shows as unfinished");
   assert.ok(stats.scans.claudeCalls >= 2);
   assert.ok(stats.scans.lastCron?.finishedAt, "the last daily run is reported");
-  assert.equal(stats.costs.claudeUsd, claudeCostUsd(stats.costs.model, stats.scans.inputTokens, stats.scans.outputTokens));
+  assert.equal(
+    stats.costs.claudeUsd,
+    claudeCostUsd(stats.costs.model, stats.scans.inputTokens + stats.listings.inputTokens, stats.scans.outputTokens + stats.listings.outputTokens),
+    "the Claude cost covers scans and venue listings",
+  );
   assert.ok(stats.costs.claudeUsd! > 0);
+  assert.deepEqual(
+    [stats.listings.sources, stats.listings.runs, stats.listings.readsFailed, stats.listings.claudeCalls],
+    [2, 4, 1, 3],
+    "venue listings: two sources with permission, four runs, the empty page as a failed read, three Claude calls",
+  );
   assert.ok(stats.costs.claudeSplit && stats.costs.claudeSplit.calls > 0, "per-call usage rolls up into the cost split");
 
   const text = JSON.stringify(stats);

@@ -126,11 +126,13 @@ export type GigFacts = { title: string; date: string; doorsTime: string | null; 
  * Finds the event for a gig at a known venue, or creates it. Tickets (through upsertEvent) and venue listings
  * both come through here, so a gig seen both ways is one event. Exact key first, then the same title on the
  * same night at any venue; an event with no real venue yet takes this one.
+ * `anyVenue: false` skips that second step: a venue's own listing has already been matched more strictly
+ * (matchListing), and must not attach to a same-titled gig at another room.
  */
-export async function findOrCreateEvent(db: DB, venue: typeof venues.$inferSelect, gig: GigFacts) {
+export async function findOrCreateEvent(db: DB, venue: typeof venues.$inferSelect, gig: GigFacts, opts: { anyVenue?: boolean } = {}) {
   const key = eventKey(gig.date, venue.nameKey, gig.title);
   let [event] = await db.select().from(events).where(eq(events.eventKey, key));
-  if (!event) {
+  if (!event && opts.anyVenue !== false) {
     const sameNight = await db
       .select({ event: events, venue: venues })
       .from(events)
