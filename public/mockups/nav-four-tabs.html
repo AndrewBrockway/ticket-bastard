@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Mockup: four tabs</title>
+<style>
+  /*
+   * Mockup only. The main navigation cut from six items to four (decided 2026-12-07): Gigs, What's on, Money, People.
+   * Been becomes Gigs' second view. To do becomes a line on Gigs (its page stays, reached from that line).
+   * Circle folds into People. Spare tickets from your circle move to Gigs, where the gig is.
+   */
+  :root {
+    --concrete: #111216; --paper: #1b1d23; --ink: #f4f1e8; --muted: #9a9ca6; --line: #2b2e36;
+    --pink: #ff4f9a; --ok: #5ee0a8; --warn: #ffb454;
+    --small: .8125rem; --body: 1rem; --lead: 1.25rem;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: #08090b; color: var(--ink); font: var(--body)/1.4 Figtree, ui-sans-serif, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  button, a { font: inherit; color: inherit; }
+  button { border: 0; background: none; cursor: pointer; text-align: left; }
+  a { text-decoration: none; }
+  :focus-visible { outline: 2px solid #8ea2ff; outline-offset: 2px; }
+  .display { font-family: Anton, Impact, "Arial Narrow", sans-serif; font-weight: 400; text-transform: uppercase; letter-spacing: .01em; line-height: 1; }
+  .muted { color: var(--muted); }
+  .small { font-size: var(--small); }
+
+  .stage { display: flex; gap: 2.5rem; justify-content: center; align-items: flex-start; padding: 2rem 1rem; }
+  .index { width: 17rem; position: sticky; top: 2rem; }
+  .index .name { font-size: 1.5rem; margin-bottom: .4rem; }
+  .index p { color: var(--muted); font-size: var(--small); margin-bottom: .9rem; }
+  .index .group { margin: 1rem 0 .3rem; font-size: .6875rem; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
+  .index nav button { display: block; width: 100%; padding: .4rem .7rem; border-radius: 8px; color: var(--muted); font-size: .875rem; }
+  .index nav button[aria-current] { background: var(--paper); color: var(--ink); font-weight: 700; }
+  .index table { width: 100%; border-collapse: collapse; font-size: var(--small); margin-top: 1rem; border-top: 1px solid var(--line); }
+  .index td { padding: .3rem 0; vertical-align: top; }
+  .index td:first-child { color: var(--muted); padding-right: .6rem; white-space: nowrap; }
+  .phone { width: 390px; height: 800px; flex: none; background: var(--concrete); border-radius: 36px; box-shadow: 0 0 0 10px #23252b, 0 30px 80px #000; overflow: hidden; position: relative; display: flex; flex-direction: column; }
+  @media (max-width: 720px) {
+    body { background: var(--concrete); }
+    .stage { padding: 0; flex-direction: column-reverse; }
+    .index { width: 100%; position: static; padding: 1rem; }
+    .phone { width: 100%; height: 100dvh; border-radius: 0; box-shadow: none; }
+  }
+
+  .page { flex: 1; overflow-y: auto; padding: 0 20px 24px; }
+  .top { display: flex; justify-content: space-between; align-items: center; height: 56px; }
+  .mark { font-size: var(--lead); }
+  .avatar { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-size: var(--small); font-weight: 800; background: var(--paper); }
+
+  /* The tab bar: four items, thumb reach. In the browser it sits under the header; from the home screen at the bottom. */
+  .tabs { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--line); background: var(--paper); padding-bottom: env(safe-area-inset-bottom); }
+  .tabs button { min-height: 56px; display: grid; place-items: center; font-size: var(--small); font-weight: 700; color: var(--muted); border-top: 3px solid transparent; position: relative; }
+  .tabs button[aria-current] { color: var(--ink); border-color: var(--ink); }
+  .badge { position: absolute; top: 8px; left: calc(50% + 14px); min-width: 18px; height: 18px; border-radius: 9px; background: var(--pink); color: #111216; font-size: 11px; display: grid; place-items: center; padding: 0 4px; }
+
+  h1.display { font-size: 2.75rem; margin: 16px 0 14px; }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; background: var(--paper); border-radius: 12px; padding: 4px; }
+  .seg button { min-height: 44px; border-radius: 9px; text-align: center; font-weight: 600; color: var(--muted); }
+  .seg button[aria-current] { background: var(--ink); color: #111216; }
+
+  /* "Needs you": the one line To do becomes. Amber because it needs you. */
+  .needs { display: flex; justify-content: space-between; align-items: center; min-height: 52px; margin-top: 14px; border-bottom: 1px solid var(--line); color: var(--warn); font-weight: 700; }
+  .needs span:last-child { color: var(--muted); }
+
+  .next { margin-top: 18px; background: #f6e04a; color: #111216; border-radius: 18px; padding: 18px 20px; }
+  .next .k { font-size: var(--small); font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+  .next .big { font-size: 3.5rem; }
+  .next h2 { font-size: 1.6rem; margin-top: 8px; }
+  .next p { font-weight: 600; margin-top: 4px; }
+
+  .sec { margin-top: 26px; font-size: var(--small); font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  .rows { list-style: none; padding: 0; }
+  .rows li { border-bottom: 1px solid var(--line); }
+  .row { display: grid; grid-template-columns: 3rem 1fr 10px; gap: 12px; align-items: center; min-height: 64px; padding: 10px 0; width: 100%; }
+  .row .d { text-align: center; }
+  .row .d span { display: block; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .row .d b { display: block; font-size: 1.6rem; }
+  .row .t b { display: block; font-size: 1.05rem; line-height: 1.2; }
+  .row .t span { display: block; font-size: var(--small); color: var(--muted); }
+  .row .bar { width: 10px; height: 40px; border-radius: 3px; }
+  .spare { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 64px; padding: 10px 0; }
+  .spare b { display: block; }
+  .spare span { font-size: var(--small); color: var(--muted); }
+  .take { min-height: 44px; padding: 0 14px; border-radius: 999px; box-shadow: inset 0 0 0 1.5px var(--line); font-weight: 700; font-size: var(--small); white-space: nowrap; }
+  .foot { margin-top: 14px; display: flex; justify-content: space-between; font-size: var(--small); color: var(--muted); }
+  .foot a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+
+  .stats { font-size: var(--lead); font-weight: 600; margin-top: 16px; }
+  .year { margin-top: 22px; font-size: 1.8rem; display: flex; align-items: baseline; gap: 10px; }
+  .year span { font-family: Figtree, sans-serif; font-size: var(--small); color: var(--muted); text-transform: none; letter-spacing: 0; font-weight: 600; }
+  .tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+  .tag { font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; box-shadow: inset 0 0 0 1.5px var(--line); color: var(--muted); }
+  .tag.on { background: var(--ink); color: #111216; box-shadow: none; }
+
+  .person { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 60px; padding: 8px 0; }
+  .person .who { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .person b { display: block; }
+  .person span.s { font-size: var(--small); color: var(--muted); }
+  .invite { min-height: 44px; padding: 0 14px; border-radius: 999px; box-shadow: inset 0 0 0 1.5px var(--line); font-weight: 700; font-size: var(--small); }
+  .plain { display: flex; justify-content: space-between; align-items: center; min-height: 52px; font-weight: 600; }
+  .plain span:last-child { color: var(--muted); }
+  .answer { font-size: var(--lead); font-weight: 600; line-height: 1.25; margin-top: 16px; text-wrap: balance; }
+
+  .frame { border: 0; width: 100%; height: 100%; display: block; }
+</style>
+</head>
+<body>
+<div class="stage">
+  <aside class="index">
+    <p class="display name">Four tabs</p>
+    <p>The main navigation cut from six items to four: <b>Gigs, What's on, Money, People</b>. Tap the tabs, or pick a screen. Names and gigs are made up.</p>
+    <nav id="scenes" aria-label="Screens"></nav>
+    <table aria-label="Where each old item goes">
+      <tr><td>Gigs</td><td>Stays. Its badge now carries To do's count.</td></tr>
+      <tr><td>Been</td><td>Gigs' second view: "Coming up · Been". /been keeps working.</td></tr>
+      <tr><td>To do</td><td>One amber line on Gigs, "3 things need you". The page stays, reached from that line.</td></tr>
+      <tr><td>Money</td><td>Unchanged.</td></tr>
+      <tr><td>People</td><td>Takes Circle: who's in, the invite link, the name.</td></tr>
+      <tr><td>Circle</td><td>Goes. Its spares move to Gigs; its "what everyone else has booked" is already on Gigs. /circle goes to People.</td></tr>
+      <tr><td>What's on</td><td>New.</td></tr>
+    </table>
+  </aside>
+
+  <div class="phone">
+    <main class="page" id="page"></main>
+    <nav class="tabs" aria-label="Main" id="tabs"></nav>
+  </div>
+</div>
+
+<script>
+  const FLYER = ["#ff4f9a", "#f6e04a", "#8ea2ff", "#ff8a4c", "#5ee0a8", "#c9a2ff"];
+  const flyer = (t) => { let h = 0; for (const c of t.toLowerCase()) h = (h * 31 + c.codePointAt(0)) >>> 0; return FLYER[h % FLYER.length]; };
+  const row = (d, day, title, line) => `<li><a class="row" href="#"><span class="d"><span>${d}</span><b class="display">${day}</b><span>Dec</span></span><span class="t"><b>${title}</b><span>${line}</span></span><span class="bar" style="background:${flyer(title)}"></span></a></li>`;
+  const head = `<div class="top"><span class="display mark">Ticket Bastard</span><span class="avatar">AB</span></div>`;
+
+  const SCREENS = {
+    gigs: () => `${head}
+      <h1 class="display">Gigs</h1>
+      <div class="seg" role="group" aria-label="Which gigs"><button aria-current="true">Coming up</button><button data-go="been">Been</button></div>
+      <a class="needs" href="#" data-go="todo"><span>3 things need you</span><span>›</span></a>
+      <div class="next">
+        <p class="k">Next up</p>
+        <p class="display big">Tomorrow</p>
+        <h2 class="display">Ffion and the Tide</h2>
+        <p>The Louisiana, Bristol · You, Sam and Jo</p>
+      </div>
+      <h2 class="sec">Spare from your circle</h2>
+      <div class="spare"><div><b>Night Ferry</b><span>Tue 15 Dec, The Globe · from Priya</span></div><button class="take">Take it, £18.50</button></div>
+      <h2 class="sec">After that</h2>
+      <ul class="rows">
+        ${row("Fri", "11", "Velvet Kebab", "Exchange · You and Sam · 1 spare")}
+        ${row("Sat", "19", "Laverbread", "The Thunderbolt · Nobody assigned yet")}
+        ${row("Thu", "24", "Bramble", "Tramshed · You")}
+      </ul>
+      <p class="foot"><span>Gmail checked today at 7am.</span><a href="#">Mailboxes</a></p>`,
+
+    been: () => `${head}
+      <h1 class="display">Gigs</h1>
+      <div class="seg" role="group" aria-label="Which gigs"><button data-go="gigs">Coming up</button><button aria-current="true">Been</button></div>
+      <p class="stats">24 gigs · 31 artists · 12 venues</p>
+      <h2 class="display year">2026 <span>9 gigs</span></h2>
+      <ul class="rows">
+        <li><a class="row" href="#"><span class="d"><span>Sat</span><b class="display">5</b><span>Dec</span></span><span class="t"><b>Concrete Swans</b><span>Tramshed · with Sam and Jo</span><span class="tags"><span class="tag on">Sound</span><span class="tag on">Crowd</span><span class="tag">Venue</span><span class="tag">Support</span></span></span><span class="bar" style="background:${flyer("Concrete Swans")}"></span></a></li>
+        ${row("Fri", "20", "Mild Peril", "Clwb Ifor Bach · with Priya")}
+      </ul>`,
+
+    todo: () => `${head}
+      <a href="#" data-go="gigs" class="muted" style="display:inline-flex;min-height:44px;align-items:center">‹ Gigs</a>
+      <h1 class="display" style="margin-top:4px">To do</h1>
+      <p class="muted small">The To do page is unchanged, just no longer a tab: it opens from the line on Gigs, and the Gigs tab carries its count.</p>
+      <h2 class="sec">Ffion and the Tide · tomorrow</h2>
+      <div class="plain"><span>Sam hasn't said if he's going</span><span>Ask ›</span></div>
+      <div class="plain"><span>Jo owes you £22.50</span><span>Paid ›</span></div>
+      <h2 class="sec">Velvet Kebab · Fri 11 Dec</h2>
+      <div class="plain"><span>1 ticket nobody has</span><span>Give it ›</span></div>`,
+
+    whatson: () => `${head}
+      <h1 class="display">What's on</h1>
+      <p class="answer">The page from PR 44, now a tab.</p>
+      <p class="muted small" style="margin-top:12px">Its own mockup is public/mockups/whats-on.html. The tab is here only to show the bar complete.</p>`,
+
+    money: () => `${head}
+      <h1 class="display">Money</h1>
+      <p class="answer">Jo owes you £22.50. You owe Priya £18.50.</p>
+      <p class="muted small" style="margin-top:12px">Money is unchanged by this. Shown so the tab bar is complete.</p>`,
+
+    people: () => `${head}
+      <h1 class="display">People</h1>
+      <h2 class="sec">Your circle · The Usual Suspects</h2>
+      <p class="muted small" style="margin-top:8px">They see the gigs you share, and you see theirs.</p>
+      <ul class="rows">
+        <li class="person"><span class="who"><span class="avatar">AB</span><span><b>You</b><span class="s">Gmail connected</span></span></span></li>
+        <li class="person"><span class="who"><span class="avatar">SO</span><span><b>Sam Okafor</b><span class="s">Gmail connected</span></span></span></li>
+        <li class="person"><span class="who"><span class="avatar">JD</span><span><b>Jo Davies</b><span class="s">Forwards her tickets</span></span></span></li>
+      </ul>
+      <div class="plain"><span>Invite someone to your circle</span><span>›</span></div>
+      <h2 class="sec">Everyone else you buy for</h2>
+      <ul class="rows">
+        <li class="person"><span class="who"><span class="avatar">PR</span><span><b>Priya</b><span class="s">Has 2 of your tickets</span></span></span><button class="invite">Invite Priya</button></li>
+        <li class="person"><span class="who"><span class="avatar">DM</span><span><b>Dan</b><span class="s">Household: Dan and Alys</span></span></span><button class="invite">Invite Dan</button></li>
+      </ul>
+      <div class="plain"><span>Add someone</span><span>›</span></div>
+      <div class="plain"><span>Rename your circle</span><span>›</span></div>`,
+  };
+
+  const TAB_OF = { gigs: "gigs", been: "gigs", todo: "gigs", whatson: "whatson", money: "money", people: "people" };
+  const SCENES = [
+    ["Gigs", [["gigs", "Coming up"], ["been", "Been (was its own tab)"], ["todo", "To do (from the amber line)"]]],
+    ["The other tabs", [["whatson", "What's on (new)"], ["money", "Money"], ["people", "People, with your circle"]]],
+  ];
+  let scene = "gigs";
+
+  function render() {
+    document.getElementById("page").style.padding = scene === "whatson" ? "0" : "";
+    document.getElementById("page").innerHTML = SCREENS[scene]();
+    const tab = TAB_OF[scene];
+    document.getElementById("tabs").innerHTML = [["gigs", "Gigs"], ["whatson", "What's on"], ["money", "Money"], ["people", "People"]]
+      .map(([id, label]) => `<button data-go="${id}" ${tab === id ? 'aria-current="page"' : ""}>${label}${id === "gigs" ? '<span class="badge">3<span style="position:absolute;width:1px;height:1px;overflow:hidden"> need you</span></span>' : ""}</button>`).join("");
+    document.getElementById("scenes").innerHTML = SCENES.map(([g, items]) => `<p class="group">${g}</p>` + items.map(([id, label]) => `<button data-go="${id}" ${scene === id ? 'aria-current="true"' : ""}>${label}</button>`).join("")).join("");
+    document.getElementById("page").scrollTop = 0;
+  }
+
+  document.addEventListener("click", (e) => {
+    const t = e.target.closest("[data-go]");
+    if (!t) return;
+    e.preventDefault();
+    scene = t.dataset.go;
+    render();
+  });
+  render();
+</script>
+</body>
+</html>
