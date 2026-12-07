@@ -13,13 +13,13 @@ process.env.APP_SECRET = "test";
 
 const { getDb, schema } = await import("../src/db");
 const { upsertUser, ensureSelfPerson } = await import("../src/lib/users");
-const { applyExtraction, findOrCreatePerson } = await import("../src/lib/persist");
+const { applyExtraction, findOrCreatePerson, findOrCreateEvent } = await import("../src/lib/persist");
 const { normalise, looksLikeMarketing, looksLikeTravel, needsReview } = await import("../src/lib/extract");
 const { htmlToText } = await import("../src/lib/gmail");
 const { syncLedgerForTicket, balancesFor, markPaid } = await import("../src/lib/ledger");
 const { createInvite, acceptInvite, myCircle } = await import("../src/lib/circle");
 const { visibleBookings, todosFor } = await import("../src/lib/queries");
-const { canonicalProvider, titleSimilarity, stageFor } = await import("../src/lib/text");
+const { canonicalProvider, titleSimilarity, stageFor, matchListing } = await import("../src/lib/text");
 const { encrypt, decrypt } = await import("../src/lib/crypto");
 
 let passed = 0;
@@ -106,6 +106,32 @@ await test("lifecycle stages follow T-14 and T-7", () => {
   assert.equal(stageFor(7), "prepare");
   assert.equal(stageFor(0), "today");
   assert.equal(stageFor(-1), "done");
+});
+
+await test("a venue's listing matches the ticket-made gig, and guesses nothing when two are as likely", () => {
+  const here = "tramshed|cardiff";
+  const c = (id: string, title: string, venueKey: string | null, headliner: string | null = null) => ({ id, title, venueKey, headliner });
+  const swans = { title: "Concrete Swans + Bramble", artists: ["Concrete Swans", "Bramble"], venueKey: here };
+
+  // Venue pages bill "Headliner + Support"; the ticket says "Headliner".
+  assert.deepEqual(matchListing(swans, [c("e1", "Concrete Swans", here, "Concrete Swans")]), { kind: "match", id: "e1", score: 0.95 });
+  // No artists parsed: the headliner comes from the title.
+  assert.equal(matchListing({ ...swans, artists: [] }, [c("e1", "Concrete Swans", here)]).kind, "match");
+  // Same room with no city, or no venue yet, still counts; another room with the same headliner doesn't.
+  assert.equal(matchListing(swans, [c("e1", "Concrete Swans", "tramshed|")]).kind, "match");
+  assert.equal(matchListing(swans, [c("e1", "Concrete Swans", "venue to be confirmed|")]).kind, "match");
+  assert.equal(matchListing(swans, [c("e1", "Concrete Swans", null)]).kind, "match");
+  assert.deepEqual(matchListing(swans, [c("e1", "Concrete Swans", "thekla|bristol")]), { kind: "none" });
+  // A different gig the same night at the same room is not this one.
+  assert.deepEqual(matchListing(swans, [c("e2", "Pylon Kids", here, "Pylon Kids")]), { kind: "none" });
+  // "Simple Things" is not "Simple Things After Party".
+  assert.deepEqual(matchListing({ title: "Simple Things", artists: [], venueKey: here }, [c("e3", "Simple Things After Party", here)]), { kind: "none" });
+  // Early and late shows: two equally good candidates, so nothing is guessed.
+  const both = matchListing(swans, [c("e4", "Concrete Swans (early show)", here, "Concrete Swans"), c("e5", "Concrete Swans (late show)", here, "Concrete Swans")]);
+  assert.deepEqual(both, { kind: "ambiguous", ids: ["e4", "e5"] });
+  // The better match wins over a weaker one.
+  const exact = matchListing({ title: "Concrete Swans", artists: [], venueKey: here }, [c("e6", "Concrete Swans", here), c("e7", "Concrete Swans Duo", here, "Concrete Swans")]);
+  assert.deepEqual(exact, { kind: "match", id: "e6", score: 1 });
 });
 
 await test("tokens round-trip through encryption", async () => {
@@ -356,6 +382,39 @@ await test("the buyer's self person exists exactly once", async () => {
   await ensureSelfPerson(andy.id);
   const selves = (await db.select().from(schema.people).where(eq(schema.people.ownerId, andy.id))).filter((p) => p.isSelf);
   assert.equal(selves.length, 1);
+});
+
+await test("a gig from a venue's listings and the same gig from a ticket are one event", async () => {
+  const [venue] = await db.insert(schema.venues).values({ name: "Fuel", city: "Cardiff", nameKey: "fuel|cardiff", area: "cardiff" }).returning();
+  const date = futureDate(55);
+  const listed = await findOrCreateEvent(db, venue, { title: "Rhondda Static", date, doorsTime: null, startTime: "20:00", artists: ["Rhondda Static", "Laverbread"] });
+  assert.equal(listed.status, "scheduled");
+  assert.equal(listed.soldOut, false);
+  assert.equal(listed.movedFrom, null);
+  assert.equal(listed.unconfirmedSince, null);
+
+  // Seen again: the same event, with a doors time it didn't have filled in, not a second row.
+  const again = await findOrCreateEvent(db, venue, { title: "Rhondda Static", date, doorsTime: "19:00", startTime: null, artists: [] });
+  assert.equal(again.id, listed.id);
+  const [row] = await db.select().from(schema.events).where(eq(schema.events.id, listed.id));
+  assert.deepEqual([row.doorsTime, row.startTime], ["19:00", "20:00"]);
+  const billed = await db.select().from(schema.eventArtists).where(eq(schema.eventArtists.eventId, listed.id));
+  assert.equal(billed.length, 2);
+
+  // A fan's ticket for it, with the city left off, lands on the listed event.
+  const x = normalise({
+    kind: "purchase",
+    provider: "WeGotTickets",
+    order_ref: "WOT-LIST-1",
+    event: { title: "Rhondda Static", artists: ["Rhondda Static"], venue_name: "Fuel", venue_city: null, date },
+    quantity: 1,
+    total_pence: 1200,
+    confidence: 0.95,
+    uncertain_fields: [],
+  });
+  const r = await applyExtraction(andy.id, msg("list-1", "orders@wegottickets.com", "Your WeGotTickets order"), x);
+  const [b] = await db.select().from(schema.bookings).where(eq(schema.bookings.id, r.bookingId!));
+  assert.equal(b.eventId, listed.id);
 });
 
 console.log("Fixes from real inbox misses");
