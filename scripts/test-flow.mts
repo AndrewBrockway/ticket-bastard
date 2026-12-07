@@ -2029,5 +2029,181 @@ await test("fixed costs are read from MONTHLY_COSTS as written, skipping anythin
   }
 });
 
+console.log("The gig page");
+
+{
+  const { gigAnswer, ticketLine, doorsWords, doorsClock } = await import("../src/lib/gig");
+  type Model = Parameters<typeof gigAnswer>[0];
+  type Ticket = Model["tickets"][number];
+  let n = 0;
+  /** A ticket: `who` is the holder (null for nobody), "me" for the viewer, "buyer" for whoever bought them. */
+  const tk = (who: string | null, extra: Partial<Ticket> & { owes?: number; paid?: number } = {}): Ticket => {
+    const { owes, paid, ...rest } = extra;
+    const id = `t${++n}`;
+    return {
+      id,
+      label: null,
+      status: "held",
+      holder: who ? { personId: `p-${who}`, name: who === "me" ? "Andy Brockway" : who === "buyer" ? "Lee Buyer" : who, isMe: who === "me", isBuyer: who === "buyer" } : null,
+      going: who ? "going" : null,
+      ledger: owes ? { id: `l-${id}`, amountPence: owes, paid: false } : paid ? { id: `l-${id}`, amountPence: paid, paid: true } : null,
+      ...rest,
+    };
+  };
+  const gig = (tickets: Ticket[], over: Partial<Model> = {}): Model => ({
+    bookingId: "b",
+    eventId: "e",
+    title: "Dead Pylons",
+    when: "In 40 days",
+    weekday: "Sat",
+    day: "16",
+    month: "Jan",
+    doors: "19:00",
+    venue: { name: "The Small Room", city: "Cardiff", address: null },
+    flyer: "#f6e04a",
+    stage: "before",
+    mine: true,
+    buyer: "Andy",
+    sender: null,
+    owedToSenderPence: 0,
+    state: "confirmed",
+    stateNote: null,
+    unsure: [],
+    pricePence: 2350,
+    totalPence: 9400,
+    provider: "DICE",
+    orderRef: "DP-1",
+    manageUrl: "https://dice.fm/x",
+    emailUrl: null,
+    files: [],
+    canClaim: false,
+    canCalendar: true,
+    calendarSent: false,
+    shared: true,
+    weather: null,
+    tickets,
+    ...over,
+  });
+  const me = () => tk("me", { holder: { personId: "p-me", name: "Andy Brockway", isMe: true, isBuyer: true } });
+
+  await test("the sentence names the thing that most needs doing, and the button does that thing", () => {
+    // A spare comes first, with what's owed as a second clause.
+    let a = gigAnswer(gig([me(), tk("Sam Okafor", { owes: 2350 }), tk("Priya Shah", { owes: 2350 }), tk(null)]));
+    assert.equal(a.say, "One ticket's spare. Sam and Priya owe you £47.00.");
+    assert.deepEqual(a.action, { kind: "give", label: "Give it to someone", ticketId: a.action && "ticketId" in a.action ? a.action.ticketId : "" });
+
+    // Someone dropping out frees their ticket, and the page says whose.
+    const jo = tk("Jo Lindqvist", { going: "not_going", status: "spare" });
+    a = gigAnswer(gig([me(), tk("Sam Okafor", { paid: 2350 }), jo]));
+    assert.equal(a.say, "Jo can't go, so one ticket's spare.");
+    assert.deepEqual(a.action, { kind: "give", label: "Give Jo's ticket to someone", ticketId: jo.id });
+
+    a = gigAnswer(gig([me(), tk(null), tk(null)]));
+    assert.equal(a.say, "Two tickets are spare.");
+    assert.equal(a.action?.label, "Give one to someone");
+
+    // Everyone placed: a summary, and the calendar is the natural next step.
+    a = gigAnswer(gig([me(), tk("Sam Okafor", { paid: 2350 }), tk("Priya Shah", { going: "undecided", owes: 2350 })]));
+    assert.equal(a.say, "Two of you are in. Priya is a maybe.");
+    assert.deepEqual(a.action, { kind: "calendar", label: "Send calendar invites" });
+    a = gigAnswer(gig([me(), tk("Sam Okafor", { owes: 2350 })]));
+    assert.equal(a.say, "Both of you are in. Sam owes you £23.50.");
+    a = gigAnswer(gig([me(), tk("Sam Okafor", { paid: 2350 }), tk("Priya Shah", { paid: 2350 })], { calendarSent: true }));
+    assert.deepEqual(a, { say: "All three of you are in, and all square." }, "sorted: nothing to press");
+    a = gigAnswer(gig([me()]));
+    assert.deepEqual(a, { say: "Just you for this one.", action: { kind: "calendar", label: "Add it to my calendar" } });
+    assert.equal(gigAnswer(gig([me()], { canCalendar: false })).action, undefined, "no calendar button for someone who can't use it");
+
+    // A sold ticket is out of the picture.
+    a = gigAnswer(gig([me(), tk("Sam Okafor", { paid: 2350 }), tk(null, { status: "sold" })], { calendarSent: true }));
+    assert.equal(a.say, "Both of you are in, and all square.");
+  });
+
+  await test("the page changes with time: tonight it's about getting in, afterwards about settling up", () => {
+    const four = () => [me(), tk("Sam Okafor", { paid: 2350 }), tk("Jo Lindqvist", { owes: 2350 })];
+    let a = gigAnswer(gig(four(), { stage: "tonight", weather: "Light rain, 9°" }));
+    assert.equal(a.say, "Doors at 7. Light rain, 9°.");
+    assert.deepEqual(a.action, { kind: "link", label: "Open DICE", href: "https://dice.fm/x" });
+    a = gigAnswer(gig(four(), { stage: "tonight", doors: null, files: [{ id: "f1", name: "tickets.pdf" }] }));
+    assert.equal(a.say, "It's tonight.");
+    assert.deepEqual(a.action, { kind: "link", label: "Open your tickets", href: "/api/files/f1" }, "one file opens in one tap");
+    assert.equal(gigAnswer(gig(four(), { stage: "tonight", provider: null, manageUrl: null })).action, undefined);
+    assert.equal(doorsWords("19:30"), "7.30");
+    assert.equal(doorsWords("7pm"), "7pm");
+    assert.equal(doorsClock("19:00"), "7pm");
+    assert.equal(doorsClock("19:30"), "7.30pm");
+    assert.equal(doorsClock("09:00"), "9am");
+    assert.equal(ticketLine(gig([], { stage: "after" }), tk(null)).text, "Nobody used it");
+
+    a = gigAnswer(gig(four(), { stage: "after" }));
+    assert.equal(a.say, "Jo still owes you £23.50.");
+    assert.equal(a.tone, "warn");
+    assert.equal(a.action?.kind, "pay");
+    assert.equal(a.action?.label, "Mark Jo as paid");
+    a = gigAnswer(gig([me(), tk("Sam Okafor", { owes: 2350 }), tk("Jo Lindqvist", { owes: 2350 })], { stage: "after" }));
+    assert.equal(a.say, "Sam and Jo still owe you £47.00.");
+    assert.equal(a.action?.label, "Mark them all as paid");
+    assert.deepEqual(gigAnswer(gig([me(), tk("Sam Okafor", { paid: 2350 })], { stage: "after" })), { say: "All square." });
+    assert.equal(gigAnswer(gig([me()], { stage: "after" })).say, "", "nothing to say about a gig you went to alone");
+  });
+
+  await test("a friend is asked if they're in, then what they owe; someone without a ticket can take a spare", () => {
+    const friend = { mine: false, buyer: "Lee" };
+    let a = gigAnswer(gig([tk("buyer"), tk("me", { going: "undecided", owes: 2350 })], friend));
+    assert.equal(a.say, "Lee got you a ticket. Are you in?");
+    assert.equal(a.action?.kind, "imIn");
+    a = gigAnswer(gig([tk("buyer"), tk("me", { owes: 2350 })], friend));
+    assert.equal(a.say, "You're in. You owe Lee £23.50.");
+    assert.equal(a.action?.label, "I've paid Lee");
+    assert.deepEqual(gigAnswer(gig([tk("buyer"), tk("me", { paid: 2350 })], friend)), { say: "You're in, and all square." });
+    assert.deepEqual(gigAnswer(gig([tk("buyer"), tk("me", { going: "not_going", status: "spare" })], friend)), { say: "You've told Lee you can't go." });
+
+    const free = tk(null, { status: "spare" });
+    a = gigAnswer(gig([tk("buyer"), free], { ...friend, canClaim: true }));
+    assert.equal(a.say, "Lee has a spare ticket.");
+    assert.deepEqual(a.action, { kind: "claim", label: "I'll take it for £23.50", ticketId: free.id });
+    assert.equal(gigAnswer(gig([tk("buyer"), free], friend)).action, undefined, "only the buyer's circle can take it");
+    assert.equal(gigAnswer(gig([tk("buyer"), tk(null)], { ...friend, canClaim: true })).action, undefined, "and only once it's been offered");
+  });
+
+  await test("trouble with the gig or with what we read comes before everything else, and blanks are never shown as values", () => {
+    const some = () => [me(), tk("Sam Okafor", { owes: 2350 }), tk(null)];
+    let a = gigAnswer(gig(some(), { state: "postponed" }));
+    assert.equal(a.say, "Postponed. No new date yet.");
+    assert.deepEqual(a.action, { kind: "link", label: "See what DICE says", href: "https://dice.fm/x" });
+    a = gigAnswer(gig(some(), { state: "cancelled", stateNote: "Refunds within 10 days.", provider: null, manageUrl: null }));
+    assert.deepEqual(a, { tone: "warn", say: "Cancelled. Refunds within 10 days.", action: undefined });
+
+    a = gigAnswer(gig(some(), { unsure: ["the date", "the price"] }));
+    assert.equal(a.say, "We weren't sure about the date and the price.");
+    assert.deepEqual(a.action, { kind: "fix", label: "Check the details" });
+    assert.equal(gigAnswer(gig(some(), { unsure: ["the date"], mine: false, buyer: "Lee" })).say, "You're in, and all square.", "a friend isn't asked to fix someone else's booking");
+
+    // No price: a spare is still a spare, but no amount is invented anywhere.
+    const g = gig([me(), tk("Sam Okafor"), tk(null, { status: "spare" })], { pricePence: null, totalPence: null, provider: null });
+    assert.equal(gigAnswer(g).say, "One ticket's spare.");
+    for (const t of g.tickets) assert.doesNotMatch(ticketLine(g, t).text, /£|Other/);
+    assert.equal(ticketLine(g, g.tickets[2]).text, "Your circle can take it");
+
+    a = gigAnswer(gig([me()], { sender: "Jo", owedToSenderPence: 2000 }));
+    assert.equal(a.say, "Jo sent you this one. You owe them £20.00.");
+  });
+
+  await test("the line under each name says whether they're going and where the money stands", () => {
+    const g = gig([]);
+    assert.deepEqual(ticketLine(g, me()), { text: "Going · Bought the tickets" });
+    assert.deepEqual(ticketLine(g, tk("Sam Okafor", { owes: 2350 })), { text: "Going · Owes £23.50", money: "owes" });
+    assert.deepEqual(ticketLine(g, tk("Sam Okafor", { paid: 2350, going: "undecided" })), { text: "Maybe · Paid", money: "paid" });
+    assert.deepEqual(ticketLine(g, tk("Sam Okafor", { going: "not_going" })), { text: "Can't go" });
+    assert.deepEqual(ticketLine(g, tk(null)), { text: "Nobody has it yet" });
+    assert.deepEqual(ticketLine(g, tk(null, { status: "spare" })), { text: "Your circle can take it for £23.50" });
+    assert.deepEqual(ticketLine(g, tk(null, { status: "listed", label: "Row C, seat 12" })), { text: "Row C, seat 12 · Listed for resale" });
+    assert.deepEqual(ticketLine(g, tk(null, { status: "sold" })), { text: "Sold on" });
+    const theirs = gig([], { mine: false, buyer: "Lee" });
+    assert.deepEqual(ticketLine(theirs, tk("me", { owes: 2350 })), { text: "Going · Owes Lee £23.50", money: "owes" });
+    assert.deepEqual(ticketLine(theirs, tk(null, { status: "spare" })), { text: "Spare for £23.50" });
+  });
+}
+
 console.log(`\n${passed} passed`);
 process.exit(0);

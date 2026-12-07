@@ -587,3 +587,20 @@ export async function praiseGig(form: FormData): Promise<ActionResult> {
   revalidatePath("/been");
   return { ok: true };
 }
+
+/** Give a ticket to someone who isn't in the buyer's people yet: a name is enough, and it's added as it's given. */
+export async function giveTicketToNew(form: FormData): Promise<ActionResult> {
+  const ticketId = s(form, "ticketId");
+  const name = s(form, "name").slice(0, 80);
+  if (!name) return { ok: false, message: "Type a name." };
+  const t = await ticketContext(ticketId);
+  const { user } = await ownedBooking(t.bookingId);
+  const person = await findOrCreatePerson(await getDb(), user.id, name);
+  return allocateTicket(fd({ ticketId, personId: person.id }));
+}
+
+function fd(o: Record<string, string>) {
+  const f = new FormData();
+  for (const [k, v] of Object.entries(o)) f.set(k, v);
+  return f;
+}
