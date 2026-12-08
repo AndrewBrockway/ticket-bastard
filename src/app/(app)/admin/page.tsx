@@ -4,11 +4,13 @@ import { requireUser } from "@/lib/session";
 import { isAdmin } from "@/lib/claims";
 import { adminStats } from "@/lib/admin-stats";
 import { ListingPreview } from "./listing-preview";
-import { agreeListing, toggleListing } from "./actions";
+import { agreeListing, readListingsNow, toggleListing } from "./actions";
 import { ActionForm, Submit } from "@/components/action-form";
 import { AGREED_HOW, listingSourcesForAdmin } from "@/lib/listings";
 
 export const metadata = { title: "Admin" };
+// "Read all venues now" runs the listings import here, which can take a few minutes, like the 06:00 cron.
+export const maxDuration = 300;
 
 const num = (n: number) => n.toLocaleString("en-GB");
 const when = (d: Date) =>
@@ -148,7 +150,14 @@ export default async function Admin() {
             </div>
           ))}
         </dl>
-        <h3 className="mt-6 font-bold">Venues</h3>
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+          <h3 className="font-bold">Venues</h3>
+          <ActionForm action={readListingsNow} className="text-right">
+            <Submit className="btn btn-ghost btn-small" pendingText="Reading venues, this can take a few minutes">
+              Read all venues now
+            </Submit>
+          </ActionForm>
+        </div>
         {sources.length === 0 ? (
           <p className="mt-1 text-sm text-muted">No venue sources yet.</p>
         ) : (
@@ -187,13 +196,23 @@ export default async function Admin() {
                     </Submit>
                   </ActionForm>
                 ) : (
-                  <ActionForm action={toggleListing} feedback={false}>
-                    <input type="hidden" name="source" value={s.id} />
-                    <input type="hidden" name="on" value={s.enabled ? "0" : "1"} />
-                    <Submit className="btn btn-ghost btn-small" pendingText="Saving">
-                      {s.enabled ? "Switch off" : "Switch on"}
-                    </Submit>
-                  </ActionForm>
+                  <div className="flex flex-wrap items-start justify-end gap-2">
+                    {s.enabled && s.kind !== "manual" && (
+                      <ActionForm action={readListingsNow} className="max-w-56 text-right">
+                        <input type="hidden" name="source" value={s.id} />
+                        <Submit className="btn btn-ghost btn-small" pendingText="Reading">
+                          Read now
+                        </Submit>
+                      </ActionForm>
+                    )}
+                    <ActionForm action={toggleListing} feedback={false}>
+                      <input type="hidden" name="source" value={s.id} />
+                      <input type="hidden" name="on" value={s.enabled ? "0" : "1"} />
+                      <Submit className="btn btn-ghost btn-small" pendingText="Saving">
+                        {s.enabled ? "Switch off" : "Switch on"}
+                      </Submit>
+                    </ActionForm>
+                  </div>
                 )}
               </li>
             ))}

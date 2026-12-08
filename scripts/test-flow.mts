@@ -6,7 +6,7 @@
  * Run: npm test
  */
 import assert from "node:assert/strict";
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 
 process.env.PGLITE_DIR = "memory://";
 process.env.APP_SECRET = "test";
@@ -1025,6 +1025,84 @@ console.log("Venue listings for What's on");
     assert.equal(robotsAllow("", "TicketBastardBot/1.0", "/anything"), true);
   });
 
+  await test("robots.txt wildcards block only what they say (Squarespace's rules blocked The Gate's whole site)", () => {
+    const squarespace = [
+      "User-agent: GPTBot", "User-agent: ClaudeBot", "User-agent: *",
+      "Disallow: /config", "Disallow: /account$", "Disallow: /api/", "Allow: /api/ui-extensions/",
+      "Disallow:/*?author=*", "Disallow:/*&tag=*", "Disallow:/*?format=ical",
+    ].join("\n");
+    const ua = "TicketBastardBot/1.0 (+https://www.ticket-bastard.com/bot)";
+    assert.equal(robotsAllow(squarespace, ua, "/whats-on"), true, "a listings page isn't blocked by /*?author=*");
+    assert.equal(robotsAllow(squarespace, ua, "/whats-on?author=jo"), false);
+    assert.equal(robotsAllow(squarespace, ua, "/news?x=1&tag=gigs"), false);
+    assert.equal(robotsAllow(squarespace, ua, "/account"), false, "$ anchors the end");
+    assert.equal(robotsAllow(squarespace, ua, "/accounts"), true);
+    assert.equal(robotsAllow(squarespace, ua, "/api/ui-extensions/x"), true, "the longer Allow wins");
+    // A bot whose name merely contains "bot" isn't ClaudeBot or GPTBot.
+    assert.equal(robotsAllow("User-agent: Bot\nDisallow: /", ua, "/whats-on"), true);
+  });
+
+  await test("a long listings page is read in parts, a cut-off answer is never trusted, and www redirects are followed", async () => {
+    process.env.ANTHROPIC_API_KEY = "test-key";
+    const { previewListings } = await import("../src/lib/listings");
+    const { splitPage } = await import("../src/lib/listing-extract");
+
+    const lines = Array.from({ length: 400 }, (_, i) => `Gig number ${i} with a long enough description to take some room`);
+    const parts = splitPage(lines.join("\n"), 8000, 800);
+    assert.ok(parts.length >= 3);
+    assert.ok(parts.every((p) => p.length <= 8000));
+    for (const l of lines) assert.ok(parts.some((p) => p.includes(l)), "every line is read whole in some part");
+
+    const day = futureDate(30);
+    let cutOff = false;
+    const calls: string[] = [];
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input instanceof Request ? input.url : input);
+      const json = (o: unknown) => new Response(JSON.stringify(o), { status: 200, headers: { "content-type": "application/json" } });
+      if (url.endsWith("/robots.txt")) return new Response("", { status: 404 });
+      if (url === "https://longvenue.test/events/") return new Response(null, { status: 301, headers: { location: "https://www.longvenue.test/events/" } });
+      if (url === "https://www.longvenue.test/events/") return new Response(`<main>${lines.map((l) => `<p>${l}</p>`).join("")}</main>`, { status: 200 });
+      if (url === "https://blocked.test/whats-on") return new Response("Just a moment...", { status: 403 });
+      if (url === "https://elsewhere.test/events/") return new Response(null, { status: 301, headers: { location: "https://other-site.test/events/" } });
+      if (url.includes("api.anthropic.com")) {
+        const body = JSON.parse(String(init?.body));
+        calls.push(body.messages[0].content);
+        const n = calls.length;
+        return json({
+          id: `msg_${n}`, type: "message", role: "assistant", model: body.model, stop_sequence: null,
+          stop_reason: cutOff ? "max_tokens" : "tool_use",
+          usage: { input_tokens: 100, output_tokens: 100 },
+          // The same gig turns up in two overlapping parts; it's kept once.
+          content: [{ type: "tool_use", id: `tu_${n}`, name: "record_listings", input: { gigs: [
+            { title: `Part ${n} Gig`, date: day, status: "on_sale", category: "gig", detail_url: `https://www.longvenue.test/e/${n}` },
+            { title: "Shared Gig", date: day, status: "on_sale", category: "gig", detail_url: "https://www.longvenue.test/e/shared" },
+          ] } }],
+        });
+      }
+      throw new Error(`Unexpected fetch in test: ${url}`);
+    }) as typeof fetch;
+    try {
+      const r = await previewListings({ kind: "page", url: "https://longvenue.test/events/", venueName: "Long Venue" });
+      assert.ok(r.ok, "the redirect to www. is the same site and is followed");
+      assert.ok(calls.length >= 3, "one Claude call per part");
+      assert.match(calls[0], /This is part 1 of \d+ of the page/);
+      assert.equal(r.gigs.filter((g) => g.title === "Shared Gig").length, 1, "a gig in two parts is kept once");
+      assert.equal(r.gigs.length, calls.length + 1);
+
+      cutOff = true;
+      const cut = await previewListings({ kind: "page", url: "https://longvenue.test/events/", venueName: "Long Venue" });
+      assert.deepEqual([cut.ok, !cut.ok && cut.error], [false, "too_long"], "an answer that ran out of room is a failed read");
+
+      const blocked = await previewListings({ kind: "page", url: "https://blocked.test/whats-on", venueName: "Blocked" });
+      assert.deepEqual([blocked.ok, !blocked.ok && blocked.error, !blocked.ok && blocked.status], [false, "http", 403], "the HTTP code is kept");
+      const away = await previewListings({ kind: "page", url: "https://elsewhere.test/events/", venueName: "Elsewhere" });
+      assert.deepEqual([away.ok, !away.ok && away.error], [false, "http"], "a redirect to another site is still refused");
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+
   await test("a listings run matches tickets, skips Claude on an unchanged page, marks gone gigs Not confirmed, follows a move, and survives a broken page", async () => {
     process.env.ANTHROPIC_API_KEY = "test-key";
     const { importListings } = await import("../src/lib/listings");
@@ -1168,6 +1246,43 @@ console.log("Venue listings for What's on");
       assert.equal((await runs()).length, 4);
     } finally {
       delete process.env.VERCEL_ENV;
+      globalThis.fetch = realFetch;
+    }
+  });
+
+  await test("an admin can read one venue now, and a read never starts while another is running", async () => {
+    const { importListings } = await import("../src/lib/listings");
+    const db = await getDb();
+    const [depotSource] = await db
+      .select({ id: schema.listingSources.id })
+      .from(schema.listingSources)
+      .innerJoin(schema.venues, eq(schema.venues.id, schema.listingSources.venueId))
+      .where(and(eq(schema.venues.nameKey, "depot|cardiff"), eq(schema.listingSources.kind, "tribe_api")));
+    const fetched: string[] = [];
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = String(input instanceof Request ? input.url : input);
+      fetched.push(url);
+      if (url.endsWith("/robots.txt")) return new Response("", { status: 404 });
+      if (url.startsWith("https://depot.test/wp-json/tribe/events/v1/events"))
+        return new Response(JSON.stringify({ events: [{ id: 101, title: "Salt Marsh Choir &#8211; SOLD OUT", url: "https://depot.test/event/salt-marsh/", website: "https://depotcardiff.seetickets.com/event/salt", start_date: `${futureDate(78)} 19:30:00` }] }), { status: 200 });
+      throw new Error(`Unexpected fetch in test: ${url}`);
+    }) as typeof fetch;
+    try {
+      const r = await importListings("manual", { sourceIds: [depotSource.id] });
+      assert.ok(!("skipped" in r));
+      assert.deepEqual([r.sourcesOk, r.sourcesFailed], [1, 0]);
+      assert.ok(fetched.every((u) => u.startsWith("https://depot.test/")), "only the chosen venue is read");
+      const [run] = await db.select().from(schema.listingRuns).orderBy(desc(schema.listingRuns.startedAt)).limit(1);
+      assert.deepEqual([run.trigger, !!run.finishedAt], ["manual", true]);
+
+      // A run still going (no finished_at, started just now) blocks another; one that died long ago doesn't.
+      const [going] = await db.insert(schema.listingRuns).values({ trigger: "cron" }).returning();
+      assert.deepEqual(await importListings("manual", { sourceIds: [depotSource.id] }), { skipped: "running" });
+      await db.update(schema.listingRuns).set({ startedAt: new Date(Date.now() - 20 * 60_000) }).where(eq(schema.listingRuns.id, going.id));
+      assert.ok(!("skipped" in (await importListings("manual", { sourceIds: [] }))), "a run that died twenty minutes ago no longer blocks");
+      await db.delete(schema.listingRuns).where(eq(schema.listingRuns.id, going.id));
+    } finally {
       globalThis.fetch = realFetch;
     }
   });
@@ -2556,8 +2671,8 @@ await test("the admin dashboard counts people, mailboxes, gigs and scans, and na
   assert.ok(stats.costs.claudeUsd! > 0);
   assert.deepEqual(
     [stats.listings.sources, stats.listings.runs, stats.listings.readsFailed, stats.listings.claudeCalls],
-    [3, 5, 3, 3],
-    "venue listings: two read sources plus Porter's own, five runs, three failed reads (the empty page, then both sites down), three Claude calls",
+    [3, 7, 3, 3],
+    "venue listings: two read sources plus Porter's own, seven runs (two started by an admin), three failed reads (the empty page, then both sites down), three Claude calls",
   );
   assert.ok(stats.costs.claudeSplit && stats.costs.claudeSplit.calls > 0, "per-call usage rolls up into the cost split");
 

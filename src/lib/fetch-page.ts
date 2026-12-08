@@ -4,7 +4,7 @@ import { env } from "./env";
 import { robotsAllow } from "./listing-clean";
 
 /** Kinds of failure for a listings read. Stored on listing_sources.last_error and counted on listing_runs. Never page text. */
-export type ListingErrorKind = "fetch" | "http" | "robots" | "timeout" | "too_big" | "model" | "schema" | "empty";
+export type ListingErrorKind = "fetch" | "http" | "robots" | "timeout" | "too_big" | "too_long" | "model" | "schema" | "empty";
 
 export class ListingReadError extends Error {
   constructor(
@@ -29,13 +29,14 @@ export type Fetched =
 
 /**
  * One polite GET: https only, our own user agent, a 15-second limit, at most 2 MB, and redirects only within
- * the same host. Sends the stored ETag and Last-Modified so an unchanged page costs the venue next to nothing.
+ * the same site (example.co.uk and www.example.co.uk count as one). Sends the stored ETag and Last-Modified so an unchanged page costs the venue next to nothing.
  * Throws ListingReadError; a 429 or 503 is reported as "http" so the run leaves the venue alone until tomorrow.
  */
 export async function politeFetch(url: string, opts: { etag?: string | null; lastModified?: string | null; accept?: string } = {}): Promise<Fetched> {
   let current = new URL(url);
   if (current.protocol !== "https:") throw new ListingReadError("fetch");
-  const host = current.host;
+  const site = (h: string) => h.toLowerCase().replace(/^www./, "");
+  const host = site(current.host);
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     let res: Response;
     try {
@@ -56,7 +57,7 @@ export async function politeFetch(url: string, opts: { etag?: string | null; las
     if (res.status >= 300 && res.status < 400) {
       const next = res.headers.get("location");
       const to = next ? new URL(next, current) : null;
-      if (!to || to.protocol !== "https:" || to.host !== host) throw new ListingReadError("http", res.status);
+      if (!to || to.protocol !== "https:" || site(to.host) !== host) throw new ListingReadError("http", res.status);
       current = to;
       continue;
     }

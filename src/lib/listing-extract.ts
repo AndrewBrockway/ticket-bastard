@@ -7,7 +7,11 @@ import { LISTING_STATUSES, type RawListing } from "./listing-clean";
 import { noteClaudeCall } from "./scan-stats";
 import { recordAiUsage } from "./usage";
 
-const MAX_CHARS = 40_000;
+/** The most of a page we read: Tramshed's runs to about 60k characters. */
+const MAX_CHARS = 80_000;
+/** One part of a page per Claude call: about 35 gigs, whose answer fits well inside max_tokens. */
+const PART_CHARS = 8_000;
+const PART_OVERLAP = 800;
 
 const listingSchema = z.object({
   gigs: z.array(
@@ -78,11 +82,43 @@ let client: Anthropic | null = null;
 const anthropic = () => (client ??= new Anthropic({ apiKey: env.anthropicKey(), fetch: (input, init) => globalThis.fetch(input, init) }));
 
 /**
- * Reads the events off a venue's listings page text with one forced tool call. `today` is YYYY-MM-DD in Europe/London.
- * Token counts go to ai_usage (no user, purpose "listings") and to the run's totals. Throws ListingReadError.
+ * Reads the events off a venue's listings page text. `today` is YYYY-MM-DD in Europe/London.
+ * A long page (Clwb Ifor Bach lists 80+ gigs) is read in parts, because one answer listing everything can run out
+ * of room and come back cut off. The parts overlap a little, so a gig split across two parts is read whole in one;
+ * cleanListings drops the duplicates. Token counts go to ai_usage (no user) and to the run's totals.
+ * Throws ListingReadError.
  */
 export async function extractListings(text: string, opts: { venueName: string; today: string; purpose?: string }): Promise<RawListing[]> {
-  const body = text.length > MAX_CHARS ? `${text.slice(0, MAX_CHARS)}\n[truncated]` : text;
+  const body = text.length > MAX_CHARS ? text.slice(0, MAX_CHARS) : text;
+  const parts = splitPage(body);
+  const out: RawListing[] = [];
+  for (let i = 0; i < parts.length; i++) {
+    const where = parts.length > 1 ? ` This is part ${i + 1} of ${parts.length} of the page; a gig cut off at either end may be left out.` : "";
+    out.push(...(await extractPart(parts[i], { ...opts, where })));
+  }
+  return out;
+}
+
+/** Page text in parts of about PART_CHARS, split at line breaks, each starting a little before the last ended. */
+export function splitPage(text: string, size = PART_CHARS, overlap = PART_OVERLAP): string[] {
+  if (text.length <= size) return [text];
+  const parts: string[] = [];
+  let start = 0;
+  while (start < text.length) {
+    let end = Math.min(start + size, text.length);
+    if (end < text.length) {
+      const nl = text.lastIndexOf("\n", end);
+      if (nl > start + size / 2) end = nl;
+    }
+    parts.push(text.slice(start, end));
+    if (end >= text.length) break;
+    const back = text.lastIndexOf("\n", end - overlap);
+    start = back > start ? back + 1 : end;
+  }
+  return parts;
+}
+
+async function extractPart(body: string, opts: { venueName: string; today: string; purpose?: string; where: string }): Promise<RawListing[]> {
   const model = env.anthropicModel();
   const started = performance.now();
   let res: Anthropic.Message | undefined;
@@ -93,7 +129,7 @@ export async function extractListings(text: string, opts: { venueName: string; t
       system: SYSTEM,
       tools: [TOOL],
       tool_choice: { type: "tool", name: TOOL.name },
-      messages: [{ role: "user", content: `Today is ${opts.today}. This is the listings page of ${opts.venueName}.\n<page>\n${body}\n</page>` }],
+      messages: [{ role: "user", content: `Today is ${opts.today}. This is the listings page of ${opts.venueName}.${opts.where}\n<page>\n${body}\n</page>` }],
     });
   } catch {
     throw new ListingReadError("model");
@@ -102,8 +138,9 @@ export async function extractListings(text: string, opts: { venueName: string; t
   }
   const usage = { purpose: opts.purpose ?? "listings", model, inputTokens: res.usage.input_tokens, outputTokens: res.usage.output_tokens };
   const block = res.content.find((b) => b.type === "tool_use");
-  const parsed = block?.type === "tool_use" ? listingSchema.safeParse(block.input) : null;
-  await recordAiUsage({ ...usage, outcome: parsed?.success ? "listed" : "invalid" });
-  if (!parsed?.success) throw new ListingReadError("schema");
+  // An answer that ran out of room is cut off mid-list: never trust it, even if what arrived happens to parse.
+  const parsed = block?.type === "tool_use" && res.stop_reason !== "max_tokens" ? listingSchema.safeParse(block.input) : null;
+  await recordAiUsage({ ...usage, outcome: parsed?.success ? "listed" : res.stop_reason === "max_tokens" ? "cut_off" : "invalid" });
+  if (!parsed?.success) throw new ListingReadError(res.stop_reason === "max_tokens" ? "too_long" : "schema");
   return parsed.data.gigs;
 }

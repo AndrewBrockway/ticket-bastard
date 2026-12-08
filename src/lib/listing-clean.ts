@@ -218,13 +218,19 @@ export function robotsAllow(robots: string, agent: string, path: string): boolea
       if (current && (key === "allow" || key === "disallow") && value) current.rules.push({ allow: key === "allow", prefix: value });
     }
   }
-  const a = agent.toLowerCase();
-  const group = groups.find((g) => g.agents.some((x) => x !== "*" && a.includes(x))) ?? groups.find((g) => g.agents.includes("*"));
+  // Our group is the one naming our bot's product token ("TicketBastardBot"), else the one for everyone.
+  const token = agent.split("/")[0].trim().toLowerCase();
+  const group = groups.find((g) => g.agents.includes(token)) ?? groups.find((g) => g.agents.includes("*"));
   if (!group) return true;
-  let best: { allow: boolean; prefix: string } | null = null;
+  // As robots.txt defines it (RFC 9309): * matches any run of characters, a trailing $ anchors the end,
+  // the longest matching rule wins, and Allow wins a tie.
+  let best: { allow: boolean; length: number } | null = null;
   for (const r of group.rules) {
-    const prefix = r.prefix.replace(/\*.*$/, "").replace(/\$$/, "");
-    if (path.startsWith(prefix) && (!best || prefix.length > best.prefix.length)) best = { allow: r.allow, prefix };
+    const anchored = r.prefix.endsWith("$");
+    const body = anchored ? r.prefix.slice(0, -1) : r.prefix;
+    const re = new RegExp(`^${body.split("*").map((s) => s.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*")}${anchored ? "$" : ""}`);
+    if (!re.test(path)) continue;
+    if (!best || r.prefix.length > best.length || (r.prefix.length === best.length && r.allow)) best = { allow: r.allow, length: r.prefix.length };
   }
   return best ? best.allow : true;
 }

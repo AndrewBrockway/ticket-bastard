@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { and, eq, gte, inArray, isNotNull, lt, ne, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull, isNull, lt, ne, sql } from "drizzle-orm";
 import type { PgUpdateSetSource } from "drizzle-orm/pg-core";
 import { getDb, schema, type DB } from "@/db";
 import { allowedByRobots, ListingReadError, politeFetch, type ListingErrorKind } from "./fetch-page";
@@ -12,7 +12,7 @@ import { findOrCreateEvent } from "./persist";
 import { eventKey, matchListing, type ListingMatch } from "./text";
 import { readTribe } from "./tribe";
 
-const { listingSources, eventSources, events, venues, eventArtists, artists, bookings, attendances, gigPraise } = schema;
+const { listingSources, listingRuns, eventSources, events, venues, eventArtists, artists, bookings, attendances, gigPraise } = schema;
 
 type Source = typeof listingSources.$inferSelect;
 type Venue = typeof venues.$inferSelect;
@@ -66,10 +66,10 @@ export async function previewListings(s: { kind: "page" | "tribe_api"; url: stri
   const today = londonToday(now);
   try {
     const r = await read({ kind: s.kind, url: s.url }, s.venueName, today, new Map(), "listings_preview");
-    if (r.kind !== "read") return { ok: false as const, error: "fetch" as ListingErrorKind };
+    if (r.kind !== "read") return { ok: false as const, error: "fetch" as ListingErrorKind, status: undefined };
     return { ok: true as const, ...cleanListings(r.raw, { today, venueName: s.venueName }) };
   } catch (e) {
-    return { ok: false as const, error: (e instanceof ListingReadError ? e.kind : "fetch") as ListingErrorKind };
+    return { ok: false as const, error: (e instanceof ListingReadError ? e.kind : "fetch") as ListingErrorKind, status: e instanceof ListingReadError ? e.status : undefined };
   }
 }
 
@@ -121,8 +121,9 @@ export async function setListingEnabled(sourceId: string, enabled: boolean) {
  * Reads every enabled venue source that has permission recorded, oldest read first, within the run's time budget,
  * and keeps a listing_runs row. One polite request per venue page a day; unchanged pages cost no Claude call.
  */
-export async function importListings(trigger: "cron" | "manual", opts: { now?: Date; budgetMs?: number } = {}) {
+export async function importListings(trigger: "cron" | "manual", opts: { now?: Date; budgetMs?: number; sourceIds?: string[] } = {}) {
   if (!importsAllowed()) return { skipped: "preview" as const };
+  if (await readRunning()) return { skipped: "running" as const };
   return recordListingRun(trigger, async (totals) => {
     const db = await getDb();
     const started = Date.now();
@@ -133,7 +134,14 @@ export async function importListings(trigger: "cron" | "manual", opts: { now?: D
       .select({ source: listingSources, venue: venues })
       .from(listingSources)
       .innerJoin(venues, eq(venues.id, listingSources.venueId))
-      .where(and(eq(listingSources.enabled, true), isNotNull(listingSources.permissionAt), ne(listingSources.kind, "manual")))
+      .where(
+        and(
+          eq(listingSources.enabled, true),
+          isNotNull(listingSources.permissionAt),
+          ne(listingSources.kind, "manual"),
+          opts.sourceIds ? (opts.sourceIds.length ? inArray(listingSources.id, opts.sourceIds) : sql`false`) : undefined,
+        ),
+      )
       .orderBy(sql`${listingSources.lastSuccessAt} asc nulls first`);
     for (const { source, venue } of rows) {
       if (Date.now() - started > budget) {
@@ -144,6 +152,22 @@ export async function importListings(trigger: "cron" | "manual", opts: { now?: D
     }
     return totals;
   });
+}
+
+/**
+ * True while another read is under way: a run started in the last ten minutes that hasn't finished. Two reads at once
+ * would fetch each venue twice and race to mark gigs. A run that died leaves no finished_at, so after ten minutes
+ * (longer than any run can last on Vercel) it no longer blocks.
+ */
+async function readRunning(): Promise<boolean> {
+  const db = await getDb();
+  const since = new Date(Date.now() - 10 * 60_000);
+  const [row] = await db
+    .select({ id: listingRuns.id })
+    .from(listingRuns)
+    .where(and(isNull(listingRuns.finishedAt), gte(listingRuns.startedAt, since)))
+    .limit(1);
+  return !!row;
 }
 
 async function importSource(db: DB, source: Source, venue: Venue, today: string, robots: Map<string, string>, totals: ListingTotals) {
@@ -176,11 +200,12 @@ async function importSource(db: DB, source: Source, venue: Venue, today: string,
     totals.sourcesOk++;
   } catch (e) {
     const kind = e instanceof ListingReadError ? e.kind : "persist";
-    bump(totals.errorKinds, kind);
+    const detail = e instanceof ListingReadError && e.status ? `${kind} ${e.status}` : kind;
+    bump(totals.errorKinds, detail);
     totals.sourcesFailed++;
     await db
       .update(listingSources)
-      .set({ lastError: kind, failures: sql`${listingSources.failures} + 1` })
+      .set({ lastError: detail, failures: sql`${listingSources.failures} + 1` })
       .where(eq(listingSources.id, source.id));
     // A venue's name is reference data, safe to log. The error's message is not: it can quote the page.
     console.error(`listings: ${venue.name} (${source.kind}) failed: ${kind}, ${describeError(e)}`);
