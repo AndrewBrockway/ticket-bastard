@@ -1,6 +1,6 @@
 import "server-only";
 import { cache } from "react";
-import { and, eq, inArray, or } from "drizzle-orm";
+import { and, eq, gte, inArray, ne, or } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { daysUntil, stageFor, type Stage } from "./text";
 
@@ -15,6 +15,37 @@ export async function circleMateIds(userId: string): Promise<string[]> {
     .from(schema.circleMembers)
     .where(inArray(schema.circleMembers.circleId, mine.map((m) => m.circleId)));
   return [...new Set(all.map((m) => m.userId))].filter((id) => id !== userId);
+}
+
+export type CircleSpare = {
+  ticketId: string;
+  booking: typeof bookings.$inferSelect;
+  title: string;
+  date: string;
+  venue: string | null;
+  ownerName: string;
+};
+
+/**
+ * Spare tickets the user's circle-mates are offering, for gigs still to come. Marking a ticket spare offers it to the
+ * circle, so this does not depend on the booking being shared. It carries the gig and the buyer, nothing about who
+ * else is going or what anyone owes: the rest of the booking opens once the ticket is theirs.
+ */
+export async function circleSpares(userId: string): Promise<CircleSpare[]> {
+  const mates = await circleMateIds(userId);
+  if (!mates.length) return [];
+  const db = await getDb();
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/London" });
+  const rows = await db
+    .select({ ticketId: tickets.id, booking: bookings, title: events.title, date: events.eventDate, venue: venues.name, owner: users })
+    .from(tickets)
+    .innerJoin(bookings, eq(bookings.id, tickets.bookingId))
+    .innerJoin(events, eq(events.id, bookings.eventId))
+    .leftJoin(venues, eq(venues.id, events.venueId))
+    .innerJoin(users, eq(users.id, bookings.ownerId))
+    .where(and(inArray(bookings.ownerId, mates), eq(tickets.status, "spare"), ne(bookings.status, "cancelled"), gte(events.eventDate, today)))
+    .orderBy(events.eventDate);
+  return rows.map(({ owner, ...r }) => ({ ...r, ownerName: owner.name ?? owner.email }));
 }
 
 export type TicketView = {
@@ -40,7 +71,7 @@ export type BookingView = {
   myTicketIds: string[];
 };
 
-/** Bookings this user may see: their own, circle-mates' shared bookings, and any where they hold a ticket. */
+/** Bookings this user may see: their own, any where they hold a ticket, and circle-mates' bookings only where the buyer shared them with the circle. */
 export async function visibleBookings(userId: string, opts: { bookingId?: string } = {}): Promise<BookingView[]> {
   const db = await getDb();
   const mates = await circleMateIds(userId);
@@ -57,7 +88,7 @@ export async function visibleBookings(userId: string, opts: { bookingId?: string
     : [];
 
   const conds = [eq(bookings.ownerId, userId)];
-  if (mates.length) conds.push(and(inArray(bookings.ownerId, mates), eq(bookings.shared, true))!);
+  if (mates.length) conds.push(and(inArray(bookings.ownerId, mates), eq(bookings.sharedWithCircle, true))!);
   if (allocatedToMe.length) conds.push(inArray(bookings.id, allocatedToMe));
 
   const where = opts.bookingId ? and(eq(bookings.id, opts.bookingId), or(...conds)) : or(...conds);

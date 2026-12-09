@@ -140,8 +140,8 @@ export async function coverageFor(area: string, now = new Date()): Promise<{ ven
 export type Going = { you: boolean; names: string[] };
 
 /**
- * Who the user knows that holds a ticket marked as going, per gig: from their own bookings, their circle's shared
- * bookings, and bookings where they hold a ticket (the same rules as the gig page). Never from "I'm going",
+ * Who the user knows that holds a ticket marked as going, per gig: from their own bookings, bookings their circle
+ * shared with them, and bookings where they hold a ticket (the same rules as the gig page). Never from "I'm going",
  * which fans pressed for an anonymous count. First names only.
  */
 export async function friendsGoing(userId: string, eventIds: string[]): Promise<Map<string, Going>> {
@@ -151,7 +151,7 @@ export async function friendsGoing(userId: string, eventIds: string[]): Promise<
   const mates = await circleMateIds(userId);
   const meAsPeople = (await db.select({ id: people.id }).from(people).where(eq(people.linkedUserId, userId))).map((p) => p.id);
   const visible = [eq(bookings.ownerId, userId)];
-  if (mates.length) visible.push(and(inArray(bookings.ownerId, mates), eq(bookings.shared, true))!);
+  if (mates.length) visible.push(and(inArray(bookings.ownerId, mates), eq(bookings.sharedWithCircle, true))!);
   if (meAsPeople.length)
     visible.push(
       inArray(

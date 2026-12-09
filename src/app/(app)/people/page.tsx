@@ -19,12 +19,12 @@ export default async function PeoplePage() {
     <main className="space-y-6">
       <h1 className="text-4xl font-extrabold">People</h1>
 
-      {/* Circle used to be its own tab. It's the people who see each other's shared gigs, so it lives here. */}
+      {/* Circle used to be its own tab. It's the people you give tickets to and offer spares to, so it lives here. */}
       <section aria-labelledby="circle" className="max-w-2xl">
         <h2 id="circle" className="kicker border-b border-line pb-2 text-muted">
           Your circle{c ? ` · ${c.circle.name}` : ""}
         </h2>
-        <p className="mt-2 text-sm text-muted">They see the gigs you share, and you see theirs.</p>
+        <p className="mt-2 text-sm text-muted">They see a gig of yours when you give them a ticket or share it. Spares go to them first.</p>
         <ul className="mt-1 divide-y divide-line border-b border-line">
           {(c?.members ?? []).map((m) => (
             <li key={m.user.id} className="flex min-h-14 items-center justify-between gap-3">

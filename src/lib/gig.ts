@@ -53,7 +53,10 @@ export type GigModel = {
   /** The viewer has Google Calendar connected, so invites can actually be sent. */
   canCalendar: boolean;
   calendarSent: boolean;
+  /** Counts towards the public gig page: the gig only, never who booked it. */
   shared: boolean;
+  /** The buyer let their whole circle see this booking. Off by default: otherwise only the buyer and ticket holders see it. */
+  sharedWithCircle: boolean;
   weather: string | null;
   tickets: GigTicket[];
 };

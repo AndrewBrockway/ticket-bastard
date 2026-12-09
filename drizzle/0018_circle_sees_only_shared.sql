@@ -1,0 +1,1 @@
+ALTER TABLE "bookings" ADD COLUMN "shared_with_circle" boolean DEFAULT false NOT NULL;
