@@ -119,24 +119,25 @@ export async function claimSpare(form: FormData): Promise<ActionResult> {
   const ticketId = s(form, "ticketId");
   const user = await requireUser();
   const t = await ticketContext(ticketId);
-  const view = await bookingFor(user.id, t.bookingId);
-  if (!view || t.status !== "spare") return { ok: false, message: "That ticket has gone." };
-  if (view.isOwner) return { ok: false, message: "It's already yours." };
-  const mates = await circleMateIds(user.id);
-  if (!mates.includes(view.booking.ownerId)) return { ok: false, message: "Only people in the buyer's circle can claim it." };
   const db = await getDb();
+  // A spare is offered to the buyer's circle whether or not they shared the booking, so check the circle, not visibility.
+  const [booking] = await db.select().from(bookings).where(eq(bookings.id, t.bookingId));
+  if (!booking || t.status !== "spare") return { ok: false, message: "That ticket has gone." };
+  if (booking.ownerId === user.id) return { ok: false, message: "It's already yours." };
+  const mates = await circleMateIds(user.id);
+  if (!mates.includes(booking.ownerId)) return { ok: false, message: "Only people in the buyer's circle can claim it." };
   const [me] = await db
     .select()
     .from(people)
-    .where(and(eq(people.ownerId, view.booking.ownerId), eq(people.linkedUserId, user.id)));
-  const person = me ?? (await findOrCreatePerson(db, view.booking.ownerId, user.name ?? user.email, user.email));
+    .where(and(eq(people.ownerId, booking.ownerId), eq(people.linkedUserId, user.id)));
+  const person = me ?? (await findOrCreatePerson(db, booking.ownerId, user.name ?? user.email, user.email));
   if (!person.linkedUserId) await db.update(people).set({ linkedUserId: user.id }).where(eq(people.id, person.id));
   await db
     .insert(allocations)
     .values({ ticketId, personId: person.id, status: "going" })
     .onConflictDoUpdate({ target: allocations.ticketId, set: { personId: person.id, status: "going" } });
   await db.update(tickets).set({ status: "held" }).where(eq(tickets.id, ticketId));
-  await db.insert(resales).values({ bookingId: t.bookingId, ticketId, channel: "circle", status: "sold", proceedsPence: shareOfOrder(view.booking) });
+  await db.insert(resales).values({ bookingId: t.bookingId, ticketId, channel: "circle", status: "sold", proceedsPence: shareOfOrder(booking) });
   await syncLedgerForTicket(ticketId);
   refresh(t.bookingId);
   redirect(`/bookings/${t.bookingId}?claimed=1`);
@@ -192,7 +193,8 @@ export async function toggleShared(form: FormData): Promise<ActionResult> {
   const bookingId = s(form, "bookingId");
   const { view } = await ownedBooking(bookingId);
   const db = await getDb();
-  await db.update(bookings).set({ shared: !view.booking.shared }).where(eq(bookings.id, bookingId));
+  // Circle only: the gig's public page never shows who booked it, so it is not part of this choice.
+  await db.update(bookings).set({ sharedWithCircle: !view.booking.sharedWithCircle }).where(eq(bookings.id, bookingId));
   refresh(bookingId);
   return { ok: true };
 }

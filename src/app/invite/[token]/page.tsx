@@ -64,7 +64,7 @@ export default async function InvitePage({ params, searchParams }: PageProps<"/i
       <p className="mt-4 text-lg text-muted">
         {count > 0
           ? `Join ${info.circle.name} to keep track of it: who's going, what you owe ${inviter}, and anything that changes.`
-          : "You'll see the gigs you're both going to, who's bought what, and who owes whom."}{" "}
+          : "You'll see the gigs they give you a ticket for, and what you owe."}{" "}
         Connecting your own mailbox is optional.
       </p>
       <div className="mt-8">

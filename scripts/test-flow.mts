@@ -246,11 +246,10 @@ await test("John sees Andy's booking, his own ticket, and that he owes Andy", as
 });
 
 await test("hiding the booking from the circle still leaves it visible to ticket holders", async () => {
-  await db.update(schema.bookings).set({ shared: false }).where(eq(schema.bookings.id, bookingId));
+  await db.update(schema.bookings).set({ sharedWithCircle: false }).where(eq(schema.bookings.id, bookingId));
   const stranger = await upsertUser({ email: "stranger@example.com", name: "Stranger" });
   assert.equal((await visibleBookings(stranger.id)).length, 0, "not in circle: nothing visible");
   assert.equal((await visibleBookings(john.id)).length, 1, "John holds a ticket");
-  await db.update(schema.bookings).set({ shared: true }).where(eq(schema.bookings.id, bookingId));
 });
 
 await test("John pays; his debt clears and Andy's balance updates", async () => {
@@ -2751,6 +2750,7 @@ console.log("The gig page");
     canCalendar: true,
     calendarSent: false,
     shared: true,
+    sharedWithCircle: false,
     weather: null,
     tickets,
     ...over,
@@ -2875,6 +2875,63 @@ console.log("The gig page");
     assert.deepEqual(ticketLine(theirs, tk(null, { status: "spare" })), { text: "Spare for £23.50" });
   });
 }
+
+console.log("What the circle sees");
+
+await test("a circle sees a mate's booking only once given a ticket in it, or once the buyer shares it", async () => {
+  const { circleSpares } = await import("../src/lib/queries");
+  const { friendsGoing } = await import("../src/lib/whats-on");
+  const buyer = await upsertUser({ email: "cs-buyer@example.com", name: "Cass Buyer" });
+  const holder = await upsertUser({ email: "cs-holder@example.com", name: "Hal Holder" });
+  const bystander = await upsertUser({ email: "cs-bystander@example.com", name: "Bea Bystander" });
+  const circle = (await myCircle(buyer.id))!.circle;
+  for (const u of [holder, bystander]) assert.equal((await acceptInvite(u.id, await createInvite(buyer.id, circle.id))).ok, true);
+
+  const x = normalise({
+    kind: "purchase",
+    provider: "DICE",
+    order_ref: "CS-1",
+    event: { title: "Circle Privacy Band", artists: ["Circle Privacy Band"], venue_name: "The Moon", venue_city: "Cardiff", date: futureDate(30) },
+    quantity: 3,
+    total_pence: 4500,
+    confidence: 0.95,
+    uncertain_fields: [],
+  });
+  const booked = await applyExtraction(buyer.id, msg("cs-1", "tickets@dice.fm", "Your tickets"), x);
+  const [b] = await db.select().from(schema.bookings).where(eq(schema.bookings.id, booked.bookingId!));
+  assert.equal(b.sharedWithCircle, false, "a new booking is the buyer's alone");
+  assert.equal(b.shared, true, "the gig still counts towards its public page");
+  const sees = async (u: { id: string }) => (await visibleBookings(u.id)).some((v) => v.booking.id === b.id);
+  assert.equal(await sees(buyer), true);
+  assert.equal(await sees(holder), false, "being in the circle is not enough");
+  assert.equal(await sees(bystander), false);
+
+  const ts = (await db.select().from(schema.tickets).where(eq(schema.tickets.bookingId, b.id))).sort((p, q) => p.idx - q.idx);
+  const hal = (await db.select().from(schema.people).where(eq(schema.people.ownerId, buyer.id))).find((p) => p.linkedUserId === holder.id)!;
+  await db.insert(schema.allocations).values({ ticketId: ts[1].id, personId: hal.id, status: "going" });
+  await syncLedgerForTicket(ts[1].id);
+  assert.equal(await sees(holder), true, "given a ticket, Hal sees the gig");
+  assert.equal(await sees(bystander), false, "Bea still doesn't");
+  assert.equal((await friendsGoing(bystander.id, [b.eventId])).get(b.eventId), undefined, "nor who's going, on What's on");
+  assert.deepEqual((await friendsGoing(holder.id, [b.eventId])).get(b.eventId)?.you, true);
+
+  // A spare is offered to the circle, without opening the rest of the booking.
+  await db.update(schema.tickets).set({ status: "spare" }).where(eq(schema.tickets.id, ts[2].id));
+  const offered = await circleSpares(bystander.id);
+  assert.deepEqual(
+    offered.map((s) => [s.ticketId, s.title, s.venue, s.ownerName]),
+    [[ts[2].id, "Circle Privacy Band", "The Moon", "Cass Buyer"]],
+  );
+  assert.equal(await sees(bystander), false, "offering a spare doesn't share the booking");
+  assert.deepEqual(await circleSpares(buyer.id), [], "your own spares aren't offered back to you");
+  const outsider = await upsertUser({ email: "cs-outsider@example.com", name: "Out Sider" });
+  assert.deepEqual(await circleSpares(outsider.id), [], "nor to anyone outside the circle");
+
+  await db.update(schema.bookings).set({ sharedWithCircle: true }).where(eq(schema.bookings.id, b.id));
+  assert.equal(await sees(bystander), true, "sharing with the circle opens it to everyone in it");
+  assert.equal(await sees(outsider), false, "and to no one else");
+  assert.deepEqual((await friendsGoing(bystander.id, [b.eventId])).get(b.eventId)?.names.sort(), ["Cass", "Hal"], "the buyer holds the first ticket");
+});
 
 console.log(`\n${passed} passed`);
 process.exit(0);

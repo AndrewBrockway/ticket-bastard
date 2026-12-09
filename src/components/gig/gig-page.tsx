@@ -185,7 +185,7 @@ export function GigPage({ model, extras, notice }: { model: GigModel; extras: Gi
     `${live} ticket${live === 1 ? "" : "s"}${g.pricePence ? `, ${pounds(g.pricePence)} each` : ""}`,
     g.sender ? `Sent by ${g.sender}` : !g.mine ? `Bought by ${g.buyer}` : g.provider ? `${g.totalPence ? `${pounds(g.totalPence)} from` : "From"} ${g.provider}` : g.totalPence ? `${pounds(g.totalPence)} in all` : "",
     g.mine && g.orderRef ? `Order ${g.orderRef}` : "",
-    g.mine ? (g.shared ? "Your circle can see this gig" : "Only the people going can see this") : "",
+    g.mine ? (g.sharedWithCircle ? "Your circle can see this gig" : "Only the people going can see this") : "",
   ].filter(Boolean);
 
   return (
@@ -538,13 +538,13 @@ export function GigPage({ model, extras, notice }: { model: GigModel; extras: Gi
             </li>
             <li>
               <div className="gig-row">
-                <span className="gig-label">{g.shared ? "Your circle can see this gig" : "Only the people going can see this"}</span>
+                <span className="gig-label">{g.sharedWithCircle ? "Your circle can see this gig" : "Only the people going can see this"}</span>
                 <button
                   type="button"
                   className="gig-plain"
-                  onClick={() => run({ patch: (m) => ({ ...m, shared: !m.shared }), call: () => toggleShared(fd({ bookingId: g.bookingId })), done: g.shared ? "Hidden from your circle" : "Your circle can see it" })}
+                  onClick={() => run({ patch: (m) => ({ ...m, sharedWithCircle: !m.sharedWithCircle }), call: () => toggleShared(fd({ bookingId: g.bookingId })), done: g.sharedWithCircle ? "Hidden from your circle" : "Your circle can see it" })}
                 >
-                  {g.shared ? "Hide" : "Share"}
+                  {g.sharedWithCircle ? "Hide" : "Share with circle"}
                 </button>
               </div>
             </li>

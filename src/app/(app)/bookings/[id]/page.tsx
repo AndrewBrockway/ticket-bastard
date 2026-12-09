@@ -110,6 +110,7 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
     canCalendar: Boolean(user.googleRefreshTokenEnc),
     calendarSent: Boolean(v.booking.calendarEventId),
     shared: v.booking.shared,
+    sharedWithCircle: v.booking.sharedWithCircle,
     weather: forecast ? `${forecast.summary}, ${Math.round(forecast.maxC)}°` : null,
     tickets: v.tickets.map((t) => ({
       id: t.id,

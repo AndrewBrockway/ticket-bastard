@@ -275,7 +275,13 @@ export const bookings = pgTable(
     confidence: real("confidence"),
     uncertainFields: text("uncertain_fields"),
     needsReview: boolean("needs_review").notNull().default(false),
+    /** Counts towards the gig's public page and What's on, which show the gig and never who booked it. */
     shared: boolean("shared").notNull().default(true),
+    /**
+     * The buyer's whole circle can see this booking: who's going and what each owes. Off unless the buyer turns it on.
+     * People given a ticket in it see it either way, and a spare is offered to the circle without this.
+     */
+    sharedWithCircle: boolean("shared_with_circle").notNull().default(false),
     calendarEventId: text("calendar_event_id"),
     createdAt: createdAt(),
   },

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/session";
-import { visibleBookingsOnce } from "@/lib/queries";
+import { circleSpares, visibleBookingsOnce } from "@/lib/queries";
 import { todoFor } from "@/lib/todo";
 import { formatEventDate, formatPence } from "@/lib/text";
 import { shareOfOrder } from "@/lib/ledger";
@@ -21,7 +21,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
   const views = await visibleBookingsOnce(user.id);
   const upcoming = views.filter((v) => v.stage !== "done");
   const { todos, count } = await todoFor(user.id);
-  const spares = upcoming.filter((v) => !v.isOwner).flatMap((v) => v.tickets.filter((t) => t.status === "spare").map((t) => ({ v, t })));
+  const spares = await circleSpares(user.id);
 
   const mail = mailboxStatus(user);
   const [next, ...later] = upcoming;
@@ -69,19 +69,20 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
             Spare from your circle
           </h2>
           <ul className="divide-y divide-line">
-            {spares.map(({ v, t }) => (
-              <li key={t.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                <Link href={`/bookings/${v.booking.id}`} className="min-w-0">
-                  <span className="block font-bold break-words">{v.event.title}</span>
+            {/* No link into the booking: who else is going and what they owe opens once the ticket is yours. */}
+            {spares.map((s) => (
+              <li key={s.ticketId} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                <div className="min-w-0">
+                  <span className="block font-bold break-words">{s.title}</span>
                   <span className="block text-sm text-muted">
-                    {formatEventDate(v.event.eventDate)}
-                    {v.venue ? `, ${v.venue.name}` : ""} · from {v.ownerName.split(" ")[0]}
+                    {formatEventDate(s.date)}
+                    {s.venue ? `, ${s.venue}` : ""} · from {s.ownerName.split(" ")[0]}
                   </span>
-                </Link>
+                </div>
                 <ActionForm action={claimSpare} feedback={false}>
-                  <input type="hidden" name="ticketId" value={t.id} />
+                  <input type="hidden" name="ticketId" value={s.ticketId} />
                   <Submit className="btn btn-ghost btn-small" pendingText="Saving">
-                    Take it, {formatPence(shareOfOrder(v.booking))}
+                    Take it, {formatPence(shareOfOrder(s.booking))}
                   </Submit>
                 </ActionForm>
               </li>
